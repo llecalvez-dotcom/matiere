@@ -1,0 +1,1738 @@
+{
+  "version": "0.3",
+  "language": "fr",
+  "knowledge_multipliers": [
+    {
+      "points": 0,
+      "multiplier": 1.0
+    },
+    {
+      "points": 2,
+      "multiplier": 1.05
+    },
+    {
+      "points": 6,
+      "multiplier": 1.15
+    },
+    {
+      "points": 18,
+      "multiplier": 1.25
+    }
+  ],
+  "chapters": [
+    {
+      "id": 1,
+      "title": "Matière élémentaire",
+      "required_big_bangs": 0,
+      "final_technology_level": 4
+    },
+    {
+      "id": 2,
+      "title": "Débris et corps mineurs",
+      "required_big_bangs": 1,
+      "final_technology_level": 8
+    },
+    {
+      "id": 3,
+      "title": "Planètes et orbites",
+      "required_big_bangs": 2,
+      "final_technology_level": 12
+    },
+    {
+      "id": 4,
+      "title": "Fusion et systèmes stellaires",
+      "required_big_bangs": 3,
+      "final_technology_level": 16
+    },
+    {
+      "id": 5,
+      "title": "Résidus et accrétion",
+      "required_big_bangs": 4,
+      "final_technology_level": 20
+    },
+    {
+      "id": 6,
+      "title": "Nébuleuses et amas stellaires",
+      "required_big_bangs": 5,
+      "final_technology_level": 24
+    },
+    {
+      "id": 7,
+      "title": "Galaxies",
+      "required_big_bangs": 6,
+      "final_technology_level": 28
+    },
+    {
+      "id": 8,
+      "title": "Amas et toile cosmique",
+      "required_big_bangs": 7,
+      "final_technology_level": 32
+    },
+    {
+      "id": 9,
+      "title": "Univers observable",
+      "required_big_bangs": 8,
+      "final_technology_level": 35
+    }
+  ],
+  "source_links": {
+    "atomes": {
+      "titre": "OpenStax – Atomic Structure and Symbolism",
+      "url": "https://openstax.org/books/chemistry-2e/pages/2-3-atomic-structure-and-symbolism"
+    },
+    "ingenierie": {
+      "titre": "Modèle mathématique et industriel du jeu",
+      "url": null
+    },
+    "asteroides": {
+      "titre": "NASA – Asteroid Facts",
+      "url": "https://science.nasa.gov/solar-system/asteroids/facts/"
+    },
+    "cometes": {
+      "titre": "NASA – Comet Facts",
+      "url": "https://science.nasa.gov/solar-system/comets/facts/"
+    },
+    "spectres": {
+      "titre": "NASA – Spectroscopy 101",
+      "url": "https://science.nasa.gov/mission/webb/science-overview/science-explainers/spectroscopy-101-beyond-temperature-and-composition/"
+    },
+    "planetes": {
+      "titre": "NASA – Solar System Facts",
+      "url": "https://science.nasa.gov/solar-system/solar-system-facts/"
+    },
+    "orbites": {
+      "titre": "NASA – Gravity & Mechanics",
+      "url": "https://science.nasa.gov/learn/basics-of-space-flight/chapter3-3/"
+    },
+    "exoplanetes": {
+      "titre": "NASA – What’s a transit?",
+      "url": "https://science.nasa.gov/exoplanets/whats-a-transit/"
+    },
+    "etoiles": {
+      "titre": "NASA – Star Types",
+      "url": "https://science.nasa.gov/universe/stars/types/"
+    },
+    "cycle": {
+      "titre": "NASA – Star Lifecycle",
+      "url": "https://science.nasa.gov/mission/webb/star-lifecycle/"
+    },
+    "pulsars": {
+      "titre": "NASA – Stars in an Exoplanet World",
+      "url": "https://science.nasa.gov/exoplanets/stars/"
+    },
+    "trousnoirs": {
+      "titre": "NASA – Stars in an Exoplanet World",
+      "url": "https://science.nasa.gov/exoplanets/stars/"
+    },
+    "nebuleuses": {
+      "titre": "NASA – Decoding Nebulae",
+      "url": "https://science.nasa.gov/universe/stories/quick-reads/decoding-nebulae/"
+    },
+    "galaxies": {
+      "titre": "NASA – Galaxies",
+      "url": "https://science.nasa.gov/universe/galaxies/"
+    },
+    "lentilles": {
+      "titre": "NASA – How Gravity Warps Light",
+      "url": "https://science.nasa.gov/universe/stories/quick-reads/how-gravity-warps-light/"
+    },
+    "cosmos": {
+      "titre": "NASA – Hubble Constant and Tension",
+      "url": "https://science.nasa.gov/mission/hubble/science/hubble-constant-and-tension/"
+    },
+    "baryons": {
+      "titre": "Nature Astronomy – A gas-rich cosmic web revealed by the partitioning of the missing baryons",
+      "url": "https://www.nature.com/articles/s41550-025-02566-y"
+    },
+    "temps_lumiere": {
+      "titre": "NASA – Cosmic Distances",
+      "url": "https://science.nasa.gov/solar-system/cosmic-distances/"
+    }
+  },
+  "puzzles": [
+    {
+      "id": "E01",
+      "chapter": 1,
+      "required_big_bangs": 0,
+      "unlock_level": 0,
+      "title": "L'atome minimal",
+      "family": "Assemblage",
+      "difficulty": 1,
+      "estimated_seconds": 25,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Construire un atome neutre d'hydrogène-1 avec des jetons proton, neutron et électron.",
+      "expected_solution": "1 proton, 0 neutron, 1 électron.",
+      "scientific_explanation": "Le proton définit l'hydrogène et l'électron équilibre sa charge. Le protium ne possède pas de neutron.",
+      "source_key": "atomes",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E02",
+      "chapter": 1,
+      "required_big_bangs": 0,
+      "unlock_level": 1,
+      "title": "Deux noyaux, même élément",
+      "family": "Déduction",
+      "difficulty": 1,
+      "estimated_seconds": 35,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Relier H-1, H-2 et H-3 à trois modèles portant tous 1 proton et respectivement 0, 1 et 2 neutrons.",
+      "expected_solution": "H-1→0, H-2→1, H-3→2 neutrons.",
+      "scientific_explanation": "Les isotopes d'un élément ont le même nombre de protons, mais des nombres de neutrons différents.",
+      "source_key": "atomes",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E03",
+      "chapter": 1,
+      "required_big_bangs": 0,
+      "unlock_level": 1,
+      "title": "Les pièces de l'eau",
+      "family": "Assemblage",
+      "difficulty": 2,
+      "estimated_seconds": 55,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Former exactement trois molécules H₂O avec 7 H et 4 O. Indiquer les atomes inutilisés.",
+      "expected_solution": "6 H et 3 O assemblés, 1 H et 1 O restants.",
+      "scientific_explanation": "La formule moléculaire dénombre les atomes de chaque élément dans une molécule.",
+      "source_key": "atomes",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E04",
+      "chapter": 1,
+      "required_big_bangs": 0,
+      "unlock_level": 2,
+      "title": "Neutralité",
+      "family": "Déduction",
+      "difficulty": 2,
+      "estimated_seconds": 60,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Répartir 5 électrons entre deux noyaux de charges +3 et +2 pour obtenir deux atomes neutres. Les électrons sont indistinguables.",
+      "expected_solution": "3 électrons autour de +3 et 2 autour de +2.",
+      "scientific_explanation": "Un atome neutre possède autant d'électrons que de protons.",
+      "source_key": "atomes",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E05",
+      "chapter": 1,
+      "required_big_bangs": 0,
+      "unlock_level": 2,
+      "title": "La chaîne de condensation",
+      "family": "Connexion",
+      "difficulty": 2,
+      "estimated_seconds": 70,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Connecter un collecteur à un condenseur puis à un réservoir en utilisant les flèches. Deux ports de sortie et deux entrées sont présents, les liens ne peuvent se croiser.",
+      "expected_solution": "Collecteur→condenseur→réservoir.",
+      "scientific_explanation": "L'exercice représente un circuit de transport des ressources; il simplifie les procédés réels.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E06",
+      "chapter": 1,
+      "required_big_bangs": 0,
+      "unlock_level": 2,
+      "title": "Bilan de réaction",
+      "family": "Assemblage",
+      "difficulty": 3,
+      "estimated_seconds": 110,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 3,
+      "instruction": "Équilibrer H₂ + O₂ → H₂O avec des coefficients entiers strictement positifs, les plus petits possibles.",
+      "expected_solution": "2 H₂ + 1 O₂ → 2 H₂O.",
+      "scientific_explanation": "Les atomes se conservent lors d'une réaction chimique ordinaire.",
+      "source_key": "atomes",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E07",
+      "chapter": 1,
+      "required_big_bangs": 0,
+      "unlock_level": 3,
+      "title": "Protocole des débris",
+      "family": "Optimisation",
+      "difficulty": 3,
+      "estimated_seconds": 125,
+      "timer_seconds": null,
+      "mandatory": true,
+      "required_for_level": 4,
+      "knowledge_points": 3,
+      "instruction": "Trois blocs de masse 2, 3 et 5 représentent 10 unités. Les déposer dans deux bacs de capacité 5 chacun, chacun étant utilisé une seule fois.",
+      "expected_solution": "Bac A : 5; bac B : 2+3 (ordre interchangeable).",
+      "scientific_explanation": "Addition des masses dans ce modèle fermé. Le protocole débloque le réseau de collecteurs.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E08",
+      "chapter": 1,
+      "required_big_bangs": 0,
+      "unlock_level": 3,
+      "title": "Chaîne parallèle",
+      "family": "Optimisation",
+      "difficulty": 4,
+      "estimated_seconds": 190,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 4,
+      "instruction": "Budget 17. Machines A(coût3,débit4), B(5,7), C(6,10), D(8,13). Au plus deux A, deux B, une C et une D. Sélectionner la composition au meilleur débit.",
+      "expected_solution": "C+D+A : coût 17, débit 27 (optimum).",
+      "scientific_explanation": "Une capacité additive sous contrainte de budget est un modèle d'optimisation industrielle.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E09",
+      "chapter": 2,
+      "required_big_bangs": 1,
+      "unlock_level": 4,
+      "title": "Trois familles minérales",
+      "family": "Déduction",
+      "difficulty": 1,
+      "estimated_seconds": 35,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Associer carboné, rocheux et métallique aux échantillons dominés par carbone/argile, silicates et fer-nickel.",
+      "expected_solution": "Carboné→argile/carbone; rocheux→silicates; métallique→fer-nickel.",
+      "scientific_explanation": "Les familles C, S et M sont des classes larges d'astéroïdes.",
+      "source_key": "asteroides",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E10",
+      "chapter": 2,
+      "required_big_bangs": 1,
+      "unlock_level": 4,
+      "title": "La glace qui s'échappe",
+      "family": "Séquences",
+      "difficulty": 1,
+      "estimated_seconds": 35,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Ordonner quatre cartes d'une comète en approche : noyau froid, échauffement, sublimation, formation de la chevelure.",
+      "expected_solution": "Froid→échauffement→sublimation→chevelure.",
+      "scientific_explanation": "Une comète peut libérer gaz et poussières quand elle se rapproche d'une étoile.",
+      "source_key": "cometes",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E11",
+      "chapter": 2,
+      "required_big_bangs": 1,
+      "unlock_level": 5,
+      "title": "Tri par densité",
+      "family": "Déduction",
+      "difficulty": 2,
+      "estimated_seconds": 60,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Trois blocs possèdent (masse, volume) : A(12,4), B(10,5), C(9,3). Le séparateur accepte une densité ≥3. Choisir les blocs.",
+      "expected_solution": "A et C, densité 3 chacun; B vaut 2.",
+      "scientific_explanation": "La masse volumique est le rapport masse/volume.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E12",
+      "chapter": 2,
+      "required_big_bangs": 1,
+      "unlock_level": 5,
+      "title": "Le chemin de minerai",
+      "family": "Connexion",
+      "difficulty": 2,
+      "estimated_seconds": 70,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Acheminer A→D dans un graphe; liens A-B 2, A-C 4, B-C 1, B-D 5, C-D 2. Minimiser le coût de transport.",
+      "expected_solution": "A-B-C-D, coût 5.",
+      "scientific_explanation": "Le graphe est un modèle de transport du minerai; les poids représentent les coûts du jeu.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E13",
+      "chapter": 2,
+      "required_big_bangs": 1,
+      "unlock_level": 5,
+      "title": "Recycler sans gaspiller",
+      "family": "Optimisation",
+      "difficulty": 2,
+      "estimated_seconds": 75,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Trier 18 unités de minerai contenant 9 roche, 6 métal, 3 glace; remplir 3 modules de 6 unités, avec un module contenant exclusivement du métal et un contenant la glace.",
+      "expected_solution": "Métal seul 6; roche seule 6; roche 3 + glace 3.",
+      "scientific_explanation": "La séparation conserve les quantités d'entrée.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E14",
+      "chapter": 2,
+      "required_big_bangs": 1,
+      "unlock_level": 6,
+      "title": "Crêtes et courants",
+      "family": "Déduction",
+      "difficulty": 3,
+      "estimated_seconds": 110,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 3,
+      "instruction": "Trois détecteurs répondent à Fe, Si, C. A=(1,1,0), B=(0,1,1), C=(1,0,0). Le collecteur recherche un mélange contenant Fe et Si sans C. Sélectionner l'échantillon unique.",
+      "expected_solution": "A.",
+      "scientific_explanation": "Un signal chimique peut révéler plusieurs constituants; les signatures données sont synthétiques.",
+      "source_key": "spectres",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E15",
+      "chapter": 2,
+      "required_big_bangs": 1,
+      "unlock_level": 7,
+      "title": "Le transport minéral",
+      "family": "Connexion",
+      "difficulty": 3,
+      "estimated_seconds": 130,
+      "timer_seconds": null,
+      "mandatory": true,
+      "required_for_level": 8,
+      "knowledge_points": 3,
+      "instruction": "Le réseau A→B capacité 4, A→C 3, B→D 2, B→C 2, C→D 5 doit livrer 7 unités/s de A à D. Définir les cinq débits entiers.",
+      "expected_solution": "A-B 4, A-C 3, B-D 2, B-C 2, C-D 5.",
+      "scientific_explanation": "La conservation de flux à chaque nœud est une règle de réseau. Débloque l'industrie planétaire.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E16",
+      "chapter": 2,
+      "required_big_bangs": 1,
+      "unlock_level": 7,
+      "title": "Extraction sous budget",
+      "family": "Optimisation",
+      "difficulty": 4,
+      "estimated_seconds": 205,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 4,
+      "instruction": "Six sites utilisables une fois : A(coût4,rendement8), B(5,11), C(6,13), D(3,6), E(7,16), F(8,17). Budget 17. Sélectionner le meilleur ensemble.",
+      "expected_solution": "A+C+E : coût 17, rendement 37 (optimum).",
+      "scientific_explanation": "Une contrainte d'investissement oblige à comparer les rendements combinés.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E17",
+      "chapter": 3,
+      "required_big_bangs": 2,
+      "unlock_level": 8,
+      "title": "La plus dense",
+      "family": "Déduction",
+      "difficulty": 1,
+      "estimated_seconds": 35,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Comparer trois planètes homogènes (masse, volume) : A(4,2), B(9,3), C(12,6). Sélectionner la densité maximale.",
+      "expected_solution": "B, densité 3; A et C valent 2.",
+      "scientific_explanation": "Des masses différentes peuvent correspondre à des masses volumiques différentes.",
+      "source_key": "planetes",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E18",
+      "chapter": 3,
+      "required_big_bangs": 2,
+      "unlock_level": 8,
+      "title": "Une lune en mouvement",
+      "family": "Gravité",
+      "difficulty": 1,
+      "estimated_seconds": 40,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Sur une orbite elliptique fixée, placer le marqueur de vitesse maximale aux quatre points proposés : périastre, aphastre et deux quadratures.",
+      "expected_solution": "Périastre.",
+      "scientific_explanation": "Un objet orbite plus vite lorsqu'il passe près de l'astre central.",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E19",
+      "chapter": 3,
+      "required_big_bangs": 2,
+      "unlock_level": 9,
+      "title": "Loi du carré inverse",
+      "family": "Gravité",
+      "difficulty": 2,
+      "estimated_seconds": 55,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Une source ponctuelle fournit 36 unités de flux à distance 1. Régler les trois capteurs à distances 1, 2 et 3 sur leur flux théorique.",
+      "expected_solution": "36, 9, 4.",
+      "scientific_explanation": "Le flux isotrope décroît comme l'inverse du carré de la distance.",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E20",
+      "chapter": 3,
+      "required_big_bangs": 2,
+      "unlock_level": 9,
+      "title": "Le bon équilibre orbital",
+      "family": "Gravité",
+      "difficulty": 2,
+      "estimated_seconds": 70,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Dans les unités du jeu G=1 et masse centrale M=16, choisir v circulaire pour r=4 parmi 1,2,3,4.",
+      "expected_solution": "v=2, car v²=GM/r=4.",
+      "scientific_explanation": "La vitesse circulaire dépend de la masse centrale et du rayon orbital.",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E21",
+      "chapter": 3,
+      "required_big_bangs": 2,
+      "unlock_level": 9,
+      "title": "Quatre tours",
+      "family": "Séquences",
+      "difficulty": 2,
+      "estimated_seconds": 75,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Deux satellites orbitent le même corps. Les demi-grands axes sont 1 et 4 unités; le premier a une période de 2. Déduire la période du second.",
+      "expected_solution": "16, parce que T₂/T₁=4^(3/2)=8.",
+      "scientific_explanation": "La troisième loi de Kepler relie la période au demi-grand axe.",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E22",
+      "chapter": 3,
+      "required_big_bangs": 2,
+      "unlock_level": 10,
+      "title": "Transit d'une planète",
+      "family": "Déduction",
+      "difficulty": 3,
+      "estimated_seconds": 120,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 3,
+      "instruction": "Étoile de rayon 10, planète opaque de rayon inconnu, baisse de lumière uniforme de 4 % lors d'un transit central. Choisir le rayon parmi 1, 2, 3, 4.",
+      "expected_solution": "2, car (2/10)²=0,04.",
+      "scientific_explanation": "Un modèle simple de transit relie profondeur et rapport des rayons.",
+      "source_key": "exoplanetes",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E23",
+      "chapter": 3,
+      "required_big_bangs": 2,
+      "unlock_level": 11,
+      "title": "Système stable de démonstration",
+      "family": "Gravité",
+      "difficulty": 3,
+      "estimated_seconds": 130,
+      "timer_seconds": null,
+      "mandatory": true,
+      "required_for_level": 12,
+      "knowledge_points": 3,
+      "instruction": "Autour d'une étoile G=M=1, associer les rayons 1,4,9 aux vitesses circulaires 1,1/2,1/3. Attribuer une vitesse tangentielle dans le même sens à chaque planète-test.",
+      "expected_solution": "r1→1; r4→1/2; r9→1/3, toutes tangentielles.",
+      "scientific_explanation": "Les orbites circulaires de corps-tests sont obtenues par v=√(GM/r). Débloque la collecte radiative. Les interactions PLANÈTE-PLANÈTE sont ignorées ici.",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E24",
+      "chapter": 3,
+      "required_big_bangs": 2,
+      "unlock_level": 11,
+      "title": "Résonance 2:1",
+      "family": "Gravité",
+      "difficulty": 4,
+      "estimated_seconds": 210,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 4,
+      "instruction": "Trois planètes sont alignées à t=0. L’intérieure a P=6. Choisir les périodes des deux autres parmi 8, 9, 12, 18 pour des rapports 2:1 et 3:1 avec l’intérieure. Trouver le premier nouvel alignement des trois sur la même demi-droite.",
+      "expected_solution": "P médiane=12, P extérieure=18. Les conjonctions avec l’intérieure se répètent tous les 12 et 9; premier alignement des trois à t=36.",
+      "scientific_explanation": "Les résonances orbitales correspondent à des rapports simples de périodes; elles peuvent influencer la dynamique.",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E25",
+      "chapter": 4,
+      "required_big_bangs": 3,
+      "unlock_level": 12,
+      "title": "Couleur et température",
+      "family": "Déduction",
+      "difficulty": 1,
+      "estimated_seconds": 30,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Associer les corps noirs de référence 3 000 K, 6 000 K et 12 000 K aux couleurs dominantes rougeâtre, blanc-jaunâtre et bleuâtre.",
+      "expected_solution": "3 000→rougeâtre; 6 000→blanc-jaunâtre; 12 000→bleuâtre.",
+      "scientific_explanation": "Les étoiles plus chaudes émettent relativement davantage de lumière aux longueurs d'onde courtes.",
+      "source_key": "etoiles",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E26",
+      "chapter": 4,
+      "required_big_bangs": 3,
+      "unlock_level": 12,
+      "title": "Fusion du Soleil",
+      "family": "Assemblage",
+      "difficulty": 1,
+      "estimated_seconds": 40,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Le bilan simplifié de la chaîne proton-proton dispose de 4 noyaux H. Sélectionner le noyau final parmi H, He-4, C-12.",
+      "expected_solution": "He-4; deux positrons, deux neutrinos et de l'énergie font également partie du bilan simplifié.",
+      "scientific_explanation": "La fusion solaire transforme des noyaux d'hydrogène en hélium par plusieurs réactions.",
+      "source_key": "etoiles",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E27",
+      "chapter": 4,
+      "required_big_bangs": 3,
+      "unlock_level": 13,
+      "title": "Spectre d'hydrogène",
+      "family": "Déduction",
+      "difficulty": 2,
+      "estimated_seconds": 60,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Bibliothèque de motifs synthétiques H=[2,5,9], He=[3,6,10], C=[1,4,8]. Le spectre contient [2,5,9]. Identifier l'élément.",
+      "expected_solution": "H.",
+      "scientific_explanation": "Les données sont schématiques; les véritables raies spectrales permettent d'identifier des éléments.",
+      "source_key": "spectres",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E28",
+      "chapter": 4,
+      "required_big_bangs": 3,
+      "unlock_level": 13,
+      "title": "Le réseau des panneaux",
+      "family": "Connexion",
+      "difficulty": 2,
+      "estimated_seconds": 70,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Trois panneaux fournissent 3,4 et 5 unités/s; deux batteries demandent exactement 7 et 5. Chaque panneau n'alimente qu'une batterie.",
+      "expected_solution": "Batterie 7 : 3+4; batterie 5 : panneau 5.",
+      "scientific_explanation": "La collecte et la répartition d'énergie sont modélisées par des flux additifs.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E29",
+      "chapter": 4,
+      "required_big_bangs": 3,
+      "unlock_level": 13,
+      "title": "En équilibre",
+      "family": "Gravité",
+      "difficulty": 2,
+      "estimated_seconds": 85,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Le modèle d'une enveloppe stellaire utilise une force gravitationnelle 12 vers l'intérieur et une force de pression ajustable parmi 6,9,12,15 vers l'extérieur. Choisir l'équilibre.",
+      "expected_solution": "12 vers l'extérieur.",
+      "scientific_explanation": "Une étoile stable présente un équilibre hydrostatique entre gravité et gradient de pression; ici réduit à une couche.",
+      "source_key": "etoiles",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E30",
+      "chapter": 4,
+      "required_big_bangs": 3,
+      "unlock_level": 14,
+      "title": "Cycle du Soleil",
+      "family": "Séquences",
+      "difficulty": 3,
+      "estimated_seconds": 110,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 3,
+      "instruction": "Sur la branche d'une étoile solaire, ordonner protoétoile, séquence principale, géante rouge, naine blanche; rattacher l'éjection des couches externes au passage vers le résidu.",
+      "expected_solution": "Protoétoile→séquence principale→géante rouge→naine blanche; éjection à la transition finale.",
+      "scientific_explanation": "Une étoile semblable au Soleil produit un résidu compact, la naine blanche, et expulse ses couches externes.",
+      "source_key": "cycle",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E31",
+      "chapter": 4,
+      "required_big_bangs": 3,
+      "unlock_level": 15,
+      "title": "Le système double",
+      "family": "Gravité",
+      "difficulty": 3,
+      "estimated_seconds": 130,
+      "timer_seconds": null,
+      "mandatory": true,
+      "required_for_level": 16,
+      "knowledge_points": 3,
+      "instruction": "Deux étoiles de masses m1=3 et m2=1 sont séparées de 8 unités. Placer le barycentre en mesurant depuis l'étoile de masse 3; vérifier m1×d1=m2×d2.",
+      "expected_solution": "d1=2 et d2=6.",
+      "scientific_explanation": "Les corps d'un système binaire orbitent autour de leur centre de masse. Débloque l'assemblage des systèmes.",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E32",
+      "chapter": 4,
+      "required_big_bangs": 3,
+      "unlock_level": 15,
+      "title": "Énergie distribuée",
+      "family": "Optimisation",
+      "difficulty": 4,
+      "estimated_seconds": 205,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 4,
+      "instruction": "Deux générateurs 9 et 7. Charges indivisibles A=6 (valeur8), B=5 (7), C=4 (6), D=3 (5). Chaque générateur dessert une ou plusieurs charges sans dépasser sa puissance. Maximiser la valeur totale.",
+      "expected_solution": "B+C=9 sur le générateur 9, A=6 sur le générateur 7, D non alimentée; valeur maximale 21. Permuter les générateurs uniquement si les capacités restent respectées.",
+      "scientific_explanation": "Un réseau discrétisé doit répartir les charges selon la capacité; les valeurs sont des paramètres du jeu.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E33",
+      "chapter": 5,
+      "required_big_bangs": 4,
+      "unlock_level": 16,
+      "title": "La naine blanche",
+      "family": "Déduction",
+      "difficulty": 1,
+      "estimated_seconds": 35,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Choisir le résidu d'une étoile semblable au Soleil parmi géante rouge, naine blanche, pulsar et trou noir.",
+      "expected_solution": "Naine blanche.",
+      "scientific_explanation": "La naine blanche est le noyau résiduel chaud d'une étoile de faible ou moyenne masse.",
+      "source_key": "cycle",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E34",
+      "chapter": 5,
+      "required_big_bangs": 4,
+      "unlock_level": 16,
+      "title": "Une impulsion régulière",
+      "family": "Séquences",
+      "difficulty": 1,
+      "estimated_seconds": 40,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Quatre impulsions sont observées à t=2,6,10,14 s. Choisir la prochaine impulsion parmi 16,18,20,22.",
+      "expected_solution": "18 s, période 4 s.",
+      "scientific_explanation": "Une étoile à neutrons observée comme pulsar peut présenter des impulsions périodiques.",
+      "source_key": "pulsars",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E35",
+      "chapter": 5,
+      "required_big_bangs": 4,
+      "unlock_level": 17,
+      "title": "Résidus d'étoiles massives",
+      "family": "Déduction",
+      "difficulty": 2,
+      "estimated_seconds": 65,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Deux scénarios calculés donnent une pression suffisante pour stabiliser le cœur A et un effondrement complet du cœur B. Associer étoile à neutrons et trou noir.",
+      "expected_solution": "A→étoile à neutrons; B→trou noir.",
+      "scientific_explanation": "Le résultat dépend des propriétés du cœur et des pertes de masse, pas d'un seuil universel unique pour la masse initiale.",
+      "source_key": "cycle",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E36",
+      "chapter": 5,
+      "required_big_bangs": 4,
+      "unlock_level": 17,
+      "title": "Le disque chauffé",
+      "family": "Séquences",
+      "difficulty": 2,
+      "estimated_seconds": 65,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Ordonner gaz capturé, disque en rotation, dissipation d'énergie, rayonnement récupéré.",
+      "expected_solution": "Gaz capturé→disque→dissipation→rayonnement récupéré.",
+      "scientific_explanation": "La matière en accrétion peut rayonner fortement en perdant de l'énergie orbitale.",
+      "source_key": "trousnoirs",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E37",
+      "chapter": 5,
+      "required_big_bangs": 4,
+      "unlock_level": 17,
+      "title": "La masse qui manque",
+      "family": "Assemblage",
+      "difficulty": 2,
+      "estimated_seconds": 80,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Modèle de supernova à bilan de masse normalisé, étoile 12, résidu 2, perte équivalente réservée à l'énergie 1. Déduire la matière éjectée.",
+      "expected_solution": "9 unités.",
+      "scientific_explanation": "Le bilan est un exercice simplifié de conservation masse-énergie; il ne représente pas un rendement stellaire réel.",
+      "source_key": "cycle",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E38",
+      "chapter": 5,
+      "required_big_bangs": 4,
+      "unlock_level": 18,
+      "title": "Le pulsar double",
+      "family": "Séquences",
+      "difficulty": 3,
+      "estimated_seconds": 115,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 3,
+      "instruction": "Deux pulsars de périodes 3 et 5 s émettent ensemble à t=0. Trouver la première récurrence simultanée et les deux prochains instants d'impulsion de chacun.",
+      "expected_solution": "t=15; pulsar A : 3,6; B : 5,10.",
+      "scientific_explanation": "Des périodes régulières peuvent être comparées par leurs multiples dans une simulation de signaux.",
+      "source_key": "pulsars",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E39",
+      "chapter": 5,
+      "required_big_bangs": 4,
+      "unlock_level": 19,
+      "title": "Aucun déficit d'énergie",
+      "family": "Optimisation",
+      "difficulty": 3,
+      "estimated_seconds": 140,
+      "timer_seconds": null,
+      "mandatory": true,
+      "required_for_level": 20,
+      "knowledge_points": 3,
+      "instruction": "Demande 28, les étoiles renouvelées donnent 16. Cinq collecteurs supplémentaires A(énergie2,combustible2), B(4,3), C(8,5), D(5,4), E(7,6). Chaque appareil est activé 0 ou 1 fois. Livrer au moins 12 en consommant le moins.",
+      "expected_solution": "B+C : 12 unités supplémentaires, 8 de combustible (optimum).",
+      "scientific_explanation": "Le disque d'accrétion convertit une part de l'énergie disponible en rayonnement; le rendement donné est fictif. Débloque le recyclage stellaire.",
+      "source_key": "trousnoirs",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E40",
+      "chapter": 5,
+      "required_big_bangs": 4,
+      "unlock_level": 19,
+      "title": "Le noyau invisible",
+      "family": "Déduction",
+      "difficulty": 4,
+      "estimated_seconds": 210,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 4,
+      "instruction": "A présente des impulsions à t=2,7,12 s, masse 1,4 et rayon 2. B a une surface chaude sans fusion, masse 0,6 et rayon 1 000. C possède un disque lumineux et aucune surface visible. Associer pulsar, naine blanche et trou noir actif; déduire la période de A, puis comparer les densités relatives M/r³ de A et B.",
+      "expected_solution": "A pulsar, période 5 s; B naine blanche; C trou noir actif. A est plus dense (1,4/8 > 0,6/10^9). Les rayons sont normalisés pour l’exercice.",
+      "scientific_explanation": "Un trou noir ne se révèle pas directement par une surface lumineuse. Le contexte observationnel est volontairement distinctif.",
+      "source_key": "pulsars",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E41",
+      "chapter": 6,
+      "required_big_bangs": 5,
+      "unlock_level": 20,
+      "title": "Une nébuleuse en formation",
+      "family": "Séquences",
+      "difficulty": 1,
+      "estimated_seconds": 35,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Classer gaz diffus, nuage dense, effondrement local, protoétoile dans l'ordre de formation simplifié.",
+      "expected_solution": "Gaz diffus→nuage dense→effondrement→protoétoile.",
+      "scientific_explanation": "Certaines régions denses des nuages moléculaires s'effondrent sous leur gravité et forment des étoiles.",
+      "source_key": "nebuleuses",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E42",
+      "chapter": 6,
+      "required_big_bangs": 5,
+      "unlock_level": 20,
+      "title": "Absorption ou émission",
+      "family": "Déduction",
+      "difficulty": 1,
+      "estimated_seconds": 40,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Trois graphes : A continuum sans raies, B continuum avec creux, C fond sombre avec pics. Désigner le spectre d'émission de gaz peu dense.",
+      "expected_solution": "C.",
+      "scientific_explanation": "Un gaz peu dense excité produit des raies d'émission dans des conditions adaptées.",
+      "source_key": "spectres",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E43",
+      "chapter": 6,
+      "required_big_bangs": 5,
+      "unlock_level": 21,
+      "title": "Réservoirs de gaz",
+      "family": "Optimisation",
+      "difficulty": 2,
+      "estimated_seconds": 60,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Les bacs A=8, B=5, C=3. Prélever exactement 11 unités en vidant uniquement des bacs entiers, avec le minimum de bacs.",
+      "expected_solution": "A+C, deux bacs.",
+      "scientific_explanation": "Modèle de collecte de matière sous contrainte discrète.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E44",
+      "chapter": 6,
+      "required_big_bangs": 5,
+      "unlock_level": 21,
+      "title": "Filaments de transit",
+      "family": "Connexion",
+      "difficulty": 2,
+      "estimated_seconds": 75,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Connecter S→A ou B puis →T. Capacités S-A 5, S-B 4, A-T 3, B-T 4, A-B 2 (sens A→B). Trouver le flux maximal.",
+      "expected_solution": "7 unités; par exemple S-A 3, S-B 4, A-T 3, B-T 4, A-B 0. La coupe vers T limite à 7.",
+      "scientific_explanation": "Un flux ne peut excéder la capacité des entrées au terminal; c'est un modèle de transport de gaz.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E45",
+      "chapter": 6,
+      "required_big_bangs": 5,
+      "unlock_level": 21,
+      "title": "Empreinte moléculaire",
+      "family": "Déduction",
+      "difficulty": 2,
+      "estimated_seconds": 80,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Bibliothèque synthétique H₂=(1,4), CO=(2,6), H₂O=(3,7). Signal observé (1,2,4,6), sans bruit. Identifier les deux composants.",
+      "expected_solution": "H₂ et CO.",
+      "scientific_explanation": "Les signatures spectrales schématiques représentent des diagnostics de composition; les vraies molécules ont des spectres complexes.",
+      "source_key": "spectres",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E46",
+      "chapter": 6,
+      "required_big_bangs": 5,
+      "unlock_level": 22,
+      "title": "Formation d'un amas",
+      "family": "Gravité",
+      "difficulty": 3,
+      "estimated_seconds": 120,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 3,
+      "instruction": "Trois paires d'étoiles ont le même écart r=1 et masses (2,2),(3,1),(4,1). Avec G=1, classer les forces mutuelles décroissantes, égalités autorisées.",
+      "expected_solution": "Paires 1 et 3 : F=4, puis paire 2 : F=3.",
+      "scientific_explanation": "La force gravitationnelle entre deux masses ponctuelles vaut Gm₁m₂/r².",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E47",
+      "chapter": 6,
+      "required_big_bangs": 5,
+      "unlock_level": 23,
+      "title": "Recycler les couches perdues",
+      "family": "Optimisation",
+      "difficulty": 3,
+      "estimated_seconds": 145,
+      "timer_seconds": null,
+      "mandatory": true,
+      "required_for_level": 24,
+      "knowledge_points": 3,
+      "instruction": "Une réserve de gaz 20 alimente un lot A coût6/rendement9, B coût8/rendement13, C coût10/rendement15. Chaque processus est utilisable au plus 2 fois. Maximiser le rendement.",
+      "expected_solution": "2A+B : coût 20, rendement maximal 31. 2C donne 30; valider toute combinaison atteignant 31 sous le budget.",
+      "scientific_explanation": "Le recyclage de gaz alimente de nouvelles générations. Débloque la production des amas stellaires.",
+      "source_key": "nebuleuses",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E48",
+      "chapter": 6,
+      "required_big_bangs": 5,
+      "unlock_level": 23,
+      "title": "Spectre décalé",
+      "family": "Déduction",
+      "difficulty": 4,
+      "estimated_seconds": 220,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 4,
+      "instruction": "Spectre observé [110,165,220,250]. Bibliothèque synthétique H=[100,150,200], He=[100,150,250], C=[100,125,200]. Un seul modèle de trois raies partage un facteur multiplicatif commun; une raie parasite est présente. Identifier le modèle, le décalage z et la raie parasite.",
+      "expected_solution": "H, facteur 1,10, z=0,10 vers le rouge; 250 est la raie parasite.",
+      "scientific_explanation": "Les longueurs d'onde peuvent être décalées vers le rouge. Un z commun ne suffit pas à lui seul à identifier la cause; le modèle décrit seulement la mesure.",
+      "source_key": "spectres",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E49",
+      "chapter": 7,
+      "required_big_bangs": 6,
+      "unlock_level": 24,
+      "title": "Le centre de masse",
+      "family": "Gravité",
+      "difficulty": 1,
+      "estimated_seconds": 40,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Deux amas de masses 2 et 2 sont placés aux positions x=0 et x=10. Placer le centre de masse sur la règle.",
+      "expected_solution": "x=5.",
+      "scientific_explanation": "Le centre de masse pondère les positions par les masses.",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E50",
+      "chapter": 7,
+      "required_big_bangs": 6,
+      "unlock_level": 24,
+      "title": "Types de galaxies",
+      "family": "Déduction",
+      "difficulty": 1,
+      "estimated_seconds": 40,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Associer trois silhouettes explicites à spirale, elliptique et irrégulière : disque à bras, ovale lisse, forme asymétrique sans structure régulière.",
+      "expected_solution": "Disque à bras→spirale; ovale lisse→elliptique; asymétrique→irrégulière.",
+      "scientific_explanation": "Les galaxies présentent différentes morphologies; les silhouettes du jeu sont simplifiées.",
+      "source_key": "galaxies",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E51",
+      "chapter": 7,
+      "required_big_bangs": 6,
+      "unlock_level": 25,
+      "title": "Luminosité apparente",
+      "family": "Déduction",
+      "difficulty": 2,
+      "estimated_seconds": 70,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Deux sources de luminosités intrinsèques L=16 et 9 se trouvent à distances d=4 et d=3. Avec flux normalisé L/d², comparer.",
+      "expected_solution": "Égalité, flux 1 chacune.",
+      "scientific_explanation": "La luminosité intrinsèque et la luminosité apparente sont liées par la dilution géométrique.",
+      "source_key": "spectres",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E52",
+      "chapter": 7,
+      "required_big_bangs": 6,
+      "unlock_level": 25,
+      "title": "L'atelier à quatre branches",
+      "family": "Connexion",
+      "difficulty": 2,
+      "estimated_seconds": 75,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Quatre apports 2,3,5,7 doivent alimenter trois nœuds demandant 7,5,5 sans partage. Assigner les apports.",
+      "expected_solution": "7 seul; 5 seul; 2+3 au dernier nœud, les deux nœuds 5 interchangeables.",
+      "scientific_explanation": "Une allocation de capacités indépendantes est un exercice de planification de flux.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E53",
+      "chapter": 7,
+      "required_big_bangs": 6,
+      "unlock_level": 25,
+      "title": "Masse totale d'un disque",
+      "family": "Assemblage",
+      "difficulty": 2,
+      "estimated_seconds": 85,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Un modèle de galaxie contient 12 paquets d'étoiles, 3 paquets de gaz et 5 paquets de poussière, masses unitaires 3,2,1. Calculer la masse ordinaire modélisée.",
+      "expected_solution": "47 unités : 36+6+5.",
+      "scientific_explanation": "Une galaxie comprend plusieurs composantes de matière ordinaire; la matière noire n'est pas incluse dans cet exercice.",
+      "source_key": "galaxies",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E54",
+      "chapter": 7,
+      "required_big_bangs": 6,
+      "unlock_level": 26,
+      "title": "Courbe de rotation",
+      "family": "Déduction",
+      "difficulty": 3,
+      "estimated_seconds": 130,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 3,
+      "instruction": "Dans un modèle sphérique simplifié G=1, les vitesses mesurées valent 2 aux rayons 1, 4, 9. Calculer M(r)=rv²/G à chaque rayon, puis dire si la masse enfermée augmente.",
+      "expected_solution": "4,16,36; elle augmente.",
+      "scientific_explanation": "Une courbe plate peut indiquer davantage de masse enfermée aux rayons plus grands dans ce modèle simplifié; les galaxies réelles ne sont pas toutes sphériques.",
+      "source_key": "galaxies",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E55",
+      "chapter": 7,
+      "required_big_bangs": 6,
+      "unlock_level": 27,
+      "title": "Assembler la spirale",
+      "family": "Optimisation",
+      "difficulty": 3,
+      "estimated_seconds": 140,
+      "timer_seconds": null,
+      "mandatory": true,
+      "required_for_level": 28,
+      "knowledge_points": 3,
+      "instruction": "Trois zones demandent exactement 5, 6 et 7 paquets d'étoiles. Paquets indivisibles disponibles de tailles 5, 4, 3, 2, 2, 2. Former les trois ensembles; tous les paquets utilisés.",
+      "expected_solution": "Exemples valides : 5 seul; 4+2=6; 3+2+2=7. Ou 3+2=5; 4+2=6; 5+2=7. Ou 5 seul; 2+2+2=6; 4+3=7. Valider toute partition exacte utilisant les six paquets une fois.",
+      "scientific_explanation": "Les galaxies regroupent des populations stellaires; les tailles sont des jetons de jeu. Débloque l'assemblage des galaxies.",
+      "source_key": "galaxies",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E56",
+      "chapter": 7,
+      "required_big_bangs": 6,
+      "unlock_level": 27,
+      "title": "Observer une galaxie",
+      "family": "Déduction",
+      "difficulty": 4,
+      "estimated_seconds": 220,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 4,
+      "instruction": "Six filtres synthétiques couvrent des composantes : A jeunes+anciennes(coût3), B jeunes+poussière(4), C jeunes+gaz chaud(4), D anciennes+poussière(3), E poussière+gaz chaud(2), F anciennes+gaz chaud(5). Chaque composante doit être observée dans au moins deux filtres distincts. Minimiser le coût.",
+      "expected_solution": "A+C+D+E : coût 12; chacun des quatre composants apparaît dans exactement deux filtres. Optimum unique.",
+      "scientific_explanation": "L'astronomie multi-longueurs d'onde révèle des composantes différentes; les associations sont simplifiées et les bandes peuvent se chevaucher.",
+      "source_key": "spectres",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E57",
+      "chapter": 8,
+      "required_big_bangs": 7,
+      "unlock_level": 28,
+      "title": "Les masses du groupe",
+      "family": "Gravité",
+      "difficulty": 1,
+      "estimated_seconds": 40,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Deux galaxies de masses normalisées 3 et 6 sont séparées par 3 unités. Avec G=1, comparer F=Mm/r² aux valeurs 1,2,3,6.",
+      "expected_solution": "F=2.",
+      "scientific_explanation": "La gravitation relie également les galaxies à grande échelle.",
+      "source_key": "orbites",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E58",
+      "chapter": 8,
+      "required_big_bangs": 7,
+      "unlock_level": 28,
+      "title": "Les voisins les plus visibles",
+      "family": "Déduction",
+      "difficulty": 1,
+      "estimated_seconds": 45,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Trois galaxies de luminosité 4,9,16 sont aux distances 2,1,4. Classer le flux apparent du plus élevé au plus faible avec L/d².",
+      "expected_solution": "9 à distance1, puis 4 à distance2 et 16 à distance4 ex æquo.",
+      "scientific_explanation": "Le flux décroît avec la distance à luminosité égale.",
+      "source_key": "spectres",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E59",
+      "chapter": 8,
+      "required_big_bangs": 7,
+      "unlock_level": 29,
+      "title": "Cartographie d'un filament",
+      "family": "Connexion",
+      "difficulty": 2,
+      "estimated_seconds": 70,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Relier A à F avec ces liens non orientés : AB, BC, CF, AD, DE, EF, BE. Le coût vaut 1 par lien sauf BE qui vaut 5. Donner tous les chemins de coût minimal.",
+      "expected_solution": "A-B-C-F et A-D-E-F, coût 3; l'ordre inverse est équivalent.",
+      "scientific_explanation": "Les structures cosmiques peuvent être représentées comme des graphes de connectivité; les liens ici sont artificiels.",
+      "source_key": "galaxies",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E60",
+      "chapter": 8,
+      "required_big_bangs": 7,
+      "unlock_level": 29,
+      "title": "Décalages des galaxies",
+      "family": "Déduction",
+      "difficulty": 2,
+      "estimated_seconds": 75,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Une même raie de référence 500 nm est observée à 510 nm pour A, 525 nm pour B, et 490 nm pour C. Calculer les z et les ranger.",
+      "expected_solution": "C=-0,02; A=0,02; B=0,05.",
+      "scientific_explanation": "Le décalage spectral z mesure le changement relatif de longueur d'onde.",
+      "source_key": "spectres",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E61",
+      "chapter": 8,
+      "required_big_bangs": 7,
+      "unlock_level": 29,
+      "title": "Le réseau d'amas",
+      "family": "Connexion",
+      "difficulty": 2,
+      "estimated_seconds": 85,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Deux routes d'alimentation vers un nœud : A 8 unités/s, B 12; trois extracteurs indivisibles 7,5,8. Répartir pour utiliser tout le débit.",
+      "expected_solution": "A→8, B→7+5.",
+      "scientific_explanation": "La conservation des flux est un exercice de répartition de capacité.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E62",
+      "chapter": 8,
+      "required_big_bangs": 7,
+      "unlock_level": 30,
+      "title": "Lentille gravitationnelle",
+      "family": "Déduction",
+      "difficulty": 3,
+      "estimated_seconds": 130,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 3,
+      "instruction": "Un simulateur présente : trajectoire droite sans masse, déviation avec une masse intermédiaire, déviation accrue quand la masse augmente à géométrie fixe. Associer les images A=forte courbure, B=droite, C=faible courbure aux masses 0,1,2.",
+      "expected_solution": "B→0, C→1, A→2.",
+      "scientific_explanation": "La masse courbe l'espace-temps et peut dévier la lumière; l'ordre est valable pour cette géométrie fixée.",
+      "source_key": "lentilles",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E63",
+      "chapter": 8,
+      "required_big_bangs": 7,
+      "unlock_level": 31,
+      "title": "Réseau des superstructures",
+      "family": "Optimisation",
+      "difficulty": 3,
+      "estimated_seconds": 150,
+      "timer_seconds": null,
+      "mandatory": true,
+      "required_for_level": 32,
+      "knowledge_points": 3,
+      "instruction": "Budget 14, chaque route au plus une fois : A(coût6,gain13), B(5,11), C(4,9), D(3,5). Maximiser la valeur.",
+      "expected_solution": "A+B+D : coût14/gain29; A+C+D coût13/gain27; B+C+D coût12/gain25; A+B+C dépasse le budget.",
+      "scientific_explanation": "Un réseau de transfert abstrait est optimisé sous contraintes. Débloque les générateurs cosmiques.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E64",
+      "chapter": 8,
+      "required_big_bangs": 7,
+      "unlock_level": 31,
+      "title": "Reconstituer la toile",
+      "family": "Connexion",
+      "difficulty": 4,
+      "estimated_seconds": 220,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 4,
+      "instruction": "Relier six nœuds A à F en réseau connexe sans cycles. Coûts AB=4, AC=2, AD=7, BC=3, BD=5, CE=6, DE=1, DF=4, EF=2, BF=8. Minimiser le coût.",
+      "expected_solution": "DE, AC, EF, BC, BD : coût 13, cinq arêtes.",
+      "scientific_explanation": "Un arbre couvrant minimal sert ici à optimiser les transferts. La toile cosmique réelle a aussi des cycles et des structures irrégulières.",
+      "source_key": "galaxies",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E65",
+      "chapter": 9,
+      "required_big_bangs": 8,
+      "unlock_level": 32,
+      "title": "Matière ordinaire répartie",
+      "family": "Assemblage",
+      "difficulty": 1,
+      "estimated_seconds": 40,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Bilan fictif : matière totale 100, matière dans objets 12, gaz diffus 88. Placer les deux stocks sans compter les objets une seconde fois.",
+      "expected_solution": "12 dans objets, 88 dans gaz diffus, total 100.",
+      "scientific_explanation": "Une grande partie de la matière ordinaire est diffuse; les proportions proposées sont celles de cet exercice.",
+      "source_key": "baryons",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E66",
+      "chapter": 9,
+      "required_big_bangs": 8,
+      "unlock_level": 32,
+      "title": "Lire la puissance de dix",
+      "family": "Séquences",
+      "difficulty": 1,
+      "estimated_seconds": 40,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 1,
+      "instruction": "Classer 10⁶, 10²², 10¹², 10⁸⁰ du plus petit au plus grand.",
+      "expected_solution": "10⁶, 10¹², 10²², 10⁸⁰.",
+      "scientific_explanation": "La notation scientifique permet de représenter les très grandes populations.",
+      "source_key": "cosmos",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E67",
+      "chapter": 9,
+      "required_big_bangs": 8,
+      "unlock_level": 33,
+      "title": "Construire sans double comptage",
+      "family": "Optimisation",
+      "difficulty": 2,
+      "estimated_seconds": 70,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Trois galaxies ont 5,7 et 9 milliards d'étoiles; deux catalogues couvrent (A,B) et (B,C). Combien d'étoiles distinctes contient leur union?",
+      "expected_solution": "21 milliards, B est compté une seule fois.",
+      "scientific_explanation": "La hiérarchie des catalogues regroupés évite de compter deux fois une population.",
+      "source_key": "galaxies",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E68",
+      "chapter": 9,
+      "required_big_bangs": 8,
+      "unlock_level": 33,
+      "title": "Le temps de la lumière",
+      "family": "Déduction",
+      "difficulty": 2,
+      "estimated_seconds": 75,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Classer des signaux reçus maintenant émis à des distances pédagogiques 1,10,100 millions d'années-lumière dans l'ordre d'ancienneté décroissante, en ignorant l'expansion.",
+      "expected_solution": "100,10,1 millions d'années.",
+      "scientific_explanation": "Observer un objet éloigné implique de voir un événement plus ancien; l'expansion cosmique est ignorée dans ce modèle local.",
+      "source_key": "temps_lumiere",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E69",
+      "chapter": 9,
+      "required_big_bangs": 8,
+      "unlock_level": 33,
+      "title": "Expansion simplifiée",
+      "family": "Déduction",
+      "difficulty": 2,
+      "estimated_seconds": 85,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 2,
+      "instruction": "Dans un modèle local v=70d avec v en km/s et d en Mpc, comparer d=2,5 et 10 et calculer les vitesses.",
+      "expected_solution": "140,350,700 km/s.",
+      "scientific_explanation": "La loi de Hubble-Lemaître décrit en régime local une relation entre distance et vitesse de récession; 70 est une constante pédagogique arrondie.",
+      "source_key": "cosmos",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E70",
+      "chapter": 9,
+      "required_big_bangs": 8,
+      "unlock_level": 34,
+      "title": "Planification de la dernière récolte",
+      "family": "Optimisation",
+      "difficulty": 3,
+      "estimated_seconds": 140,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 3,
+      "instruction": "Demandes distinctes : débris 8, comètes 6, gaz 10. Cinq lots indivisibles 8,6,4,3,3. Chaque lot va à un seul objectif. Former trois stocks exacts.",
+      "expected_solution": "Débris 8; comètes 6; gaz 4+3+3.",
+      "scientific_explanation": "Un bilan de production agrégé permet de répartir les lots sans créer ni compter deux fois les mêmes ressources.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E71",
+      "chapter": 9,
+      "required_big_bangs": 8,
+      "unlock_level": 34,
+      "title": "Le dernier registre",
+      "family": "Déduction",
+      "difficulty": 3,
+      "estimated_seconds": 150,
+      "timer_seconds": null,
+      "mandatory": true,
+      "required_for_level": 35,
+      "knowledge_points": 3,
+      "instruction": "Trois catalogues de 4, 3 et 8 milliards d’étoiles. Intersections AB=1, AC=2, BC=1 milliard; l’intersection des trois vaut 0,5 milliard. Déduire le nombre distinct en corrigeant tous les recouvrements.",
+      "expected_solution": "4+3+8−1−2−1+0,5=11,5 milliards; ajouter une fois l’intersection triple après avoir retranché les trois intersections doubles.",
+      "scientific_explanation": "Les recensements combinés exigent la correction des recouvrements. Débloque la synthèse de l'univers.",
+      "source_key": "cosmos",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    },
+    {
+      "id": "E72",
+      "chapter": 9,
+      "required_big_bangs": 8,
+      "unlock_level": 34,
+      "title": "Le modèle de l'univers",
+      "family": "Optimisation",
+      "difficulty": 4,
+      "estimated_seconds": 230,
+      "timer_seconds": null,
+      "mandatory": false,
+      "required_for_level": null,
+      "knowledge_points": 4,
+      "instruction": "Six installations A coût4/gain9, B5/12, C7/17, D8/18, E6/14, F3/5. Budget 20, sélectionner exactement trois installations distinctes dont au moins B ou D. Maximiser le gain et déterminer le reliquat.",
+      "expected_solution": "B+C+D : coût 20, gain 47, reliquat 0 (optimum).",
+      "scientific_explanation": "L'ultime puzzle synthétise l'allocation de ressources; il reste facultatif et son score enrichit l'Atlas.",
+      "source_key": "ingenierie",
+      "validation": {
+        "type": "equivalence_or_predicate",
+        "rule": "Valider la configuration, les contraintes ou la valeur de l’objectif décrites dans la consigne; accepter les configurations mathématiquement équivalentes. Ne pas comparer du texte libre."
+      }
+    }
+  ]
+}
