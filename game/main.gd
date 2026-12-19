@@ -15,7 +15,12 @@ const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
 const Atlas = preload("atlas_data.gd")
 const AtlasArt = preload("atlas_art.gd")
-var save_path := "user://arche-07.json"
+const SAVE_PATH="user://arche-08.json"
+var save_path := SAVE_PATH
+var skip_menu:=false
+var menu:Control
+var observatory:Control
+var watch_button:Button
 var last_launched := -1
 var last_distance := 0.
 var forge_page := 0
@@ -66,13 +71,29 @@ func _ready():
 	add_child(space)
 	add_child(score)
 	space.update_fabrication(state.construction,state.remaining,state.construction_total,0.)
-	for kind in state.bodies.size():
-		if state.bodies[kind]!="0":
-			var samples := 5 if state.bodies[kind].length()>1 else mini(5,int(state.bodies[kind]))
-			for sample in samples: space.rocks.launch(kind,false)
+	if state.visual_layout is Array:
+		space.rocks.restore_layout(state.visual_layout)
+	else:
+		for kind in state.bodies.size():
+			if state.bodies[kind]!="0":
+				for quantity in C.salvo_quantities(state.bodies[kind],5):
+					space.rocks.launch(kind,false,quantity)
 	for layer in [hud,notice,overlay]:
 		put(self,layer,0,0,1440,880)
 	build_hud()
+	if not skip_menu:
+		menu=preload("launch_menu.gd").new()
+		put(self,menu,0,0,1440,880)
+		menu.build(state.arrived,start_game,func(): get_tree().quit())
+		hud.hide()
+	else: start_game()
+
+func start_game():
+	if is_instance_valid(menu):
+		remove_child(menu)
+		menu.queue_free()
+		menu=null
+	hud.show()
 	if not state.arrived:
 		begin_intro()
 	else:
@@ -95,6 +116,8 @@ func build_hud():
 	caption = label(hint,"",9,4,962,44,18,WHITE,false,1)
 	credit = label(hud,"NGC 1232   ·   ESO   /   CC BY 4.0   ·   Mise en scène animée",29,817,780,42,16,WHITE)
 	skip = label(hud,"Échap    Passer",1110,819,295,38,16,WHITE,false,2)
+	watch_button=action(hud,"Observer l’univers   Z",558,25,324,49,toggle_observatory,false,18)
+	watch_button.hide()
 
 func begin_intro():
 	close_dialog()
@@ -105,6 +128,7 @@ func begin_intro():
 	space.cinema(0.)
 	stock_label.hide()
 	progress.hide()
+	watch_button.hide()
 	credit.show()
 	skip.show()
 	hint.show()
@@ -167,6 +191,8 @@ func enter_ship():
 	save()
 
 func save():
+	if is_instance_valid(menu): return
+	state.visual_layout=space.rocks.save_layout()
 	if not state.save_game(save_path): announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
 
 func _notification(what):
@@ -231,7 +257,9 @@ func note(key:String) -> String:
 	return Research.NOTES[Research.NAMES.find(key)]
 
 func refresh():
-	if intro: return
+	if intro or is_instance_valid(menu): return
+	watch_button.visible=dialog=="" and absf(space.yaw)<38.
+	if dialog=="observe" and is_instance_valid(observatory): observatory.update()
 	stock_label.text = "%s matière     ·     +%s / min" % [number(state.stock),number(state.per_minute())]
 	progress.text = "%s %s     ·     %s" % [C.compact(state.sent),"objet lancé" if state.sent=="1" else "objets lancés",state.progress_text]
 	var collect := "MAX"
@@ -416,6 +444,10 @@ func build_or_launch(i):
 	refresh()
 
 func close_dialog():
+	if is_instance_valid(observatory):
+		observatory.hide()
+		observatory=null
+		space.set_observation(false)
 	clear(overlay)
 	dialog = ""
 	launch_buttons.clear()
@@ -430,9 +462,9 @@ func modal(key,title,closable:=true):
 	close_dialog()
 	clear(notice)
 	dialog = key
-	var shade := panel(overlay,0,0,1440,880,Color("27343d73"),CLEAR,0)
+	var shade := panel(overlay,0,0,1440,880,Color("1529368c"),CLEAR,0)
 	shade.mouse_filter = MOUSE_FILTER_STOP
-	var card := panel(overlay,285,112,870,650,Color("fafbfc"),Color("d4dce0"),22)
+	var card := panel(overlay,285,112,870,650,Color("f8fcf8f2"),Color("ffffff"),22)
 	label(card,title,38,19,748,59,31,WHITE,true)
 	if state.challenge.is_empty() and closable:
 		action(card,"×",784,25,48,44,close_dialog,false,26)
@@ -637,10 +669,35 @@ func read_entry(key):
 
 func big_bang():
 	var card = modal("bang","Big Bang")
-	icon(card,"bang",395,112,MINT,3)
-	label(card,"Univers %02d    →    Univers %02d" % [state.bangs+1,state.bangs+2],39,211,790,49,29,WHITE,true,1)
-	status = paragraph(card,"",64,281,743,127,19,WHITE)
-	paragraph(card,"Le Big Bang est facultatif. Il remet les machines et le stock à zéro. Les lancements comptabilisés, les découvertes et les bonus restent acquis.",64,414,748,93,18)
+	panel(card,39,103,790,174,Color("122531"),Color("72949b"),14)
+	var container:=SubViewportContainer.new()
+	put(card,container,46,109,776,162)
+	var view:=SubViewport.new()
+	view.size=Vector2i(776,162)
+	view.transparent_bg=true
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	view.own_world_3d=true
+	container.add_child(view)
+	var camera:=Camera3D.new()
+	view.add_child(camera)
+	camera.position=Vector3(.18,.13,2.1)
+	camera.look_at(Vector3.ZERO)
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.size=.94
+	camera.current=true
+	var environment:=Environment.new()
+	environment.background_mode=Environment.BG_COLOR
+	environment.background_color=Color("142b38")
+	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color=Color("cedad6")
+	environment.ambient_light_energy=.8
+	camera.environment=environment
+	var loom:=preload("temporal_loom.gd").new()
+	view.add_child(loom)
+	loom.scale.x=1.38
+	label(card,"Univers %02d    →    Univers %02d" % [state.bangs+1,state.bangs+2],39,273,790,47,27,WHITE,true,1)
+	status = paragraph(card,"",64,326,743,120,18,WHITE)
+	paragraph(card,"Le Big Bang est facultatif. Il remet les machines et le stock à zéro. Les lancements comptabilisés, les découvertes et les bonus restent acquis.",64,452,748,81,17)
 	action(card,"Raffinage +5 %   ·   1 pt",63,550,283,54,refine).disabled = state.points<1
 	var btn := action(card,"Déclencher   ·   5 pts",475,550,331,54,reset_universe,true)
 	btn.name = "Reset"
@@ -744,8 +801,69 @@ func resolve_offline(success: bool):
 	announce("Stock récupéré" if success else "Stock dissipé","Ta production en ligne continue.")
 	save()
 
+func toggle_observatory():
+	if intro or is_instance_valid(menu): return
+	if dialog=="observe":
+		close_dialog()
+		return
+	if dialog!="": return
+	close_dialog()
+	dialog="observe"
+	space.set_observation(true)
+	observatory=preload("observatory.gd").new()
+	put(overlay,observatory,0,0,1440,880)
+	observatory.build(space,close_dialog)
+	hint.hide()
+	watch_button.hide()
+
+func observation_input(event,key:bool):
+	if key:
+		match event.keycode:
+			KEY_ESCAPE,KEY_B,KEY_Z: close_dialog()
+			KEY_TAB: observatory.cycle(-1 if event.shift_pressed else 1)
+			KEY_EQUAL,KEY_KP_ADD: observatory.zoom_by(1.5)
+			KEY_MINUS,KEY_KP_SUBTRACT: observatory.zoom_by(1./1.5)
+			KEY_HOME: observatory.overview()
+		return
+	if event is InputEventMouseButton:
+		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			observatory.zoom_by(pow(1.25,event.factor if event.button_index==MOUSE_BUTTON_WHEEL_UP else -event.factor))
+		elif event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			if event.pressed and event.position.y>96. and event.position.y<630.:
+				dragging=true
+				moved=false
+				origin=event.position
+			elif not event.pressed and dragging:
+				dragging=false
+				if not moved and event.button_index==MOUSE_BUTTON_LEFT:
+					observatory.select(space.rocks.inspect_at(event.position,space.camera))
+	elif event is InputEventMouseMotion and dragging:
+		if moved or origin.distance_to(event.position)>4.:
+			moved=true
+			observatory.selected={}
+			space.turn(-event.relative.x*.175/space.observation_zoom,event.relative.y*.12/space.observation_zoom)
+	elif event is InputEventMagnifyGesture:
+		observatory.zoom_by(event.factor)
+	elif event is InputEventPanGesture:
+		observatory.selected={}
+		space.turn(event.delta.x*2.7/space.observation_zoom,event.delta.y*1.35/space.observation_zoom)
+
 func _input(event):
 	var key:bool = event is InputEventKey and event.pressed and not event.echo
+	if is_instance_valid(menu):
+		if key and event.keycode in [KEY_ENTER,KEY_SPACE]:
+			start_game()
+			get_viewport().set_input_as_handled()
+		return
+	if dialog=="observe":
+		observation_input(event,key)
+		return
+	if dialog=="" and key and event.keycode==KEY_Z:
+		toggle_observatory()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and watch_button.visible and not dragging and watch_button.get_global_rect().has_point(event.position):
+		return
 	if intro:
 		if key and event.keycode==KEY_ESCAPE: enter_ship()
 		elif not playing and ((event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (key and event.keycode in [KEY_ENTER,KEY_SPACE])):
@@ -836,6 +954,7 @@ func cockpit_input(dt):
 			use_machine(0)
 
 func _process(dt):
+	if is_instance_valid(menu): return
 	if intro:
 		if playing:
 			elapsed += dt

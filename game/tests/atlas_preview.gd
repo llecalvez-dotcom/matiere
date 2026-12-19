@@ -7,6 +7,7 @@ func _initialize():
 func run():
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
 	var game = load("res://main.tscn").instantiate()
+	game.skip_menu = true
 	game.save_path=SAVE
 	root.add_child(game)
 	game.state.solved=[0,1,2,3,4,5,6,7]

@@ -1,0 +1,135 @@
+extends "res://interface.gd"
+
+const Astro=preload("astronomy.gd")
+const C=preload("campaign.gd")
+const GLASS=Color("111c27e9")
+const EDGE=Color("52747b")
+const PALE=Color("e9f4f4")
+const SOFT=Color("9fb6bf")
+
+var space:Node3D
+var selected:Dictionary={}
+var zoom_label:Label
+var focus_name:Label
+var details:Label
+var range_label:Label
+var ruler:Control
+var previous:Button
+var following:Button
+var catalogue:Array=[]
+
+func build(view:Node3D,leave:Callable):
+	space=view
+	var top:=panel(self,25,24,1390,72,GLASS,EDGE,13)
+	label(top,"OBSERVATOIRE",21,8,300,31,20,PALE,true)
+	label(top,"Arche  /  Télescope optique",21,37,390,24,15,SOFT)
+	action(top,"−",700,12,55,48,func(): zoom_by(1./1.5),false,24)
+	zoom_label=label(top,"×1",765,14,100,44,21,PALE,true,1)
+	action(top,"+",876,12,55,48,func(): zoom_by(1.5),false,24)
+	action(top,"Vue large",950,12,143,48,overview)
+	action(top,"Retour   B",1174,12,194,48,leave,true)
+	var bottom:=panel(self,25,643,1390,142,GLASS,EDGE,13)
+	focus_name=label(bottom,"",22,7,960,34,23,PALE,true)
+	details=label(bottom,"",22,43,930,28,17,SOFT)
+	previous=action(bottom,"‹",1172,10,75,48,func(): cycle(-1),false,26)
+	following=action(bottom,"›",1291,10,75,48,func(): cycle(1),false,26)
+	label(bottom,"DISTANCES DEPUIS ARCHE  ·  ÉCHELLE LOGARITHMIQUE",22,76,860,24,12,SOFT,true)
+	range_label=label(bottom,"",820,76,545,24,13,SOFT,false,2)
+	ruler=Control.new()
+	put(bottom,ruler,24,101,1340,39)
+	ruler.mouse_filter=MOUSE_FILTER_STOP
+	ruler.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	ruler.gui_input.connect(pick_distance)
+	ruler.draw.connect(draw_ruler)
+	var reticle=Control.new()
+	put(self,reticle,700,420,40,40)
+	reticle.draw.connect(func():
+		for axis in [Vector2.RIGHT,Vector2.DOWN]:
+			reticle.draw_line(Vector2(20,20)+axis*8.,Vector2(20,20)+axis*18.,Color("bce7e5aa"),1.,true)
+			reticle.draw_line(Vector2(20,20)-axis*8.,Vector2(20,20)-axis*18.,Color("bce7e5aa"),1.,true))
+	reticle.queue_redraw()
+	label(self,"Molette  ·  Zoom     Glisser  ·  Pivoter     Clic  ·  Cibler",25,598,1390,32,15,PALE,false,1)
+	update()
+
+func update():
+	catalogue=[]
+	for entry in space.rocks.objects:
+		if entry.body.visible and entry.age>=space.rocks.FLIGHT_END+.1:
+			catalogue.append(entry)
+	catalogue.sort_custom(func(a,b): return a.distance_m<b.distance_m)
+	if not selected.is_empty() and not catalogue.has(selected): selected={}
+	zoom_label.text="×"+("%.1f" % space.observation_zoom).trim_suffix(".0")
+	previous.disabled=catalogue.is_empty()
+	following.disabled=catalogue.is_empty()
+	if selected.is_empty():
+		focus_name.text="Univers  ·  %d corps visibles" % catalogue.size()
+		details.text="Sélectionne un corps dans la baie ou parcours les distances." if not catalogue.is_empty() else "Aucun corps lancé. Les premiers objets apparaîtront ici."
+	else:
+		focus_name.text="%s  ·  %d / %d" % [C.NAMES[selected.kind],catalogue.find(selected)+1,catalogue.size()]
+		details.text="Ø %s     •     Distance %s     •     %s objet(s) dans cette salve" % [Astro.length_text(selected.diameter_m),Astro.length_text(selected.distance_m),C.compact(selected.quantity)]
+	range_label.text="" if catalogue.is_empty() else "%s  —  %s" % [Astro.length_text(catalogue[0].distance_m),Astro.length_text(catalogue[-1].distance_m)]
+	ruler.queue_redraw()
+
+func select(entry:Dictionary):
+	if entry.is_empty(): return
+	selected=entry
+	space.focus_observation(entry.direction)
+	update()
+
+func cycle(step:int):
+	update()
+	if catalogue.is_empty(): return
+	var index:=catalogue.find(selected)
+	if index<0: index=-1 if step>0 else 0
+	select(catalogue[posmod(index+step,catalogue.size())])
+
+func zoom_by(factor:float):
+	if not selected.is_empty() and catalogue.has(selected):
+		space.focus_observation(selected.direction)
+	space.zoom_observation(factor)
+	update()
+
+func overview():
+	selected={}
+	space.set_observation(true)
+	update()
+
+func log_range()->Vector2:
+	if catalogue.is_empty(): return Vector2(0.,1.)
+	var low:=floorf(log(catalogue[0].distance_m)/log(10.))
+	return Vector2(low,maxf(low+1.,ceilf(log(catalogue[-1].distance_m)/log(10.))))
+
+func fraction(distance:float,span:Vector2)->float:
+	return clampf((log(distance)/log(10.)-span.x)/(span.y-span.x),0.,1.)
+
+func pick_distance(event:InputEvent):
+	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
+	if catalogue.is_empty(): return
+	var target:=clampf((event.position.x-5.)/(ruler.size.x-10.),0.,1.)
+	var span:=log_range()
+	var best:=INF
+	var closest:Dictionary={}
+	for entry in catalogue:
+		var separation:=absf(fraction(entry.distance_m,span)-target)
+		if separation<best:
+			best=separation
+			closest=entry
+	select(closest)
+
+func draw_ruler():
+	var width:=ruler.size.x
+	ruler.draw_line(Vector2(0,12),Vector2(width,12),EDGE,2.,true)
+	if catalogue.is_empty(): return
+	var span:=log_range()
+	var tick_count:=mini(6,int(span.y-span.x))
+	for i in tick_count+1:
+		var unit:=float(i)/tick_count
+		var x:=lerpf(5.,width-5.,unit)
+		ruler.draw_line(Vector2(x,7),Vector2(x,17),EDGE,1.,true)
+		var text:=Astro.length_text(pow(10.,lerpf(span.x,span.y,unit)))
+		var label_width:=regular.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+		ruler.draw_string(regular,Vector2(clampf(x-label_width*.5,0.,width-label_width),36),text,HORIZONTAL_ALIGNMENT_LEFT,-1,12,SOFT)
+	for entry in catalogue:
+		var x:=lerpf(5.,width-5.,fraction(entry.distance_m,span))
+		var is_selected:bool=entry==selected
+		ruler.draw_line(Vector2(x,2 if is_selected else 7),Vector2(x,24 if is_selected else 17),Color("ffc88a") if is_selected else Color("94e6e5"),3. if is_selected else 1.5,true)

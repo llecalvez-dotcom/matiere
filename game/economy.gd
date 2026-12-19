@@ -8,7 +8,7 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4]
-const PATH = "user://arche-07.json"
+const PATH = "user://arche-08.json"
 const CLICK_REWARDS = [0,1,0,2,0,3,0,0]
 const AUTO_REWARDS = [5,0,15,0,15,0,25,30]
 const FIRST_INVITATION = 480.0
@@ -18,6 +18,7 @@ var stock := 0.0
 var produced := 0.0
 var level := 0
 var bodies := []
+var visual_layout:Variant=null
 var credited := []
 var batch := "1"
 var cycle_count := "0"
@@ -219,6 +220,7 @@ func reset_cycle() -> bool:
 	stock = 0
 	produced = 0
 	bodies.fill("0")
+	visual_layout=[]
 	cycle_count = "0"
 	cycle_value = "0"
 	clicks.clear()
@@ -227,7 +229,7 @@ func reset_cycle() -> bool:
 
 func save_game(path := PATH) -> bool:
 	var state := {}
-	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived","puzzle_wait","offered"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived","puzzle_wait","offered","visual_layout"]:
 		state[key] = get(key)
 	state["last_save"] = int(Time.get_unix_time_from_system())
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -241,7 +243,10 @@ func save_game(path := PATH) -> bool:
 func load_game(path := PATH):
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
-		path="user://arche-06.json" if FileAccess.file_exists("user://arche-06.json") else ("user://arche-051.json" if FileAccess.file_exists("user://arche-051.json") else "user://arche-05.json")
+		for previous in ["user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
+			if FileAccess.file_exists(previous):
+				path=previous
+				break
 	if not FileAccess.file_exists(path): return
 	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or not state.has("last_save"): return
@@ -259,6 +264,7 @@ func load_game(path := PATH):
 	for i in solved.size():
 		solved[i] = int(solved[i])
 	batch = state.get("batch","1")
+	visual_layout=state.get("visual_layout",null)
 	# Older saves only recorded the current universe. Ignore their matter-based percentage.
 	for i in state.bodies.size():
 		var old = state.bodies[i]

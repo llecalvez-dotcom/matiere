@@ -20,6 +20,8 @@ var assembly := preload("assembly.gd").new()
 var launcher := preload("launcher.gd").new()
 var prologue := MeshInstance3D.new()
 var light := OmniLight3D.new()
+var observing:=false
+var observation_zoom:=1.
 var yaw := 0.
 var pitch := -7.
 var clock := 0.
@@ -266,10 +268,10 @@ func station(i:int):
 				tier.hide()
 				auto_icons.append(tier)
 		3:
-			var ring2 := hoop(motor,0,.39,.06,STEEL)
-			ring2.rotation.x = PI/2.
-			hoop(ring2,0,.36,.011,accent)
-			ball(motor,Vector3.ZERO,.115,"bfc5c8")
+			box(motor,Vector3(0,-.27,0),Vector3(1.02,.075,.52),"526774",.04)
+			var loom:=preload("temporal_loom.gd").new()
+			loom.scale=Vector3.ONE*.56
+			motor.add_child(loom)
 		4:
 			# Physical open book on the pedestal.
 			var covers:=Node3D.new()
@@ -317,9 +319,26 @@ func update_camera():
 
 func turn(dx:float,dy:float):
 	target = null
-	yaw = wrapf(yaw+dx,-180.,180.)
-	pitch = clampf(pitch+dy,-35.,31.)
+	yaw = clampf(yaw+dx,-38.,38.) if observing else wrapf(yaw+dx,-180.,180.)
+	pitch = clampf(pitch+dy,-23.,23.) if observing else clampf(pitch+dy,-35.,31.)
 	update_camera()
+
+func set_observation(active:bool):
+	observing=active
+	observation_zoom=1.
+	target=null
+	yaw=0.
+	pitch=0. if active else -7.
+	update_camera()
+
+func focus_observation(direction:Vector3):
+	target=null
+	yaw=rad_to_deg(atan2(direction.x,-direction.z))
+	pitch=rad_to_deg(asin(direction.y))
+	update_camera()
+
+func zoom_observation(multiplier:float):
+	observation_zoom=clampf(observation_zoom*multiplier,1.,64.)
 
 func face_station(id:int):
 	target = 0. if id<0 else ANGLES[id]
@@ -363,6 +382,7 @@ func _process(dt):
 	clock += dt
 	var fabrication_in_view := assembly.kind>=0 and absf(wrapf(yaw-ANGLES[5],-180.,180.))<20.
 	var field_of_view := 51.5 if fabrication_in_view else 66.
+	if observing: field_of_view=rad_to_deg(2.*atan(tan(deg_to_rad(33.))/observation_zoom))
 	camera.fov=lerpf(camera.fov,field_of_view,1.-exp(-dt*5.))
 	if target!=null:
 		var diff := wrapf(float(target)-yaw,-180.,180.)
@@ -380,7 +400,7 @@ func _process(dt):
 	for i in STATION_IDS:
 		var m = machines[i]
 		var energy := 1. if m.active else .21
-		m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
+		if i!=3: m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
 		m.rotor.position.y = .155+sin(clock*1.6+i)*.027
 		m.lit.material_override = material("#ffffff" if focus==i else (m.color if m.active else STEEL))
 		m.lamp.light_energy = (.13+.04*sin(clock*2.7))*energy+(.16 if i==focus else .0)

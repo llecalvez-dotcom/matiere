@@ -1,8 +1,8 @@
-# MATIÈRE · Arche 0.7.0
+# MATIÈRE · Arche 0.8.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-07.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Clique pour lancer la transmission, puis traverse la faille.
+Ouvre `Matiere-Arche-08.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
@@ -14,7 +14,15 @@ Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner,
 - **Archives** conserve les explications.
 - **Big Bang** permet une renaissance facultative.
 
-## Règles de campagne 0.7
+## Observatoire et direction artistique
+
+La façade vitrée donne accès au bouton Observer l’univers (touche Z). La molette, le pincement du pavé tactile et les boutons − et + règlent le grossissement optique de ×1 à ×64. Glisse pour orienter le télescope. Clique sur un corps, sur sa position dans la règle logarithmique du bas ou parcours les objets par distance avec les flèches du panneau (Tab et Maj+Tab). Vue large recentre la baie et B revient dans le laboratoire. Le cadrage conserve le point de vue du vaisseau et le rapport entre le diamètre et la distance physique.
+
+Chaque corps visible réserve un disque angulaire conservateur avec une marge de séparation. Les nouveaux corps sont répartis dans la baie et, si nécessaire, déployés plus loin pour que les silhouettes restent distinctes. Les distances, orientations et quantités des représentations sont sauvegardées dans la version 0.8. Le moteur conserve un échantillon de 90 corps visuels environ pour représenter les populations astronomiques. L’ancienne sauvegarde 0.7 est reprise automatiquement. Les compteurs de campagne conservent leur précision indépendamment des représentations visuelles.
+
+L’accueil reprend le ciel étoilé animé, les halos cyan et cuivre, le panneau translucide et l’astronaute fourni dans le prompt de design. Le bouton de reprise charge la sauvegarde locale. La station de Big Bang et sa fenêtre présentent le métier temporel, une animation 3D de filaments convergents, de cage et de tressage inspirée du premier prompt.
+
+## Règles de campagne 0.8
 
 Les 18 cibles du catalogue cosmologique sont reprises de la conception. Elles regroupent les populations, dont effondrements stellaires, systèmes, galaxies et amas. Le total est la somme de ces quotas, environ 1,1 × 10³⁴ objets. Les chiffres très élevés sont des extrapolations de jeu. Le pourcentage repose sur les lancements pondérés par famille. Un débris vaut 1, un astéroïde 10, une comète 100, et chaque famille suivante vaut dix fois la précédente. Le numérateur et le dénominateur utilisent les mêmes poids. Le compteur d’objets reste le nombre réellement envoyé. Fabriquer, acheter ou collecter de la matière laisse le pourcentage inchangé. Seuls les lancements achevés l'augmentent. Les compteurs de population utilisent des chaînes décimales entières exactes.
 
@@ -64,9 +72,9 @@ Depuis la racine du dépôt, avec Godot 4.5.1 et ses modèles d'export installé
 ```sh
 godot --headless --path game --import
 godot --headless --path game --script res://tests/playthrough.gd --quit-after 300
-godot --headless --path game --export-release macOS ../Matiere-Arche-07.app
-codesign --verify --deep --strict --verbose=2 Matiere-Arche-07.app
-open Matiere-Arche-07.app
+godot --headless --path game --export-release macOS ../Matiere-Arche-08.app
+codesign --verify --deep --strict --verbose=2 Matiere-Arche-08.app
+open Matiere-Arche-08.app
 ```
 
 Le parcours automatisé vérifie la première création atomique, les clics, les invitations d'énigmes et les solutions, les lancements, la renaissance, la sauvegarde, le défi hors ligne et une victoire sans renaissance avec les 18 quotas. Il contrôle aussi l’assemblage, la transition solide, la reprise d’une fabrication, le tir du canon, le recul, la trajectoire, le transfert et les proportions de projection pour les 18 classes. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc.

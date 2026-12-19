@@ -174,7 +174,7 @@ func collect_meshes(node:Node3D,parent_transform:Transform3D,result:Array):
 	for child in node.get_children():
 		if child is Node3D: collect_meshes(child,local,result)
 
-func launch(kind:int, animate:=true, quantity:String="1", delay:=0.) -> Dictionary:
+func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dictionary={}) -> Dictionary:
 	if objects.size()>=90:
 		for i in objects.size():
 			if objects[i].age>=objects[i].duration:
@@ -182,32 +182,64 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0.) -> Dictiona
 				break
 	var item := create_model(kind)
 	add_child(item)
-	var slot:int = launch_counts.get(kind,0)
-	launch_counts[kind]=slot+1
-	var distance_m := Astro.distance(kind)*(1.+.085*slot)
+	var slot:int = saved.get("slot",launch_counts.get(kind,0))
+	launch_counts[kind]=maxi(slot+1,launch_counts.get(kind,0))
+	var visual_factor:=1.7 if kind==13 else 1.
+	var placement:Dictionary
+	if saved.is_empty():
+		placement=reserve_position(kind,slot,visual_factor)
+	else:
+		var vector:Array=saved.direction
+		placement={"direction":Vector3(vector[0],vector[1],vector[2]).normalized(),"distance":float(saved.distance)}
+	var distance_m:float=placement.distance
+	var direction:Vector3=placement.direction
 	var render_depth := Astro.render_distance(distance_m)
 	var apparent_size := Astro.projected_diameter(kind,distance_m)
-	# Black-hole diameter refers to the event horizon; its accretion disc extends farther.
-	var visual_factor:=1.7 if kind==13 else 1.
-	var angle := kind*2.39996323+slot*2.39996323
-	var orbit := .14+(.028*(slot%7))
-	var direction := Vector3(cos(angle)*orbit,sin(angle)*orbit*.48+.035,-1.).normalized()
-	if kind==0 and slot==0: direction=Vector3(-.25,.04,-1.).normalized()
-	elif kind==1 and slot==0: direction=Vector3(.18,.045,-1.).normalized()
 	# The distance remapping only changes the depth used by the renderer.
 	item.scale = Vector3.ONE*apparent_size*visual_factor
 	item.rotation = Vector3(.20,.39,.11)
 	if kind in [14,16,17]: item.rotation=Vector3(.16,.18,.13)
 	item.position = direction*render_depth
-	var entry:Dictionary={"body":item,"kind":kind,"quantity":quantity,"age":-delay if animate else launch_duration(kind)+1.,
+	var entry:Dictionary={"body":item,"kind":kind,"quantity":quantity,"slot":slot,"age":-delay if animate else launch_duration(kind)+1.,
 		"duration":launch_duration(kind),"distance_m":distance_m,"diameter_m":Astro.diameter(kind),
 		"render_depth":render_depth,"scale":apparent_size,"size_factor":visual_factor,"direction":direction,
+		"angular_radius":angular_radius(Astro.diameter(kind),distance_m,visual_factor),
 		"payload":null,"trail":null,"portal":null}
 	objects.append(entry)
 	if animate:
 		item.hide()
 		build_launch_effects(entry)
 	return entry
+
+# Reserve disjoint angular silhouettes from the observation point. The radius
+# includes the full rotating model's bounding sphere and a clear visual margin.
+func angular_radius(diameter:float,distance:float,factor:float)->float:
+	return asin(clampf(diameter*factor*.87/distance,0.,.99))
+
+func reserve_position(kind:int,slot:int,factor:float)->Dictionary:
+	var distance:=Astro.distance(kind)*(1.+.085*slot)
+	var candidates:Array[Vector3]=[]
+	if slot==0 and kind==0: candidates.append(Vector3(-.25,.04,-1.).normalized())
+	elif slot==0 and kind==1: candidates.append(Vector3(.29,.08,-1.).normalized())
+	# Low-discrepancy sequence covers the panoramic window without rows or clusters.
+	for i in 512:
+		var step:=float(i+kind*37+slot*19)
+		var x:=fposmod(.754877666*step+.21,1.)
+		var y:=fposmod(.569840296*step+.43,1.)
+		candidates.append(Vector3(lerpf(-.72,.72,x),lerpf(-.20,.25,y),-1.).normalized())
+	while true:
+		var radius:=angular_radius(Astro.diameter(kind),distance,factor)
+		for direction in candidates:
+			var free:=true
+			for obj in objects:
+				var minimum:=radius+float(obj.angular_radius)+.010
+				if direction.dot(obj.direction)>cos(minimum):
+					free=false
+					break
+			if free: return {"direction":direction,"distance":distance}
+		# Further deployment reduces the apparent size while keeping the diameter.
+		distance*=1.6
+	return {}
 
 func build_launch_effects(obj:Dictionary):
 	if obj.kind!=0:
@@ -291,6 +323,19 @@ func free_entry(obj:Dictionary):
 	free_effects(obj)
 	if is_instance_valid(obj.body): obj.body.queue_free()
 
+func save_layout()->Array:
+	var layout:=[]
+	for entry in objects:
+		layout.append({"kind":entry.kind,"quantity":entry.quantity,"slot":entry.slot,
+			"distance":entry.distance_m,"direction":[entry.direction.x,entry.direction.y,entry.direction.z]})
+	return layout
+
+func restore_layout(layout:Array):
+	for entry in layout:
+		var kind:=int(entry.kind)
+		if kind>=0 and kind<Astro.DIAMETER.size():
+			launch(kind,false,entry.quantity,0.,entry)
+
 func clear_all():
 	for obj in objects: free_entry(obj)
 	objects.clear()
@@ -313,9 +358,7 @@ func _process(dt):
 		else:
 			if is_instance_valid(obj.payload): obj.payload.hide()
 			# Physical scale is applied at astronomical distance, never to the compact payload.
-			var flight:=smoothstep(FLIGHT_END,minf(4.5,obj.duration),t)
-			var direction:Vector3=transfer_position().normalized().lerp(obj.direction,flight).normalized()
-			obj.body.position=direction*obj.render_depth
+			obj.body.position=obj.direction*obj.render_depth
 			obj.body.visible=t>=FLIGHT_END+.10
 			obj.body.rotate_y(dt*(.08 if obj.kind<4 else .012))
 		update_trail(obj,t)
@@ -339,7 +382,8 @@ func inspect_at(point:Vector2,camera:Camera3D) -> Dictionary:
 		if relative.z>=-.05: continue
 		var center := Vector2(720.+relative.x*focal/-relative.z,440.-relative.y*focal/-relative.z)
 		var radius:float = obj.scale*obj.size_factor*.5*focal/-relative.z
-		if point.distance_to(center)<=maxf(6.,radius) and obj.distance_m<best:
+		var separation:=point.distance_to(center)
+		if separation<=maxf(6.,radius) and separation<best:
 			selected=obj
-			best=obj.distance_m
+			best=separation
 	return selected

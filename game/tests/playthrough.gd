@@ -26,6 +26,7 @@ func click_at(pos: Vector2):
 func run():
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
 	game = load("res://main.tscn").instantiate()
+	game.skip_menu = true
 	game.save_path = SAVE
 	root.add_child(game)
 	game.score.volume_db = -80
@@ -276,6 +277,7 @@ func run():
 	game.queue_free()
 	await process_frame
 	game = load("res://main.tscn").instantiate()
+	game.skip_menu = true
 	game.save_path = SAVE
 	root.add_child(game)
 	assert(game.dialog=="offline" and not game.intro and game.space.machines.size()==5)

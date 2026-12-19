@@ -1,8 +1,8 @@
 config_version=5
 
 [application]
-config/name="Matiere-Arche-07"
-config/version="0.7.0"
+config/name="Matiere-Arche-08"
+config/version="0.8.0"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Matiere-Arche-05"
 run/main_scene="res://main.tscn"
