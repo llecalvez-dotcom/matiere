@@ -15,6 +15,7 @@ var machines := []
 var camera := Camera3D.new()
 var rocks := preload("rocks.gd").new()
 var assembly := preload("assembly.gd").new()
+var launcher := preload("launcher.gd").new()
 var prologue := MeshInstance3D.new()
 var light := OmniLight3D.new()
 var yaw := 0.
@@ -66,6 +67,7 @@ func _ready():
 	light.omni_range = 5.
 	light.light_energy = 0
 	hull()
+	add_child(launcher)
 	for i in 6: station(i)
 	update_camera()
 
@@ -262,6 +264,11 @@ func station(i:int):
 			hoop(base,-.25,.43,.018,STEEL)
 			motor.add_child(assembly)
 
+func launch_body(kind:int,sound_enabled:bool)->Dictionary:
+	var entry:=rocks.launch(kind)
+	launcher.fire(entry,sound_enabled)
+	return entry
+
 func update_fabrication(kind:int,remaining:float,total:float,dt:float):
 	if kind<0:
 		if assembly.kind>=0: assembly.clear()
@@ -298,6 +305,7 @@ func hit(point:Vector2) -> int:
 func cinema(t:float):
 	prologue.visible = t>=0
 	rocks.visible = t<0
+	if t>=0 and not launcher.current.is_empty(): launcher.stop_fire()
 	if t<0:
 		light.light_energy = 0
 		return
@@ -311,6 +319,7 @@ func cinema(t:float):
 	update_camera()
 
 func explode():
+	launcher.stop_fire()
 	rocks.clear_all()
 	burst = 1.
 	face_station(-1)
@@ -327,6 +336,12 @@ func _process(dt):
 		pitch = lerpf(pitch,-7.,factor)
 		if absf(diff)<.03 and absf(pitch+7.)<.03: target = null
 		update_camera()
+	update_camera()
+	if not launcher.current.is_empty():
+		var recoil_time:float=launcher.current.age-launcher.FIRE_TIME
+		if recoil_time>=0. and recoil_time<.55:
+			var recoil:=exp(-recoil_time*10.)*sin(recoil_time*29.)
+			camera.rotation_degrees += Vector3(recoil*1.32,recoil*.13,recoil*.20)
 	for i in machines.size():
 		var m = machines[i]
 		var energy := 1. if m.active else .21

@@ -8,7 +8,7 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4]
-const PATH = "user://arche-051.json"
+const PATH = "user://arche-06.json"
 const FIRST_INVITATION = 480.0
 const INVITATION_INTERVAL = 900.0
 
@@ -222,7 +222,8 @@ func save_game(path := PATH) -> bool:
 
 func load_game(path := PATH):
 	# Copy the previous save into the new version without writing to the original.
-	if path==PATH and not FileAccess.file_exists(PATH): path="user://arche-05.json"
+	if path==PATH and not FileAccess.file_exists(PATH):
+		path="user://arche-051.json" if FileAccess.file_exists("user://arche-051.json") else "user://arche-05.json"
 	if not FileAccess.file_exists(path): return
 	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or not state.has("last_save"): return

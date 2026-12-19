@@ -134,6 +134,22 @@ func run():
 	await snapshot("debris-complet")
 	click_at(origin)
 	assert(s.bodies[0]=="1" and s.sent=="1" and s.progress_text!="0 %" and s.weighted_sent=="1")
+	var debris_entry:Dictionary=game.space.rocks.objects[-1]
+	assert(game.space.launcher.mechanism.visible and not debris_entry.body.visible)
+	debris_entry.age=1.02
+	game.space.rocks._process(0.)
+	game.space.launcher.update_mechanism(debris_entry.age)
+	assert(not debris_entry.body.visible and game.space.launcher.barrel.position.y>=-.01)
+	debris_entry.age=game.space.launcher.FIRE_TIME+.12
+	game.space.rocks._process(0.)
+	game.space.launcher.update_mechanism(debris_entry.age)
+	assert(debris_entry.body.visible and debris_entry.trail.visible and game.space.launcher.flash.visible)
+	assert(game.space.launcher.barrel.position.y<0. and game.space.launcher.spark_mesh.visible_instance_count>0)
+	assert(debris_entry.body.position.distance_to(game.space.rocks.MUZZLE)<4.)
+	debris_entry.age=debris_entry.duration+1.
+	game.space.rocks._process(0.)
+	game.space.launcher._process(0.)
+	assert(not game.space.launcher.mechanism.visible and debris_entry.trail==null)
 	game.in_flight=0.
 	await process_frame
 	await process_frame
@@ -178,6 +194,15 @@ func run():
 	await snapshot("asteroide-complet")
 	game.build_or_launch(1)
 	assert(s.bodies[1]=="1" and s.sent=="11" and s.weighted_sent=="20" and s.gain()==0)
+	var asteroid_entry:Dictionary=game.space.rocks.objects[-1]
+	assert(not asteroid_entry.body.visible and not asteroid_entry.payload.visible)
+	asteroid_entry.age=game.space.launcher.FIRE_TIME+.22
+	game.space.rocks._process(0.)
+	assert(asteroid_entry.payload.visible and not asteroid_entry.body.visible and asteroid_entry.trail.visible)
+	asteroid_entry.age=game.space.launcher.TRANSFER_TIME+.22
+	game.space.rocks._process(0.)
+	assert(not asteroid_entry.payload.visible and asteroid_entry.body.visible and asteroid_entry.portal.visible)
+	assert(is_equal_approx(asteroid_entry.body.scale.x/asteroid_entry.render_depth/asteroid_entry.size_factor,asteroid_entry.diameter_m/asteroid_entry.distance_m))
 	s.advance(ceil(s.PRICES[s.level]/s.rate()/s.speed())+1)
 	game.upgrade()
 	assert(s.level==4)

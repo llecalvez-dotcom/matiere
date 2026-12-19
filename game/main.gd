@@ -13,7 +13,7 @@ const INFO = {
 }
 const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
-var save_path := "user://arche-051.json"
+var save_path := "user://arche-06.json"
 var last_launched := -1
 var last_distance := 0.
 var forge_page := 0
@@ -253,6 +253,14 @@ func refresh():
 	if dialog=="" and not dragging:
 		if last_launched>=0 and in_flight>0.:
 			text = "%s   ·   Ø %s   ·   À %s (vaisseau : 24 m)" % [C.NAMES[last_launched],Astro.length_text(Astro.diameter(last_launched)),Astro.length_text(last_distance)]
+			if not space.launcher.current.is_empty():
+				var shot_time:float = space.launcher.current.age
+				if shot_time<.83: text = "Canon   ·   Déploiement"
+				elif shot_time<space.launcher.FIRE_TIME: text = "Canon   ·   En charge"
+				elif shot_time<space.launcher.TRANSFER_TIME:
+					text = "Éjection du débris" if last_launched==0 else "Éjection   ·   Matière condensée"
+				elif last_launched!=0 and shot_time<space.launcher.TRANSFER_TIME+.65:
+					text = "Déploiement à l’échelle réelle"
 		elif state.construction>=0 and absf(wrapf(space.yaw-space.ANGLES[5],-180.,180.))<32.:
 			text = "%s   ·   %d %% assemblé" % [C.NAMES[state.construction],floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))]
 			if state.remaining<=0.: text = C.NAMES[state.construction]+"   ·   Cliquez sur la machine pour envoyer"
@@ -386,11 +394,10 @@ func build_or_launch(i):
 			close_dialog()
 			space.face_station(-1)
 			space.update_fabrication(-1,0.,0.,0.)
-			space.rocks.launch(i)
+			var entry=space.launch_body(i,state.sound)
 			last_launched=i
-			last_distance=space.rocks.objects[-1].distance_m
+			last_distance=entry.distance_m
 			in_flight = space.rocks.launch_duration(i)
-			play(880 if i==0 else maxi(190,610-i*22))
 			var name_of_body:String = state.BODIES[i]
 			if not state.atlas.has(name_of_body):
 				state.atlas.append(name_of_body)
@@ -628,7 +635,7 @@ func reset_universe():
 func settings():
 	if not state.challenge.is_empty(): return
 	var card = modal("settings","Réglages")
-	label(card,"MATIÈRE    /    Arche 0.5.1",40,113,780,41,19,MINT,true)
+	label(card,"MATIÈRE    /    Arche 0.6",40,113,780,41,19,MINT,true)
 	paragraph(card,"Glisse pour tourner ou utilise les flèches. Tab passe à la machine suivante. Clique sur un appareil pour t’en servir. Maintiens le clic sur Matière pour récolter. Échap ferme les écrans.",40,176,784,123,19,WHITE)
 	action(card,"Son   ·   "+("activé" if state.sound else "coupé"),40,317,369,57,toggle_sound)
 	action(card,"Plein écran / Fenêtre",439,317,386,57,toggle_screen)

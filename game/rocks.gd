@@ -1,6 +1,11 @@
 extends Node3D
 # A shared set of relief meshes and a seamless fine-grain material.
 const Astro = preload("astronomy.gd")
+const Launcher = preload("launcher.gd")
+const FLIGHT_END := 2.45
+const MUZZLE := Launcher.MUZZLE
+const FIRE_TIME := Launcher.FIRE_TIME
+var trail_material := ShaderMaterial.new()
 var objects := []
 var launch_counts := {}
 var meshes := {}
@@ -9,6 +14,7 @@ var texture := NoiseTexture2D.new()
 
 func _ready():
 	rng.seed = 31211
+	trail_material.shader=preload("launch_trail.gdshader")
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.041
 	noise.fractal_octaves = 6
@@ -168,9 +174,9 @@ func collect_meshes(node:Node3D,parent_transform:Transform3D,result:Array):
 	for child in node.get_children():
 		if child is Node3D: collect_meshes(child,local,result)
 
-func launch(kind:int, animate:=true):
+func launch(kind:int, animate:=true) -> Dictionary:
 	if objects.size()>=90:
-		objects.pop_front().body.queue_free()
+		free_entry(objects.pop_front())
 	var item := create_model(kind)
 	add_child(item)
 	var slot:int = launch_counts.get(kind,0)
@@ -190,27 +196,135 @@ func launch(kind:int, animate:=true):
 	item.rotation = Vector3(.20,.39,.11)
 	if kind in [14,16,17]: item.rotation=Vector3(.16,.18,.13)
 	item.position = direction*render_depth
-	objects.append({"body":item,"kind":kind,"age":0.0 if animate else launch_duration(kind)+1.,
+	var entry:Dictionary={"body":item,"kind":kind,"age":0.0 if animate else launch_duration(kind)+1.,
 		"duration":launch_duration(kind),"distance_m":distance_m,"diameter_m":Astro.diameter(kind),
-		"render_depth":render_depth,"scale":apparent_size,"size_factor":visual_factor,"direction":direction})
-	if animate: item.hide()
+		"render_depth":render_depth,"scale":apparent_size,"size_factor":visual_factor,"direction":direction,
+		"payload":null,"trail":null,"portal":null}
+	objects.append(entry)
+	if animate:
+		item.hide()
+		build_launch_effects(entry)
+	return entry
+
+func build_launch_effects(obj:Dictionary):
+	if obj.kind!=0:
+		var payload:=create_model(obj.kind,true)
+		add_child(payload)
+		payload.scale=Vector3.ONE*.52
+		payload.position=MUZZLE
+		payload.hide()
+		obj.payload=payload
+	var trail:=MeshInstance3D.new()
+	trail.mesh=ImmediateMesh.new()
+	trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	trail.custom_aabb=AABB(Vector3(-20.,-10.,-35.),Vector3(40.,20.,40.))
+	add_child(trail)
+	trail.hide()
+	obj.trail=trail
+	if obj.kind!=0:
+		var portal:=MeshInstance3D.new()
+		var quad:=QuadMesh.new()
+		quad.size=Vector2.ONE*3.15
+		portal.mesh=quad
+		var material:=ShaderMaterial.new()
+		material.shader=preload("launch_glow.gdshader")
+		material.set_shader_parameter("transfer",true)
+		portal.material_override=material
+		portal.position=transfer_position()
+		portal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(portal)
+		portal.hide()
+		obj.portal=portal
+
+func transfer_position()->Vector3:
+	return Vector3(0.,.33,-16.)
+
+func trajectory(obj:Dictionary,t:float)->Vector3:
+	var x:=clampf((t-FIRE_TIME)/(FLIGHT_END-FIRE_TIME),0.,1.)
+	# Strong initial impulse, then a controlled arrival. The first tangent is the barrel axis.
+	var u:=1.-pow(1.-x,1.9)
+	var start:=MUZZLE
+	var end:Vector3=obj.direction*obj.render_depth if obj.kind==0 else transfer_position()
+	var a:=start+Launcher.AXIS*2.65
+	var b:=end+Vector3(0.,.31,1.8 if obj.kind==0 else 3.1)
+	return start.bezier_interpolate(a,b,end,u)
+
+func update_trail(obj:Dictionary,t:float):
+	if not is_instance_valid(obj.trail): return
+	var line:MeshInstance3D=obj.trail
+	var mesh_line:ImmediateMesh=line.mesh
+	mesh_line.clear_surfaces()
+	if t<=FIRE_TIME+.004 or t>FLIGHT_END+.32:
+		line.hide()
+		return
+	line.show()
+	mesh_line.surface_begin(Mesh.PRIMITIVE_TRIANGLES,trail_material)
+	for i in 22:
+		var h1:=minf(t-float(i)*.020,FLIGHT_END)
+		var h2:=minf(t-float(i+1)*.020,FLIGHT_END)
+		if h1<=FIRE_TIME: continue
+		var p:=trajectory(obj,h1)
+		var q:=trajectory(obj,maxf(FIRE_TIME,h2))
+		if p.distance_to(q)<.001: continue
+		var side:Vector3=(q-p).normalized().cross(-p.normalized()).normalized()
+		var radius1:=.102*(1.-float(i)/23.)
+		var radius2:=.102*(1.-float(i+1)/23.)
+		var fade:=1.-smoothstep(FLIGHT_END,FLIGHT_END+.32,t)
+		var c1:=Color(1.,1.,1.,.82*(1.-float(i)/22.)*fade)
+		var c2:=Color(1.,1.,1.,.82*(1.-float(i+1)/22.)*fade)
+		for point in [[p-side*radius1,Vector2(0,0),c1],[p+side*radius1,Vector2(1,0),c1],[q-side*radius2,Vector2(0,1),c2],[p+side*radius1,Vector2(1,0),c1],[q+side*radius2,Vector2(1,1),c2],[q-side*radius2,Vector2(0,1),c2]]:
+			mesh_line.surface_set_color(point[2])
+			mesh_line.surface_set_uv(point[1])
+			mesh_line.surface_add_vertex(point[0])
+	# At the instant of firing the strip has no length yet.
+	mesh_line.surface_end()
+
+func free_effects(obj:Dictionary):
+	for key in ["payload","trail","portal"]:
+		if is_instance_valid(obj.get(key)): obj[key].queue_free()
+		obj[key]=null
+
+func free_entry(obj:Dictionary):
+	free_effects(obj)
+	if is_instance_valid(obj.body): obj.body.queue_free()
 
 func clear_all():
-	for obj in objects: obj.body.queue_free()
+	for obj in objects: free_entry(obj)
 	objects.clear()
 	launch_counts.clear()
 
 func _process(dt):
 	for obj in objects:
 		obj.age += dt
-		# Transfer through the fictional aperture. The object appears at its physical
-		# observation distance, with its correct angular diameter from the first frame.
-		if obj.age<.5: continue
-		obj.body.show()
-		var flight := smoothstep(.5,obj.duration,obj.age)
-		var direction:Vector3 = Vector3(0,.035,-1.).normalized().lerp(obj.direction,flight).normalized()
-		obj.body.position = direction*obj.render_depth
-		obj.body.rotate_y(dt*(.08 if obj.kind<4 else .012))
+		var t:float=obj.age
+		if t<FIRE_TIME: continue
+		if obj.kind==0:
+			obj.body.show()
+			obj.body.position=trajectory(obj,t)
+			obj.body.rotate_x(dt*(2.5 if t<FLIGHT_END else .08))
+		elif t<FLIGHT_END:
+			if is_instance_valid(obj.payload):
+				obj.payload.show()
+				obj.payload.position=trajectory(obj,t)
+				obj.payload.rotate_x(dt*2.8)
+		else:
+			if is_instance_valid(obj.payload): obj.payload.hide()
+			# Physical scale is applied at astronomical distance, never to the compact payload.
+			var flight:=smoothstep(FLIGHT_END,minf(4.5,obj.duration),t)
+			var direction:Vector3=transfer_position().normalized().lerp(obj.direction,flight).normalized()
+			obj.body.position=direction*obj.render_depth
+			obj.body.visible=t>=FLIGHT_END+.10
+			obj.body.rotate_y(dt*(.08 if obj.kind<4 else .012))
+		update_trail(obj,t)
+		if is_instance_valid(obj.portal):
+			obj.portal.visible=t>=FLIGHT_END-.12 and t<FLIGHT_END+.62
+			if obj.portal.visible:
+				var p:=clampf((t-FLIGHT_END+.12)/.74,0.,1.)
+				obj.portal.scale=Vector3.ONE*(.45+p*1.6)
+				obj.portal.material_override.set_shader_parameter("time_ratio",p)
+				obj.portal.material_override.set_shader_parameter("power",1.25*(1.-p))
+		if t>=FLIGHT_END+.75 and (is_instance_valid(obj.payload) or is_instance_valid(obj.trail) or is_instance_valid(obj.portal)):
+			free_effects(obj)
 
 func inspect_at(point:Vector2,camera:Camera3D) -> Dictionary:
 	var selected := {}
