@@ -54,7 +54,7 @@ func run():
 	game.adjust(2,1)
 	await snapshot("atome-assemble")
 	game.validate_puzzle()
-	assert(s.solved==[0])
+	assert(s.solved==[0] and s.speed()==1 and s.puzzle_wait==480.)
 	game.close_dialog()
 	await snapshot("neant")
 	var origin := Vector2(720,440)
@@ -98,13 +98,12 @@ func run():
 	game.space.turn(102.-game.space.yaw,0)
 	click_at(origin)
 	assert(s.level==1)
-	s.advance(34)
-	game.puzzle_wait=0.
+	s.advance(1000.)
+	assert(s.stock>=1000 and s.puzzle_wait>0)
+	s.puzzle_wait=0.
 	await process_frame
 	await process_frame
-	assert(game.dialog=="offer")
-	await snapshot("offre-enigme")
-	game.close_dialog()
+	assert(game.dialog=="")
 	game.bulk=false
 	game.space.turn(-51.-game.space.yaw,0)
 	click_at(origin)
@@ -115,13 +114,23 @@ func run():
 	click_at(origin)
 	assert(game.dialog=="forge")
 	await snapshot("forge")
-	s.advance(3)
+	assert(s.remaining>0.)
+	s.advance(s.remaining+1.)
 	game.refresh()
 	click_at(Vector2(951,344))
-	assert(s.bodies[0]=="1" and s.sent=="1" and s.progress_text!="0 %")
+	assert(s.bodies[0]=="1" and s.sent=="1" and s.progress_text!="0 %" and s.weighted_sent=="1")
+	game.in_flight=0.
+	await process_frame
+	await process_frame
+	assert(game.dialog=="offer" and s.puzzle_wait>899.)
+	await snapshot("offre-enigme")
+	game.close_dialog()
+	assert(game.next_puzzle(true)==2)
+	await process_frame
+	assert(game.dialog=="")
 	for i in range(1,8):
 		while s.level<Research.LEVELS[i]:
-			s.advance(100)
+			s.advance(ceil(s.PRICES[s.level]/s.rate()/s.speed())+1)
 			game.upgrade()
 		game.open_puzzle(i)
 		for j in Research.SOLUTIONS[i].size():
@@ -133,15 +142,24 @@ func run():
 		assert(s.solved.has(i))
 		game.close_dialog()
 	assert(s.knowledge()==18)
-	s.advance(120)
+	assert(not s.category_unlocked(1))
+	s.advance(12000)
+	assert(not s.build(1))
+	for i in 9:
+		assert(s.build(0))
+		s.advance(s.remaining+1.)
+		assert(s.launch()==0)
+	assert(s.category_unlocked(1))
 	game.build_or_launch(1)
-	s.advance(11)
+	assert(is_equal_approx(s.remaining,45.))
+	s.advance(s.remaining+1.)
 	game.build_or_launch(1)
-	assert(s.bodies[1]=="1")
+	assert(s.bodies[1]=="1" and s.sent=="11" and s.weighted_sent=="20" and s.gain()==0)
+	s.advance(ceil(s.PRICES[s.level]/s.rate()/s.speed())+1)
 	game.upgrade()
 	assert(s.level==4)
 	game.space.turn(-game.space.yaw,0)
-	game.space.rocks.objects[1].age=2.18
+	game.space.rocks.objects[1].age=3.0
 	game.clear(game.notice)
 	await snapshot("asteroide")
 	assert(game.space.rocks.objects.size()==2)
@@ -149,8 +167,8 @@ func run():
 	game.bulk=true
 	for i in 3:
 		s.advance(100)
-		s.build(0)
-		s.advance(3)
+		assert(s.build(0,true))
+		s.advance(s.remaining+1.)
 		s.launch()
 	assert(s.gain()>=5)
 	var before:String=s.sent
@@ -182,7 +200,7 @@ func run():
 	assert(s.sealed==0 and s.stock==800)
 	var restored = load("res://economy.gd").new()
 	restored.load_game(SAVE)
-	assert(restored.knowledge()==18 and restored.stock==800 and restored.bangs==1 and restored.sent==before)
+	assert(restored.knowledge()==18 and restored.stock==800 and restored.bangs==1 and restored.sent==before and restored.puzzle_wait>0 and restored.offered.has(1))
 	restored.sealed = 400
 	restored.challenge = Research.generate_atoms()
 	assert(restored.save_game(SAVE))
@@ -198,6 +216,7 @@ func run():
 	assert(game.dialog=="" and game.state.sealed==0 and game.state.stock==800)
 	DirAccess.remove_absolute(SAVE)
 	await test_no_reset()
+	test_early_pacing()
 	for i in game.state.BODIES.size(): game.space.rocks.launch(i,false)
 	await process_frame
 	await process_frame
@@ -226,5 +245,43 @@ func test_no_reset():
 			rounds+=1
 		assert(s.credited[i]==target)
 	assert(s.progress_text=="100 %" and s.finished() and s.bangs==0)
-	assert(s.sent==s.total)
+	assert(s.sent==s.total and s.weighted_sent==s.weighted_total)
 	print("OK : victoire sans Big Bang, 35 technologies, 18 objectifs exacts")
+
+# Approximate early play with a sustained average of 3 manual clicks per second.
+# This advances only the real game's economy, and excludes puzzle reading and camera movement.
+func wait_budget(s, desired:float) -> float:
+	var manual_rate:float = 3.*s.multiplier()
+	var seconds := maxf(0.,(desired-s.stock)/(s.rate()+manual_rate))
+	s.advance(seconds+0.001)
+	s.earn(manual_rate*(seconds+0.001))
+	return seconds
+
+func test_early_pacing():
+	var s = load("res://economy.gd").new()
+	s.solved=[0]
+	var seconds := wait_budget(s,s.PRICES[0])
+	assert(s.upgrade())
+	seconds+=wait_budget(s,s.COSTS[0])
+	assert(s.build(0))
+	seconds+=s.remaining
+	s.advance(s.remaining)
+	assert(s.launch()==0)
+	var first_debris := seconds
+	seconds+=wait_budget(s,s.PRICES[1])
+	assert(s.upgrade())
+	seconds+=wait_budget(s,s.COSTS[0]*9)
+	assert(s.build(0,true))
+	seconds+=s.remaining
+	s.advance(s.remaining)
+	assert(s.launch()==0 and s.sent=="10")
+	seconds+=wait_budget(s,s.PRICES[2])
+	assert(s.upgrade() and s.category_unlocked(1))
+	seconds+=wait_budget(s,s.COSTS[1])
+	assert(s.build(1))
+	seconds+=s.remaining
+	s.advance(s.remaining)
+	assert(s.launch()==1)
+	assert(s.sent=="11" and s.weighted_sent=="20")
+	assert(first_debris>180. and seconds>1800.)
+	print("Rythme ×1, 3 clics/s : débris %.1f min ; astéroïde %.1f min" % [first_debris/60.,seconds/60.])

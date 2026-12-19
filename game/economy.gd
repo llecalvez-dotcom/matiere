@@ -8,7 +8,9 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4]
-const PATH = "user://arche-03.json"
+const PATH = "user://arche-04.json"
+const FIRST_INVITATION = 480.0
+const INVITATION_INTERVAL = 900.0
 
 var stock := 0.0
 var produced := 0.0
@@ -19,13 +21,17 @@ var batch := "1"
 var cycle_count := "0"
 var sent := "0"
 var total := "0"
+var weighted_sent := "0"
+var weighted_total := "0"
+var cycle_value := "0"
 var progress_text := "0 %"
 
 func _init():
-	for target in C.TARGETS:
+	for i in C.TARGETS.size():
 		bodies.append("0")
 		credited.append("0")
-		total=C.plus(total,target)
+		total=C.plus(total,C.TARGETS[i])
+		weighted_total=C.plus(weighted_total,C.launch_value(i,C.TARGETS[i]))
 
 var construction := -1
 var remaining := 0.0
@@ -34,7 +40,9 @@ var atlas := []
 var bangs := 0
 var points := 0
 var refining := 0
-var fast := true
+var fast := false
+var puzzle_wait := FIRST_INVITATION
+var offered := []
 var sound := true
 var arrived := false
 var sealed := 0.0
@@ -69,15 +77,15 @@ func rate() -> float:
 	return base + minf(income, base*0.25*power())
 
 func threshold() -> String:
-	return "5"+"0".repeat(4*bangs)
+	return "25"+"0".repeat(4*bangs)
 
 func gain() -> int:
-	if bangs>=8 or C.less(cycle_count,threshold()): return 0
+	if bangs>=8 or C.less(cycle_value,threshold()): return 0
 	var reward := 5
 	var at := threshold()
 	while true:
 		at=C.plus(at,at)
-		if C.less(cycle_count,at): break
+		if C.less(cycle_value,at): break
 		reward+=1
 	return reward
 
@@ -88,7 +96,7 @@ func update_progress():
 	if finished(): progress_text="100 %"
 	elif sent=="0": progress_text="0 %"
 	else:
-		var ratio := float(sent)*100./float(total)
+		var ratio := float(weighted_sent)*100./float(weighted_total)
 		if ratio<.001:
 			var exponent := floori(log(ratio)/log(10.))
 			progress_text = ("%.3f" % (ratio/pow(10.,exponent))).replace(".",",")+" × 10"+C.exponent(exponent)+" %"
@@ -114,8 +122,15 @@ func upgrade() -> bool:
 func missing(i:int) -> String:
 	return C.plus(C.TARGETS[i],credited[i],-1)
 
+func category_unlocked(i:int) -> bool:
+	return level>=C.UNLOCK[i] and (i==0 or not C.less(credited[i-1],C.PREVIOUS_REQUIRED[i]))
+
+func construction_duration(i:int) -> float:
+	var extra_levels := maxi(0,level-C.UNLOCK[i])
+	return DURATIONS[i]*maxf(.25,pow(1.25,-extra_levels))
+
 func available(i:int) -> String:
-	if stock<COSTS[i] or level<C.UNLOCK[i]: return "0"
+	if stock<COSTS[i] or not category_unlocked(i): return "0"
 	var left := missing(i)
 	if left=="0": return "0"
 	# Bound each parallel order by the current factory and the remaining target.
@@ -137,7 +152,7 @@ func build(index:int, bulk:=false) -> bool:
 	batch = qty if bulk else "1"
 	stock = maxf(0,stock-float(batch)*COSTS[index])
 	construction = index
-	remaining = DURATIONS[index]/pow(1.25,mini(20,level))
+	remaining = construction_duration(index)
 	return true
 
 func advance(dt: float):
@@ -164,6 +179,9 @@ func launch() -> int:
 	credited[index] = C.plus(credited[index],batch)
 	cycle_count = C.plus(cycle_count,batch)
 	sent = C.plus(sent,batch)
+	var value := C.launch_value(index,batch)
+	weighted_sent = C.plus(weighted_sent,value)
+	cycle_value = C.plus(cycle_value,value)
 	update_progress()
 	launches.append(Time.get_ticks_msec())
 	construction = -1
@@ -182,13 +200,14 @@ func reset_cycle() -> bool:
 	produced = 0
 	bodies.fill("0")
 	cycle_count = "0"
+	cycle_value = "0"
 	clicks.clear()
 	launches.clear()
 	return true
 
 func save_game(path := PATH) -> bool:
 	var state := {}
-	for key in ["stock","produced","level","bodies","construction","remaining","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived","puzzle_wait","offered"]:
 		state[key] = get(key)
 	state["last_save"] = int(Time.get_unix_time_from_system())
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -204,6 +223,9 @@ func load_game(path := PATH):
 	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or not state.has("last_save"): return
 	arrived = state.get("arrived",false)
+	puzzle_wait = float(state.get("puzzle_wait",FIRST_INVITATION))
+	offered = state.get("offered",[])
+	for i in offered.size(): offered[i] = int(offered[i])
 	for key in ["stock","produced","remaining","sealed"]:
 		set(key,float(state.get(key,0)))
 	for key in ["level","construction","bangs","points","refining","last_save"]:
@@ -219,10 +241,14 @@ func load_game(path := PATH):
 		bodies[i] = old if old is String else str(int(old))
 		credited[i] = state.credited[i] if state.has("credited") else bodies[i]
 	cycle_count = "0"
+	cycle_value = "0"
 	sent = "0"
+	weighted_sent = "0"
 	for i in bodies.size():
 		cycle_count = C.plus(cycle_count,bodies[i])
 		sent = C.plus(sent,credited[i])
+		weighted_sent = C.plus(weighted_sent,C.launch_value(i,credited[i]))
+		cycle_value = C.plus(cycle_value,C.launch_value(i,bodies[i]))
 	update_progress()
 	var now := Time.get_unix_time_from_system()
 	if not challenge.is_empty() and now >= challenge.deadline:

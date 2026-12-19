@@ -21,9 +21,15 @@ const TARGETS = ["10000000000000000000000000000000000",
 	"7000000000000000000000",
 	"2000000000000",
 	"1000000000"]
-const UNLOCK = [1,3,5,6,8,9,10,10,12,13,14,15,18,19,21,16,28,31]
-const COST = [1e3,1e5,1e6,1e8,1e10,5e10,1e11,1e12,5e14,1e15,1e16,1e15,1e17,1e18,1e20,1e15,1e25,1e28]
-const TIME = [2.,10.,15.,30.,60.,60.,90.,120.,120.,120.,120.,10800.,1800.,1800.,300.,120.,300.,600.]
+const UNLOCK = [1,3,5,6,8,9,10,11,12,13,14,15,18,19,21,23,28,31]
+const COST = [1e3,1e5,1e6,1e8,1e10,5e10,1e11,1e12,5e14,1e15,1e16,2e16,1e17,1e18,1e20,1e17,1e25,1e28]
+# Times at first unlock. Later factories can reduce these to 25% of the base time.
+const TIME = [8.,45.,75.,105.,150.,180.,210.,240.,270.,300.,330.,360.,420.,480.,540.,600.,660.,780.]
+const PREVIOUS_REQUIRED = ["0","10","3","3","3","2","2","2","2","2","2","2","2","2","2","2","2","2"]
+# Each object is worth ten times the preceding family, for campaign and prestige only.
+static func launch_value(i:int, quantity:String="1") -> String:
+	return "0" if quantity=="0" else quantity+"0".repeat(i)
+
 const PRICE = [50.0,
 	1460.0,
 	49018.801597355996,

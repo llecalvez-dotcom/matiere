@@ -12,11 +12,9 @@ const INFO = {
 	"Big Bang":"L’Univers s’est dilaté à partir d’un état très chaud et dense. Dans le jeu, chaque renaissance conserve tes connaissances et accélère la production."
 }
 const C = preload("campaign.gd")
-var save_path := "user://arche-03.json"
-var puzzle_wait := 18.0
-var offered := []
+var save_path := "user://arche-04.json"
 var forge_page := 0
-var bulk := true
+var bulk := false
 var archive_page := 0
 var forge_notes := []
 var forge_footer:Label
@@ -305,9 +303,9 @@ func forge():
 		var i := 3*forge_page+j
 		var line := panel(card,39,176+122*j,790,111,Color("eff2f4"),CLEAR)
 		label(line,C.NAMES[i],20,8,479,37,21,WHITE,true)
-		var count := label(line,C.compact(state.credited[i])+"  /  "+C.compact(C.TARGETS[i]),20,47,474,23,16,MINT)
+		var count := label(line,C.compact(state.credited[i])+" / "+C.compact(C.TARGETS[i])+"    ·    Valeur ×"+C.compact(C.launch_value(i)),20,47,474,23,16,MINT)
 		count.mouse_filter = MOUSE_FILTER_STOP
-		count.tooltip_text = state.credited[i]+" / "+C.TARGETS[i]
+		count.tooltip_text = state.credited[i]+" / "+C.TARGETS[i]+"\nValeur d’un objet : "+C.launch_value(i)+" × un débris"
 		forge_notes.append(label(line,"",20,74,488,28,15,MUTED))
 		launch_buttons.append(action(line,"",530,27,228,57,build_or_launch.bind(i),true))
 	forge_footer = label(card,"",40,554,798,58,17,MUTED)
@@ -320,14 +318,16 @@ func refresh_forge():
 		var qty := state.available(i) if bulk else "1"
 		if state.construction==i: qty = state.batch
 		if qty=="0": qty="1"
-		forge_notes[j].text = "Lot de %s   ·   %s matière" % [C.compact(qty),number(float(qty)*C.COST[i])]
+		forge_notes[j].text = "Lot de %s · %s matière · %s s" % [C.compact(qty),number(float(qty)*C.COST[i]),number(ceil(state.construction_duration(i)))]
+		if i>0 and C.less(state.credited[i-1],C.PREVIOUS_REQUIRED[i]):
+			forge_notes[j].text = "D’abord lancer %s × %s" % [C.PREVIOUS_REQUIRED[i],C.NAMES[i-1]]
 		if state.construction==i:
 			btn.text = "Lancer" if state.remaining<=0 else "%.1f s" % state.remaining
 			btn.disabled = state.remaining>0
 		else:
 			var done := state.missing(i)=="0"
-			btn.text = "Terminé" if done else ("Fabriquer" if state.level>=C.UNLOCK[i] else "Niveau "+str(C.UNLOCK[i]))
-			btn.disabled = done or state.construction>=0 or state.level<C.UNLOCK[i] or state.stock<C.COST[i]
+			btn.text = "Terminé" if done else ("Fabriquer" if state.category_unlocked(i) else ("Niveau "+str(C.UNLOCK[i]) if state.level<C.UNLOCK[i] else "Prérequis"))
+			btn.disabled = done or state.construction>=0 or not state.category_unlocked(i) or state.stock<C.COST[i]
 	forge_footer.text = "Campagne    %s / %s objets    ·    %s" % [C.compact(state.sent),C.compact(state.total),state.progress_text]
 	if state.construction>=0 and floori(state.construction/3.)!=forge_page:
 		forge_footer.text = "Commande en cours    ·    "+C.NAMES[state.construction]+"    ·    Page "+str(1+floori(state.construction/3.))
@@ -369,9 +369,13 @@ func build_or_launch(i):
 			close_dialog()
 			space.face_station(-1)
 			space.rocks.launch(i)
-			in_flight = 5.7
-			play(880)
-			discover(state.BODIES[i])
+			in_flight = space.rocks.launch_duration(i)
+			play(880 if i==0 else maxi(190,610-i*22))
+			var name_of_body:String = state.BODIES[i]
+			if not state.atlas.has(name_of_body):
+				state.atlas.append(name_of_body)
+				announce("Premier lancement · "+name_of_body,note(name_of_body))
+				toast_time = 9.
 			if state.finished(): victory()
 	elif state.build(i,bulk): play(440)
 	save()
@@ -410,13 +414,16 @@ func laboratory():
 func next_puzzle(automatic:bool) -> int:
 	for i in Research.NAMES.size():
 		if state.solved.has(i) or state.level<Research.LEVELS[i]: continue
-		if automatic and offered.has(i): continue
+		if automatic and state.offered.has(i): continue
+		if not automatic and i!=0 and not state.offered.has(i): continue
 		return i
 	return -1
 
 func offer_puzzle(i:int):
-	offered.append(i)
-	puzzle_wait = 48.0
+	if not state.offered.has(i):
+		state.offered.append(i)
+		state.puzzle_wait = state.INVITATION_INTERVAL
+		save()
 	if i==0:
 		open_puzzle(i)
 		return
@@ -519,7 +526,8 @@ func validate_puzzle():
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label(card,"+%d %% permanent    ·    Production ×%.2f" % [prize*5,state.bonus()],40,479,790,41,20,MINT,true,1)
 	action(card,"Continuer",325,554,220,55,close_dialog,true)
-	puzzle_wait = 45.
+	state.puzzle_wait = state.FIRST_INVITATION if puzzle==0 else maxf(state.puzzle_wait,state.INVITATION_INTERVAL)
+	save()
 
 func atlas():
 	var card = modal("atlas","Archives")
@@ -561,13 +569,13 @@ func big_bang():
 	update_bang()
 
 func update_bang():
-	var text := "Objets lancés dans ce cycle    %s\nGain    +%d pts    ·    Solde    %d pts\n" % [C.compact(state.cycle_count),state.gain(),state.points]
+	var text := "Objets lancés    %s    ·    Valeur    %s\nGain    +%d pts    ·    Solde    %d pts\n" % [C.compact(state.cycle_count),C.compact(state.cycle_value),state.gain(),state.points]
 	text += "Multiplicateur permanent    ×%d  →  ×%d\n" % [state.multiplier(),state.multiplier()*3]
 	if state.bangs>=8: text += "Fin des huit cycles de démonstration."
 	elif state.finished(): text += "Campagne terminée."
 	elif state.sealed>0: text += "Règle le stock hors ligne dans les réglages."
 	elif state.construction!=-1: text += "Lance d’abord le corps en fabrication."
-	elif not state.can_reset(): text += "Envoie %s objets pour débloquer le Big Bang." % C.compact(state.threshold())
+	elif not state.can_reset(): text += "Atteins une valeur de lancement de %s." % C.compact(state.threshold())
 	else: text += "Tu peux continuer à lancer avant de décider."
 	status.text = text
 	overlay.get_node("Bang/Reset").disabled = not state.can_reset()
@@ -596,13 +604,13 @@ func reset_universe():
 func settings():
 	if not state.challenge.is_empty(): return
 	var card = modal("settings","Réglages")
-	label(card,"MATIÈRE    /    Arche 0.3",40,113,780,41,19,MINT,true)
+	label(card,"MATIÈRE    /    Arche 0.4",40,113,780,41,19,MINT,true)
 	paragraph(card,"Glisse pour tourner ou utilise les flèches. Tab passe à la machine suivante. Clique sur un appareil pour t’en servir. Maintiens le clic sur Matière pour récolter. Échap ferme les écrans.",40,176,784,123,19,WHITE)
 	action(card,"Son   ·   "+("activé" if state.sound else "coupé"),40,317,369,57,toggle_sound)
 	action(card,"Plein écran / Fenêtre",439,317,386,57,toggle_screen)
-	action(card,"Vitesse auto   ×"+str(state.speed()),40,393,369,57,settings_speed)
+	action(card,"Vitesse de test   ×"+str(state.speed()),40,393,369,57,settings_speed)
 	action(card,"Stock hors ligne   ·   "+number(state.sealed),439,393,386,57,offline).disabled = state.sealed==0
-	paragraph(card,"×30 accélère uniquement la production automatique. La partie est sauvegardée en continu. Pour revoir la baie, appuie sur B.",40,483,790,81,17)
+	paragraph(card,"×1 est le rythme normal. ×30 sert aux essais rapides. Pour revoir la baie, appuie sur B.",40,483,790,81,17)
 	action(card,"Revoir la traversée",40,566,369,51,begin_intro)
 	action(card,"Reprendre",439,566,386,51,close_dialog,true)
 
@@ -742,11 +750,11 @@ func _process(dt):
 			elapsed += dt
 			transmission(elapsed)
 		return
-	puzzle_wait -= dt
-	if dialog=="" and not dragging and in_flight<=0 and puzzle_wait<=0:
+	if state.solved.has(0) and dialog!="lab" and dialog!="offer" and dialog!="offline":
+		state.puzzle_wait=maxf(0.,state.puzzle_wait-dt)
+	if dialog=="" and not dragging and in_flight<=0 and state.puzzle_wait<=0 and state.credited[0]!="0":
 		var next := next_puzzle(true)
 		if next>=0: offer_puzzle(next)
-		puzzle_wait = 48.
 	helper -= dt
 	in_flight -= dt
 	cockpit_input(dt)

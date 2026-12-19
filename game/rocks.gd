@@ -48,6 +48,9 @@ func shape(key:int, asteroid:bool) -> ArrayMesh:
 	meshes[key] = model
 	return model
 
+func launch_duration(kind:int) -> float:
+	return 5.7 if kind==0 else 8.0+(kind-1)*.35
+
 func launch(kind:int, animate:=true):
 	if objects.size()>=90:
 		objects.pop_front().body.queue_free()
@@ -134,9 +137,9 @@ func launch(kind:int, animate:=true):
 		m.set_shader_parameter("tint",Color(colors[kind-4]))
 		item.material_override=m
 	add_child(item)
-	var size := rng.randf_range(.45,.81) if kind else rng.randf_range(.16,.33)
+	var size := rng.randf_range(.54,.78)+minf(.28,kind*.025) if kind else rng.randf_range(.16,.27)
 	var v := Vector3.ONE if kind>=4 else (Vector3(1.15,.84,1.) if kind else Vector3(1.28,.6,.82))
-	objects.append({"body":item,"age":0.0 if animate else 7.0,"delay":.52,
+	objects.append({"body":item,"age":0.0 if animate else launch_duration(kind)+1.,"delay":.52,"duration":launch_duration(kind),
 		"drift":rng.randf_range(.018,.046),"phase":rng.randf()*TAU,
 		"center":rng.randf_range(-.047,.047),"dist":rng.randf_range(11.,19.),
 		"axis":Vector3(rng.randf(),rng.randf(),rng.randf()).normalized(),"scale":v*size})
@@ -148,7 +151,7 @@ func clear_all():
 func _process(dt):
 	for obj in objects:
 		obj.age += dt
-		var t:float = maxf(0.,obj.age-obj.delay)
+		var t:float = maxf(0.,obj.age-obj.delay)*5.7/obj.duration
 		var a:float = obj.phase+obj.drift*t
 		var dest:Vector3 = Vector3(.54*sin(a),.139*cos(a*1.6)+obj.center+.049,-1.)*obj.dist
 		var flight := smoothstep(1.35,5.75,t)

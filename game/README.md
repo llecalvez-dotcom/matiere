@@ -1,10 +1,10 @@
-# MATIÈRE · Arche 0.3.0
+# MATIÈRE · Arche 0.4.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-03.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Clique pour lancer la transmission, puis traverse la faille.
+Ouvre `Matiere-Arche-04.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Clique pour lancer la transmission, puis traverse la faille.
 
-La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. Les expériences suivantes apparaissent ponctuellement sous forme d’invitations. Elles sont facultatives et accordent chacune un bonus permanent de 5 % par point de connaissance. Un défi reporté reste accessible individuellement via Atomes.
+La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et accordent chacune un bonus permanent de 5 % par point de connaissance. Un défi reporté reste accessible individuellement via Atomes.
 
 Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner, Tab sélectionne la machine suivante, B revient à la baie et Échap ouvre les réglages ou ferme un panneau.
 
@@ -15,19 +15,19 @@ Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner,
 - **Archives** conserve les explications.
 - **Big Bang** permet une renaissance facultative.
 
-## Règles de campagne 0.3
+## Règles de campagne 0.4
 
-Les 18 cibles du catalogue cosmologique sont reprises de la conception. Elles regroupent les populations, dont effondrements stellaires, systèmes, galaxies et amas. Le total est la somme de ces quotas, environ 1,1 × 10³⁴ objets. Les chiffres très élevés sont des extrapolations de jeu. Le pourcentage indique les objets envoyés et crédités, divisés par ce total. Fabriquer, acheter ou collecter de la matière laisse le pourcentage inchangé. Seuls les lancements achevés l'augmentent. Les compteurs de population utilisent des chaînes décimales entières exactes.
+Les 18 cibles du catalogue cosmologique sont reprises de la conception. Elles regroupent les populations, dont effondrements stellaires, systèmes, galaxies et amas. Le total est la somme de ces quotas, environ 1,1 × 10³⁴ objets. Les chiffres très élevés sont des extrapolations de jeu. Le pourcentage repose sur les lancements pondérés par famille. Un débris vaut 1, un astéroïde 10, une comète 100, et chaque famille suivante vaut dix fois la précédente. Le numérateur et le dénominateur utilisent les mêmes poids. Le compteur d’objets reste le nombre réellement envoyé. Fabriquer, acheter ou collecter de la matière laisse le pourcentage inchangé. Seuls les lancements achevés l'augmentent. Les compteurs de population utilisent des chaînes décimales entières exactes.
 
-Les 35 technologies et les 18 quotas sont accessibles sans Big Bang. La victoire est obtenue lorsque chaque quota est atteint. La fabrication parallèle permet d'envoyer jusqu’à 10^(niveau−1) objets par commande, dans la limite de la matière et du quota restant.
+Les 35 technologies et les 18 quotas sont accessibles sans Big Bang. La victoire est obtenue lorsque chaque quota est atteint. Chaque classe a un niveau de technologie et un seuil de lancements de la classe précédente. Il faut dix débris pour ouvrir l’astéroïde au niveau 3, puis trois astéroïdes pour ouvrir la comète au niveau 5. La fabrication parallèle permet d’envoyer jusqu’à 10^(niveau−1) objets par commande, dans la limite de la matière et du quota restant. Le mode à l’unité est activé au départ. Le premier débris prend 8 s, l’astéroïde 45 s au déblocage, la comète 75 s, puis les durées augmentent avec les familles. Les niveaux supérieurs réduisent ces durées jusqu’à un quart du temps de base. Le lancement visuel des objets de plus grande importance dure aussi davantage.
 
-Après un Big Bang, les lancements cumulés restent acquis. Les corps visibles, la matière, les machines et le compteur de cycle repartent à zéro. Les points gagnés se basent sur les objets lancés dans le cycle depuis le dernier Big Bang. Le seuil du premier est de cinq objets, puis il est multiplié par 10⁴ à chaque renaissance (maximum huit). Au seuil, le gain est de cinq points. Chaque doublement du nombre d’objets envoyés accorde un point supplémentaire. Un Big Bang coûte cinq points et multiplie le rendement de base par trois. Les points restants financent le raffinage.
+Après un Big Bang, les lancements cumulés restent acquis. Les corps visibles, la matière, les machines et le compteur de cycle repartent à zéro. Les points gagnés se basent sur les objets lancés dans le cycle depuis le dernier Big Bang. Le seuil du premier est d’une valeur totale de lancement de 25, puis il est multiplié par 10⁴ à chaque renaissance (maximum huit). Les valeurs par famille sont identiques à celles du calcul de l’avancement. Au seuil, le gain est de cinq points. Chaque doublement de la valeur des objets envoyés accorde un point supplémentaire. Un Big Bang coûte cinq points et multiplie le rendement de base par trois. Les points restants financent le raffinage.
 
-La production en ligne est accélérée par défaut à ×30 pour tester. Le mode ×1 est disponible dans les réglages. La durée réelle complète n’a pas encore été recalibrée pour ces nouvelles règles. Les anciens résultats du simulateur concernent l’équilibrage historique.
+La production en ligne démarre à ×1. Le mode de test ×30 est disponible dans les réglages. Une simulation de début de partie à trois clics par seconde, avec le seul bonus de la première expérience, donne 4,5 minutes jusqu’au premier débris et 57 minutes jusqu’au premier astéroïde. Ces valeurs excluent le temps de lecture et les rotations. La durée réelle complète reste à recalibrer. Les anciens résultats du simulateur concernent l’équilibrage historique.
 
 ## Sauvegarde et reprise
 
-Cette version dispose de sa propre sauvegarde, `~/Library/Application Support/Matiere-Arche-03/arche-03.json`. Les fichiers des versions précédentes sont conservés indépendamment. Le jeu enregistre automatiquement toute progression. Le stock en attente hors ligne correspond à 5 % de la production automatique à vitesse normale sur quatre heures maximum. Résoudre H01 dans les 30 secondes permet de récupérer le stock. Une erreur ou une expiration fait perdre uniquement ce stock.
+Cette version dispose de sa propre sauvegarde, `~/Library/Application Support/Matiere-Arche-04/arche-04.json`. Les fichiers des versions précédentes sont conservés indépendamment. Le jeu enregistre automatiquement toute progression. Le stock en attente hors ligne correspond à 5 % de la production automatique à vitesse normale sur quatre heures maximum. Résoudre H01 dans les 30 secondes permet de récupérer le stock. Une erreur ou une expiration fait perdre uniquement ce stock.
 
 ## Tester et exporter
 
@@ -36,9 +36,9 @@ Depuis la racine du dépôt, avec Godot 4.5.1 et ses modèles d'export installé
 ```sh
 godot --headless --path game --import
 godot --headless --path game --script res://tests/playthrough.gd --quit-after 300
-godot --headless --path game --export-release macOS ../Matiere-Arche-03.app
-codesign --verify --deep --strict --verbose=2 Matiere-Arche-03.app
-open Matiere-Arche-03.app
+godot --headless --path game --export-release macOS ../Matiere-Arche-04.app
+codesign --verify --deep --strict --verbose=2 Matiere-Arche-04.app
+open Matiere-Arche-04.app
 ```
 
 Le parcours automatisé vérifie la première création atomique, les clics, les invitations d'énigmes et les solutions, les lancements, la renaissance, la sauvegarde, le défi hors ligne et une victoire sans renaissance avec les 18 quotas. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc.
