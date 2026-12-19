@@ -83,7 +83,7 @@ func run():
 	press.pressed=false
 	root.push_input(press,true)
 	assert(s.stock>5 and game.hold==0)
-	for id in 6:
+	for id in game.space.STATION_IDS:
 		game.space.turn(game.space.ANGLES[id]-game.space.yaw,0)
 		assert(game.space.hit(origin)==id and game.space.camera.global_position==Vector3.ZERO)
 		if id!=0:
@@ -92,6 +92,7 @@ func run():
 			elif id==3: assert(game.dialog=="bang")
 			game.close_dialog()
 	game.space.turn(154.-game.space.yaw,0)
+	assert(game.space.hit(origin)==-1 and not game.space.machines.has(2))
 	click_at(origin)
 	assert(game.dialog=="")
 	while s.stock<50: game.harvest_click()
@@ -172,7 +173,12 @@ func run():
 		game.validate_puzzle()
 		assert(s.solved.has(i))
 		game.close_dialog()
-	assert(s.knowledge()==18)
+	assert(s.knowledge()==18 and s.click_amount()==7. and is_equal_approx(s.bonus(),1.90))
+	assert(game.space.click_icons[2].visible and game.space.auto_icons[4].visible)
+	game.space.turn(51.-game.space.yaw,0)
+	await snapshot("icone-matiere-evolution")
+	game.space.turn(102.-game.space.yaw,0)
+	await snapshot("icone-collecteur-evolution")
 	assert(not s.category_unlocked(1))
 	s.advance(12000)
 	assert(not s.build(1))
@@ -182,7 +188,7 @@ func run():
 		assert(s.launch()==0)
 	assert(s.category_unlocked(1))
 	game.build_or_launch(1)
-	assert(is_equal_approx(s.remaining,45.))
+	assert(is_equal_approx(s.remaining,62.))
 	s.advance(s.remaining*.70)
 	game.space.turn(-51.-game.space.yaw,0)
 	for j in 120: game.space.update_fabrication(s.construction,s.remaining,s.construction_total,.016)
@@ -237,6 +243,11 @@ func run():
 	assert(s.bangs==1 and s.knowledge()==18 and s.stock==0 and s.multiplier()==3 and s.sent==before and s.progress_text==before_progress and s.gain()==0)
 	game.atlas()
 	game.read_entry("Débris")
+	await create_timer(.28).timeout
+	await snapshot("atlas-livre")
+	for key in s.C.NAMES+s.C.MODULE+Research.NAMES+["Particule initiale","Big Bang"]:
+		var entry = preload("res://atlas_data.gd").entry(key)
+		assert(entry.body.length()>35 and not entry.art.is_empty())
 	game.settings()
 	game.close_dialog()
 	s.sealed = 800
@@ -267,7 +278,7 @@ func run():
 	game = load("res://main.tscn").instantiate()
 	game.save_path = SAVE
 	root.add_child(game)
-	assert(game.dialog=="offline" and not game.intro and game.space.machines.size()==6)
+	assert(game.dialog=="offline" and not game.intro and game.space.machines.size()==5)
 	game.state.challenge.deadline = 0
 	await process_frame
 	await process_frame
@@ -275,6 +286,7 @@ func run():
 	DirAccess.remove_absolute(SAVE)
 	await test_no_reset()
 	test_early_pacing()
+	await test_salvo()
 	for i in game.state.BODIES.size():
 		var astro = preload("res://astronomy.gd")
 		var sample = game.space.rocks.create_model(i)
@@ -292,7 +304,7 @@ func run():
 	await process_frame
 	assert(game.space.rocks.objects.size()==18)
 	await snapshot("populations")
-	print("OK : prologue, rotation, 6 machines, 8 énigmes, 2 lancements, renaissance, défi et sauvegarde")
+	print("OK : prologue, rotation, 5 machines, 8 énigmes, 2 lancements, renaissance, défi et sauvegarde")
 	quit()
 
 func test_no_reset():
@@ -353,7 +365,7 @@ func test_early_pacing():
 	s.advance(s.remaining)
 	assert(s.launch()==1)
 	assert(s.sent=="11" and s.weighted_sent=="20")
-	assert(first_debris>=75. and first_debris<=110. and seconds>900. and seconds<2400.)
+	assert(first_debris>=75. and first_debris<=120. and seconds>900. and seconds<2400.)
 	var first_asteroid:=seconds
 	# Continue to the level-five comet and the level-six satellite at the same pace.
 	for family in [2,3]:
@@ -373,3 +385,36 @@ func test_early_pacing():
 		assert(s.launch()==family)
 		print("Premier %s : %.1f min" % [s.BODIES[family],seconds/60.])
 	print("Rythme ×1, 3 clics/s : débris %.1f min ; astéroïde %.1f min" % [first_debris/60.,first_asteroid/60.])
+
+func test_salvo():
+	var C=preload("res://campaign.gd")
+	var total:="1000000000000000000000000000025"
+	var sum:="0"
+	for quantity in C.salvo_quantities(total): sum=C.plus(sum,quantity)
+	assert(sum==total)
+	var plan:=C.salvo_quantities("5")
+	assert(plan==["1","1","1","1","1"] and C.salvo_quantities("90").size()==90)
+	var economy=load("res://economy.gd").new()
+	economy.solved=[0]
+	economy.level=2
+	assert(economy.construction_duration(0,"5")>economy.construction_duration(0,"1"))
+	game.space.launcher.stop_fire()
+	game.space.rocks.clear_all()
+	game.space.launch_body(0,false,"5")
+	assert(game.space.launcher.shots.size()==5 and game.space.rocks.objects.size()==5)
+	var salvo=game.space.launcher
+	for i in salvo.shots.size():
+		var entry:Dictionary=salvo.shots[i]
+		assert(entry.quantity=="1")
+		entry.age=salvo.FIRE_TIME+.05+salvo.SHOT_INTERVAL*(4-i)
+	game.space.rocks._process(0.)
+	salvo._process(0.)
+	assert(salvo.fired_quantity=="5")
+	game.space.turn(-game.space.yaw,0)
+	await snapshot("salve-5")
+	for entry in game.space.rocks.objects: entry.age=entry.duration+5.
+	game.space.rocks._process(0.)
+	salvo._process(0.)
+	assert(salvo.shots.is_empty() and not salvo.mechanism.visible)
+	game.space.rocks.clear_all()
+	print("OK : cinq objets tirés séparément et quantités astronomiques exactes")

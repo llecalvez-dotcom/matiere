@@ -23,8 +23,8 @@ const TARGETS = ["10000000000000000000000000000000000",
 	"1000000000"]
 const UNLOCK = [1,3,5,6,8,9,10,11,12,13,14,15,18,19,21,23,28,31]
 const COST = [275.,6e4,1e6,1e8,1e10,5e10,1e11,1e12,5e14,1e15,1e16,2e16,1e17,1e18,1e20,1e17,1e25,1e28]
-# Times at first unlock. Later factories can reduce these to 25% of the base time.
-const TIME = [8.,45.,75.,105.,150.,180.,210.,240.,270.,300.,330.,360.,420.,480.,540.,600.,660.,780.]
+# Times at first unlock. Larger lots add a bounded logarithmic duration.
+const TIME = [12.,62.,95.,130.,180.,205.,240.,270.,300.,330.,360.,390.,450.,510.,570.,630.,690.,810.]
 const PREVIOUS_REQUIRED = ["0","10","3","3","3","2","2","2","2","2","2","2","2","2","2","2","2","2"]
 # Each object is worth ten times the preceding family, for campaign and prestige only.
 static func launch_value(i:int, quantity:String="1") -> String:
@@ -181,3 +181,23 @@ static func exponent(value:int) -> String:
 	var out := "⁻" if value<0 else ""
 	for ch in str(absi(value)): out+="⁰¹²³⁴⁵⁶⁷⁸⁹"[int(ch)]
 	return out
+
+# Exact decimal partitioning: equal full salvos plus at most one object difference.
+static func divide_small(quantity:String, divisor:int) -> Dictionary:
+	var quotient := ""
+	var remainder := 0
+	for ch in quantity:
+		var digit := remainder*10+int(ch)
+		quotient += str(floori(float(digit)/divisor))
+		remainder = digit%divisor
+	quotient=quotient.lstrip("0")
+	return {"quotient":"0" if quotient=="" else quotient,"remainder":remainder}
+
+static func salvo_quantities(quantity:String, limit:=90) -> Array:
+	var shots:=limit if not less(quantity,str(limit)) else int(quantity)
+	if shots<=0: return []
+	var split:=divide_small(quantity,shots)
+	var result:=[]
+	for i in shots:
+		result.append(plus(split.quotient,"1") if i<split.remainder else split.quotient)
+	return result

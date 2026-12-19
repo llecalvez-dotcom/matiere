@@ -6,6 +6,8 @@ const MUZZLE := MOUNT+AXIS*1.70
 const FIRE_TIME := 1.30
 const TRANSFER_TIME := 2.45
 const RETRACT_TIME := 3.65
+const SHOT_INTERVAL := .39
+const C = preload("campaign.gd")
 var mechanism := Node3D.new()
 var barrel := Node3D.new()
 var charge_coils:Array[MeshInstance3D]=[]
@@ -21,6 +23,10 @@ var charge_audio:AudioStreamWAV
 var shot_audio:AudioStreamWAV
 var current := {}
 var sounded := false
+var shots:Array=[]
+var fired_index := -1
+var fired_quantity := "0"
+var total_quantity := "0"
 var sound_enabled := true
 
 func _ready():
@@ -153,18 +159,34 @@ func tube(parent:Node3D,y:float,length:float,outer:float,inner:float,color:Strin
 	item.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
 	return item
 
+func delay_for_next_batch()->float:
+	if shots.is_empty(): return 0.
+	return maxf(0.,SHOT_INTERVAL-float(shots[-1].age))
+
 func fire(entry:Dictionary,enabled:bool):
-	current=entry
-	sounded=false
+	fire_salvo([entry],enabled)
+
+func fire_salvo(entries:Array,enabled:bool):
+	if entries.is_empty(): return
 	sound_enabled=enabled
-	mechanism.show()
-	if enabled:
-		player.stream=charge_audio
-		player.play()
-	update_mechanism(0.)
+	if shots.is_empty():
+		current=entries[0]
+		fired_index=-1
+		fired_quantity="0"
+		total_quantity="0"
+		mechanism.show()
+		if enabled:
+			player.stream=charge_audio
+			player.play()
+		update_mechanism(0.)
+	for entry in entries:
+		shots.append(entry)
+		total_quantity=C.plus(total_quantity,entry.get("quantity","1"))
 
 func stop_fire():
 	current={}
+	shots.clear()
+	fired_index=-1
 	mechanism.hide()
 	flash.hide()
 	glow_light.light_energy=0.
@@ -172,29 +194,36 @@ func stop_fire():
 	player.stop()
 
 func _process(_dt):
-	if current.is_empty(): return
-	var t:float=current.age
-	update_mechanism(t)
-	if t>=FIRE_TIME and not sounded:
-		sounded=true
+	if shots.is_empty(): return
+	var t:float=shots[0].age
+	var last_age:float=shots[-1].age
+	while fired_index+1<shots.size() and shots[fired_index+1].age>=FIRE_TIME:
+		fired_index+=1
+		fired_quantity=C.plus(fired_quantity,shots[fired_index].get("quantity","1"))
 		if sound_enabled:
 			player.stream=shot_audio
 			player.play()
-	if t>=RETRACT_TIME:
-		# Drop our reference; the body continues to its observation position.
+	var local_time:float=t if fired_index<0 else shots[fired_index].age
+	current=shots[maxi(0,fired_index)]
+	update_mechanism(local_time,t,last_age)
+	if last_age>=RETRACT_TIME:
 		current={}
+		shots.clear()
 		mechanism.hide()
 		flash.hide()
 		glow_light.light_energy=0.
 		spark_mesh.visible_instance_count=0
 
-func update_mechanism(t:float):
-	var deployment:=smoothstep(.08,.83,t)*(1.-smoothstep(2.6,RETRACT_TIME,t))
+func update_mechanism(t:float,first_age:float=-10000.,last_age:float=-10000.):
+	if first_age<=-9999.: first_age=t
+	if last_age<=-9999.: last_age=t
+	var deployment:=smoothstep(.08,.83,first_age)*(1.-smoothstep(2.6,RETRACT_TIME,last_age))
 	mechanism.position=MOUNT+Vector3.DOWN*(1.-deployment)*.94
 	var d:=maxf(0.,t-FIRE_TIME)
 	var recoil:=.23*exp(-d*7.5)*(1.-exp(-d*95.)) if t>=FIRE_TIME else 0.
 	barrel.position.y= -.32*(1.-deployment)-recoil
 	var charge:=smoothstep(.34,FIRE_TIME,t)*(1.-smoothstep(FIRE_TIME,FIRE_TIME+.23,t))
+	if fired_index>=0 and fired_index+1<shots.size(): charge=maxf(charge,smoothstep(.04,SHOT_INTERVAL,maxf(0.,t-FIRE_TIME)))
 	for j in charge_materials.size():
 		var wave:=smoothstep(float(j)/5.,float(j)/5.+.21,charge)
 		var pulse:=wave*(.78+.22*sin(t*24.-j*1.8))

@@ -1,0 +1,102 @@
+extends RefCounted
+
+const C = preload("campaign.gd")
+const R = preload("research.gd")
+const BODY_TEXT = [
+	"Un débris spatial est un fragment de matériau. Dans un système planétaire, des collisions entre corps rocheux peuvent produire des fragments allant de la poussière aux blocs. Lorsqu’un petit fragment entre dans une atmosphère, sa traversée peut produire un météore.",
+	"Un astéroïde est un petit corps rocheux ou métallique en orbite autour du Soleil ou d’une autre étoile. Beaucoup proviennent de matériaux qui n’ont pas formé de planète. Bennu est un exemple d’astéroïde riche en carbone.",
+	"Une comète est un petit corps constitué de glace, de poussière et de roche. Près d’une étoile, ses glaces peuvent se sublimer et former une chevelure et des queues. Leur orientation dépend du rayonnement et du vent stellaire.",
+	"Un satellite naturel est un corps lié gravitationnellement à un autre corps qu’il orbite. La Lune accompagne la Terre. Même de petits astéroïdes peuvent avoir leur propre satellite.",
+	"Une planète rocheuse possède principalement un intérieur de silicates et de métaux. La Terre, Vénus, Mars et Mercure en sont des exemples dans le Système solaire. Une atmosphère et de l’eau liquide ne sont pas garanties.",
+	"Une sous-Neptune est une exoplanète dont la taille se situe entre celle de la Terre et celle de Neptune. Son rayon peut correspondre à différentes compositions, notamment un noyau surmonté d’une enveloppe gazeuse.",
+	"Une géante gazeuse est une planète massive composée surtout de gaz légers. Jupiter et Saturne possèdent principalement de l’hydrogène et de l’hélium. Les différences de température et les vents dessinent leurs bandes atmosphériques.",
+	"Une naine rouge est une étoile de faible masse dont la surface est relativement froide. Elle fusionne lentement l’hydrogène dans son intérieur, ce qui lui permet de rester stable beaucoup plus longtemps que le Soleil.",
+	"Une étoile orangée de la séquence principale appartient généralement au type spectral K. Moins chaude que le Soleil, elle transforme également l’hydrogène en hélium pendant la majeure partie de sa vie.",
+	"Une étoile solaire est une étoile comparable au Soleil, de type spectral G. La fusion de l’hydrogène dans son cœur fournit l’énergie qui se propage jusqu’à sa surface sous forme de rayonnement.",
+	"Une étoile massive possède plusieurs fois la masse du Soleil. Sa pression et sa température internes permettent des réactions de fusion rapides. Selon sa masse et son évolution, elle peut finir en supernova ou s’effondrer.",
+	"Une naine blanche est le noyau très dense laissé par une étoile ayant épuisé ses principaux combustibles. Sa taille peut être comparable à celle de la Terre, malgré une masse proche de celle du Soleil.",
+	"Une étoile à neutrons est le résidu compact de l’effondrement de certaines étoiles massives. Une masse comparable à celle du Soleil peut tenir dans un diamètre d’environ 20 kilomètres. Certaines sont des pulsars.",
+	"Un trou noir est défini par un horizon à l’intérieur duquel aucun signal ne peut rejoindre l’extérieur. Un trou noir stellaire peut naître d’un effondrement gravitationnel. Son disque de gaz peut rayonner fortement.",
+	"Une nébuleuse planétaire est une enveloppe de gaz expulsée par une étoile en fin de vie. Le cœur chaud restant ionise le gaz et le rend lumineux. Malgré son nom, ce phénomène ne produit pas nécessairement des planètes.",
+	"Un système stellaire contient une ou plusieurs étoiles liées par la gravitation. Des planètes, des satellites ou des disques peuvent orbiter dans un tel système. Notre Soleil appartient à un système planétaire.",
+	"Une galaxie rassemble des étoiles, des nuages de gaz, de la poussière et de la matière noire, associés par la gravitation. Les galaxies adoptent des formes spiralées, elliptiques ou irrégulières.",
+	"Un amas de galaxies contient des centaines ou des milliers de galaxies liées gravitationnellement. Il comporte aussi du gaz très chaud et de la matière noire. Les amas constituent des éléments de la structure cosmique."
+]
+const MODULE_TEXT = [
+	"La collecte de matière consiste à intercepter des grains ou du gaz afin de les stocker. Les missions de retour d’échantillons utilisent des surfaces de capture ou des systèmes d’aspiration.",
+	"La condensation est le passage d’un gaz à un liquide ou un solide selon les conditions de température et de pression. Le refroidissement d’un nuage permet à certaines substances de se rassembler.",
+	"L’extraction rocheuse sépare un matériau de sa roche mère. Le concassage, le tri et les traitements thermiques permettent d’isoler des minéraux utiles.",
+	"Un réseau de collecteurs relie plusieurs dispositifs de récupération. Le travail parallèle augmente la capacité totale tant que le transport et le stockage peuvent suivre.",
+	"Les noyaux cométaires contiennent des glaces et des poussières. Chauffer une glace en faible pression peut libérer directement de la vapeur par sublimation.",
+	"Le régolithe lunaire est une couche superficielle de fragments et de poussières issus de chocs météoritiques. Son exploitation peut fournir des matériaux pour des équipements locaux.",
+	"Le raffinage sépare les composants d’un matériau afin d’en augmenter la pureté. Des propriétés comme la densité, la température de fusion ou la solubilité permettent de choisir une méthode.",
+	"Une chaîne de production transforme successivement des matières premières. La capacité de la chaîne dépend notamment de son étape la plus lente.",
+	"La compression d’un gaz augmente sa densité. Elle peut aussi élever sa température, d’où la nécessité de contrôler pression et refroidissement.",
+	"La fusion nucléaire assemble des noyaux atomiques légers. Certaines réactions libèrent de l’énergie lorsque la masse des produits est inférieure à celle des réactifs.",
+	"Les étoiles naissent lorsque des régions de nuages de gaz s’effondrent et se réchauffent. La fusion peut commencer lorsque leur cœur atteint les conditions nécessaires.",
+	"Un rayonnement transporte de l’énergie. Les cellules photovoltaïques convertissent une partie de l’énergie lumineuse en électricité grâce à des matériaux semi-conducteurs.",
+	"Le rayonnement solaire chauffe et éclaire les corps voisins. Des surfaces réfléchissantes peuvent concentrer ce flux vers une zone de réception.",
+	"Les populations d’étoiles sont classées selon des propriétés comme leur masse, leur température et leur luminosité. Une même catégorie peut contenir des étoiles très différentes.",
+	"L’évolution stellaire dépend surtout de la masse initiale et de la composition de l’étoile. Les grandes étapes correspondent à des changements dans les réactions de fusion et la structure interne.",
+	"La gravitation lie les corps d’un système. Leurs vitesses et leurs masses contribuent à déterminer les orbites et la stabilité de l’ensemble.",
+	"Le traitement par lots regroupe des objets semblables en une seule opération. Il permet de partager les ressources et de répartir le travail sur plusieurs installations.",
+	"Après la fin des réactions de fusion, certaines étoiles laissent des résidus compacts. Selon leur masse et leur évolution, ces résidus peuvent être des naines blanches, des étoiles à neutrons ou des trous noirs.",
+	"L’accrétion désigne l’accumulation de matière sous l’effet de la gravitation. Autour d’un objet compact, le gaz peut former un disque qui chauffe et rayonne.",
+	"Lorsque des étoiles éjectent de la matière, elles enrichissent les nuages environnants en éléments chimiques. Ces matériaux peuvent entrer dans de nouvelles générations d’étoiles.",
+	"Les nébuleuses sont de vastes régions de gaz et de poussières. Elles peuvent contenir des zones de formation stellaire ou des enveloppes expulsées en fin de vie.",
+	"L’espace interstellaire contient du gaz et des particules de poussière. Ces matériaux se déplacent et se mélangent sous l’influence de la gravitation et des vents stellaires.",
+	"L’automatisation coordonne capteurs, machines et commandes pour répéter un processus. À grande échelle, le contrôle du débit et des erreurs devient essentiel.",
+	"Un amas stellaire rassemble des étoiles liées par la gravitation, souvent issues d’une même région de formation. Il existe notamment des amas ouverts et des amas globulaires.",
+	"Les galaxies peuvent échanger du gaz et de la matière lors d’interactions gravitationnelles. L’industrie intergalactique décrite ici est une extrapolation fictive de cette échelle.",
+	"La fabrication parallèle distribue les opérations entre de nombreuses unités. Sa capacité dépend de l’énergie, des matériaux disponibles et de la coordination des installations.",
+	"Un réseau de transfert organise la circulation des ressources entre des points de production. Les capacités des connexions limitent le volume acheminé.",
+	"Les galaxies se développent par formation d’étoiles, accrétion de gaz et interactions avec d’autres galaxies. Leur structure dépend de leur histoire gravitationnelle.",
+	"Les galaxies contiennent des éléments chimiques issus de plusieurs générations stellaires. Leurs gaz et poussières participent au recyclage de la matière.",
+	"Une infrastructure distribuée répartit des opérations entre plusieurs sites. Elle doit maintenir l’équilibre entre les ressources locales et les besoins des sites distants.",
+	"Les amas se forment sous l’effet de la gravitation dans les régions où la densité de matière est plus élevée. Les galaxies et le gaz peuvent s’y concentrer.",
+	"Les phénomènes astrophysiques comme le rayonnement des étoiles et l’accrétion autour des objets compacts transportent de grandes quantités d’énergie.",
+	"Le gaz diffus occupe une partie de l’espace entre les étoiles et les galaxies. Sa densité est faible, mais il constitue une réserve importante de matière.",
+	"La matière de l’univers observable s’organise à plusieurs échelles, depuis les atomes jusqu’aux galaxies et aux amas. Les mêmes lois physiques relient ces échelles.",
+	"Le modèle cosmologique décrit un univers en expansion où les structures évoluent sous l’effet de la gravitation. La reconstruction complète proposée par le jeu est une fiction."
+]
+# Each technology has an explicit, illustrated principle.
+const MODULE_ART = ["capture","condensation","mineral","network","comet","moon","mineral","flow","pressure","fusion","starbirth","radiation","radiation","stars","lifecycle","orbit","flow","compact","accretion","lifecycle","nebula","gas","network","cluster","galaxy","flow","network","galaxy","gas","network","cluster","radiation","gas","scale","scale"]
+const MODULE_CAPTIONS = ["Grains interceptés par une surface de capture","Le refroidissement rapproche les particules","Séparation des fragments par propriétés","Plusieurs points reliés à un réservoir","La glace libère du gaz par sublimation","Fragments du régolithe à la surface","Tri des composants d’un échantillon","Étapes successives d’une chaîne","Réduction du volume disponible au gaz","Deux noyaux légers forment un noyau lié","Le gaz s’effondre vers son centre","La lumière est reçue par une cellule","Un réflecteur concentre les rayons","Étoiles de températures différentes","Étapes d’évolution d’une étoile","Des corps liés par la gravitation","Fabrication de plusieurs unités en parallèle","Un résidu concentre la masse","Le gaz tourne et tombe progressivement","La matière stellaire retourne dans le milieu","Gaz ionisé et poussière dans un nuage","Nuage diffus entre les étoiles","Capteurs et unités de production reliés","Étoiles regroupées dans un amas","Interaction de deux galaxies","Plusieurs chaînes indépendantes","Transport entre les zones de production","Disque d’étoiles et de gaz en rotation","Matière recyclée dans le disque","Sites reliés par des voies de transfert","Regroupement de galaxies par gravitation","Rayonnement capté et converti","Particules dispersées dans le milieu","Différentes échelles de matière","Des atomes aux structures cosmiques"]
+const RESEARCH_TEXT = [
+	"Un atome est la plus petite unité d’un élément qui en conserve l’identité chimique. Son noyau contient des protons et, sauf pour l’hydrogène-1, des neutrons. Les électrons occupent un nuage autour du noyau.",
+	"Les isotopes appartiennent au même élément chimique car leur nombre de protons est identique. Ils possèdent cependant des nombres de neutrons différents.",
+	"Une molécule est un ensemble d’atomes liés chimiquement. L’eau contient deux atomes d’hydrogène et un atome d’oxygène par molécule.",
+	"La charge électrique totale d’un système est la somme des charges de ses constituants. Un atome neutre possède autant d’électrons que de protons.",
+	"Dans une chaîne de transformations, les dispositifs ont un ordre fonctionnel. Un système ne peut dépasser durablement le débit de sa composante limitante.",
+	"Une réaction chimique réorganise les atomes sans les créer ni les détruire. Une équation équilibrée respecte le même nombre de chaque type d’atome avant et après.",
+	"Le tri de matériaux permet de répartir une quantité donnée entre différents contenants. La conservation de la masse impose de tenir compte de l’ensemble des fragments.",
+	"Le rendement d’une chaîne dépend du coût, du débit et de la combinaison de ses machines. L’optimisation cherche la meilleure configuration sous les contraintes disponibles."
+]
+const RESEARCH_ART = ["atom","isotopes","molecule","charge","flow","reaction","mineral","network"]
+const PHOTOS = {
+	0:["res://atlas_photos/debris.jpg","Éjection de particules depuis Bennu","NASA/Goddard/University of Arizona/Lockheed Martin"],
+	1:["res://atlas_photos/bennu.jpg","Bennu · mosaïque OSIRIS-REx","NASA/Goddard/University of Arizona"],
+	3:["res://atlas_photos/moon.jpg","Face visible de la Lune","NASA/GSFC/Arizona State University"],
+	4:["res://atlas_photos/earth.jpg","Terre · Blue Marble 2002","NASA/Goddard Scientific Visualization Studio"],
+	6:["res://atlas_photos/jupiter.jpg","Jupiter · mosaïque de Cassini","NASA/JPL/Space Science Institute"],
+	9:["res://atlas_photos/sun.jpg","Soleil · Solar Dynamics Observatory","NASA/GSFC/Solar Dynamics Observatory"],
+	16:["res://ngc1232.jpg","NGC 1232 · observation du Very Large Telescope","ESO · CC BY 4.0"]
+}
+
+static func entry(key:String)->Dictionary:
+	var kind:=C.NAMES.find(key)
+	if kind>=0:
+		var source:="NASA · Système solaire" if kind<=6 else ("NASA · Étoiles" if kind<=15 else "NASA · Univers")
+		if PHOTOS.has(kind):
+			var photo:Array=PHOTOS[kind]
+			return {"title":key,"type":"OBJET CÉLESTE","body":BODY_TEXT[kind],"art":"photo","kind":kind,"photo":photo[0],"caption":photo[1],"source":photo[2]}
+		return {"title":key,"type":"OBJET CÉLESTE","body":BODY_TEXT[kind],"art":"celestial","kind":kind,"caption":"Illustration 3D représentative","source":source}
+	var module:=C.MODULE.find(key)
+	if module>=0:
+		return {"title":key,"type":"TECHNOLOGIE","body":MODULE_TEXT[module],"art":MODULE_ART[module],"kind":module,"caption":MODULE_CAPTIONS[module],"source":"Principe scientifique · application du jeu"}
+	var experiment:=R.NAMES.find(key)
+	if experiment>=0:
+		return {"title":key,"type":"DÉCOUVERTE SCIENTIFIQUE","body":RESEARCH_TEXT[experiment],"art":RESEARCH_ART[experiment],"kind":experiment,"caption":"Schéma du principe étudié","source":"Notion de physique ou de chimie"}
+	if key=="Big Bang":
+		return {"title":key,"type":"COSMOLOGIE","body":"Le modèle du Big Bang décrit l’expansion de l’univers à partir d’un état initial très chaud et dense. Il ne s’agit pas d’une explosion dans un espace préexistant. La renaissance de notre vaisseau est fictionnelle.","art":"scale","kind":0,"caption":"Évolution des structures au cours du temps","source":"NASA · Univers"}
+	return {"title":key,"type":"MATIÈRE","body":"La matière ordinaire est constituée d’atomes, d’ions et de particules. Sa masse et ses interactions déterminent les propriétés des corps et permettent la formation de structures.","art":"atom","kind":0,"caption":"Représentation d’un atome et de son nuage","source":"Notion de physique"}

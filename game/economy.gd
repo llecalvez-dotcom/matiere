@@ -8,7 +8,9 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4]
-const PATH = "user://arche-06.json"
+const PATH = "user://arche-07.json"
+const CLICK_REWARDS = [0,1,0,2,0,3,0,0]
+const AUTO_REWARDS = [5,0,15,0,15,0,25,30]
 const FIRST_INVITATION = 480.0
 const INVITATION_INTERVAL = 900.0
 
@@ -59,7 +61,20 @@ func knowledge() -> int:
 	return total
 
 func bonus() -> float:
-	return 1.0 + knowledge()*0.05
+	var bonus_percent:=0
+	for i in solved: bonus_percent+=AUTO_REWARDS[int(i)]
+	return 1.0+bonus_percent/100.
+
+func click_amount()->float:
+	var base:=1
+	for i in solved: base+=CLICK_REWARDS[int(i)]
+	return float(base)*multiplier()
+
+func research_rank(clicks_upgrade:bool)->int:
+	var rank:=0
+	for i in solved:
+		if (CLICK_REWARDS[int(i)] if clicks_upgrade else AUTO_REWARDS[int(i)])>0: rank+=1
+	return rank
 
 func speed() -> int:
 	return 30 if fast else 1
@@ -110,8 +125,9 @@ func earn(amount:float):
 
 func click():
 	if not solved.has(0): return
-	earn(multiplier())
-	clicks.append([Time.get_ticks_msec(),multiplier()])
+	var amount:=click_amount()
+	earn(amount)
+	clicks.append([Time.get_ticks_msec(),amount])
 
 func upgrade() -> bool:
 	if level >= MODULES.size() or stock < PRICES[level] or not solved.has(0):
@@ -126,9 +142,11 @@ func missing(i:int) -> String:
 func category_unlocked(i:int) -> bool:
 	return level>=C.UNLOCK[i] and (i==0 or not C.less(credited[i-1],C.PREVIOUS_REQUIRED[i]))
 
-func construction_duration(i:int) -> float:
+func construction_duration(i:int,quantity:String="1") -> float:
 	var extra_levels := maxi(0,level-C.UNLOCK[i])
-	return DURATIONS[i]*maxf(.25,pow(1.25,-extra_levels))
+	var individual:float = DURATIONS[i]*maxf(.25,pow(1.25,-extra_levels))
+	var parallel_delay:=minf(4.0,1.+.45*log(maxf(1.,float(quantity)))/log(10.))
+	return individual*parallel_delay
 
 func available(i:int) -> String:
 	if stock<COSTS[i] or not category_unlocked(i): return "0"
@@ -153,7 +171,7 @@ func build(index:int, bulk:=false) -> bool:
 	batch = qty if bulk else "1"
 	stock = maxf(0,stock-float(batch)*COSTS[index])
 	construction = index
-	remaining = construction_duration(index)
+	remaining = construction_duration(index,batch)
 	construction_total = remaining
 	return true
 
@@ -223,7 +241,7 @@ func save_game(path := PATH) -> bool:
 func load_game(path := PATH):
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
-		path="user://arche-051.json" if FileAccess.file_exists("user://arche-051.json") else "user://arche-05.json"
+		path="user://arche-06.json" if FileAccess.file_exists("user://arche-06.json") else ("user://arche-051.json" if FileAccess.file_exists("user://arche-051.json") else "user://arche-05.json")
 	if not FileAccess.file_exists(path): return
 	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or not state.has("last_save"): return

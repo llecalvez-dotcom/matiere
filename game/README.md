@@ -1,35 +1,34 @@
-# MATIÈRE · Arche 0.6.0
+# MATIÈRE · Arche 0.7.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-06.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Clique pour lancer la transmission, puis traverse la faille.
+Ouvre `Matiere-Arche-07.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Clique pour lancer la transmission, puis traverse la faille.
 
-La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et accordent chacune un bonus permanent de 5 % par point de connaissance. Un défi reporté reste accessible individuellement via Atomes.
+La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
 Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner, Tab sélectionne la machine suivante, B revient à la baie et Échap ouvre les réglages ou ferme un panneau.
 
 - **Matière** collecte des unités par clic après la création du premier atome.
 - **Collecteur** achète les 35 technologies à mesure que le budget le permet.
-- **Atomes** propose une expérience disponible à la fois.
 - **Fonderie** fabrique et lance les 18 familles, à l’unité ou en lot maximal. Sélectionne une famille puis observe les billes s’assembler directement au-dessus de la machine. Une fois le modèle solide terminé, clique sur la machine pour l’envoyer. La vue se tourne vers la baie et le canon électromagnétique se déploie depuis le dessous du vaisseau.
 - **Archives** conserve les explications.
 - **Big Bang** permet une renaissance facultative.
 
-## Règles de campagne 0.6
+## Règles de campagne 0.7
 
 Les 18 cibles du catalogue cosmologique sont reprises de la conception. Elles regroupent les populations, dont effondrements stellaires, systèmes, galaxies et amas. Le total est la somme de ces quotas, environ 1,1 × 10³⁴ objets. Les chiffres très élevés sont des extrapolations de jeu. Le pourcentage repose sur les lancements pondérés par famille. Un débris vaut 1, un astéroïde 10, une comète 100, et chaque famille suivante vaut dix fois la précédente. Le numérateur et le dénominateur utilisent les mêmes poids. Le compteur d’objets reste le nombre réellement envoyé. Fabriquer, acheter ou collecter de la matière laisse le pourcentage inchangé. Seuls les lancements achevés l'augmentent. Les compteurs de population utilisent des chaînes décimales entières exactes.
 
-Les 35 technologies et les 18 quotas sont accessibles sans Big Bang. La victoire est obtenue lorsque chaque quota est atteint. Chaque classe a un niveau de technologie et un seuil de lancements de la classe précédente. Il faut dix débris pour ouvrir l’astéroïde au niveau 3, puis trois astéroïdes pour ouvrir la comète au niveau 5. La fabrication parallèle permet d’envoyer jusqu’à 10^(niveau−1) objets par commande, dans la limite de la matière et du quota restant. Le mode à l’unité est activé au départ. Le premier débris prend 8 s, l’astéroïde 45 s au déblocage, la comète 75 s, puis les durées augmentent avec les familles. Les niveaux supérieurs réduisent ces durées jusqu’à un quart du temps de base. Le lancement visuel des objets de plus grande importance dure aussi davantage.
+Les 35 technologies et les 18 quotas sont accessibles sans Big Bang. La victoire est obtenue lorsque chaque quota est atteint. Chaque classe a un niveau de technologie et un seuil de lancements de la classe précédente. Il faut dix débris pour ouvrir l’astéroïde au niveau 3, puis trois astéroïdes pour ouvrir la comète au niveau 5. La fabrication parallèle permet d’envoyer jusqu’à 10^(niveau−1) objets par commande, dans la limite de la matière et du quota restant. Le mode à l’unité est activé au départ. Le premier débris prend 12 s, l’astéroïde 62 s au déblocage, la comète 95 s, puis les durées augmentent avec les familles. Les niveaux supérieurs réduisent ces durées jusqu’à un quart du temps de base. La durée d’un lot est multipliée par 1 + 0,45 × log10(quantité), avec un maximum de ×4, afin d’éviter des attentes exponentielles. Le lancement visuel des objets de plus grande importance dure aussi davantage.
 
 Après un Big Bang, les lancements cumulés restent acquis. Les corps visibles, la matière, les machines et le compteur de cycle repartent à zéro. Les points gagnés se basent sur les objets lancés dans le cycle depuis le dernier Big Bang. Le seuil du premier est d’une valeur totale de lancement de 25, puis il est multiplié par 10⁴ à chaque renaissance (maximum huit). Les valeurs par famille sont identiques à celles du calcul de l’avancement. Au seuil, le gain est de cinq points. Chaque doublement de la valeur des objets envoyés accorde un point supplémentaire. Un Big Bang coûte cinq points et multiplie le rendement de base par trois. Les points restants financent le raffinage.
 
-La production en ligne démarre à ×1. Le mode de test ×30 est disponible dans les réglages. Une simulation de début de partie à trois clics par seconde, avec le seul bonus de la première expérience, donne 1,5 minute jusqu’au premier débris, 26,1 minutes jusqu’au premier astéroïde, 73 minutes jusqu’à la première comète et 113,4 minutes jusqu’au premier satellite. Ces valeurs excluent le temps de lecture et les rotations. La durée réelle complète reste à recalibrer. Les anciens résultats du simulateur concernent l’équilibrage historique.
+La production en ligne démarre à ×1. Le mode de test ×30 est disponible dans les réglages. Une simulation de début de partie à trois clics par seconde, avec le seul bonus de la première expérience, donne 1,6 minute jusqu’au premier débris, 26,4 minutes jusqu’au premier astéroïde, 73,5 minutes jusqu’à la première comète et 114,1 minutes jusqu’au premier satellite. Ces valeurs excluent le temps de lecture et les rotations. La durée réelle complète reste à recalibrer. Les anciens résultats du simulateur concernent l’équilibrage historique.
 
 ## Assemblage et tailles
 
 Le moteur `assembly.gd` échantillonne les triangles de chaque modèle en fonction de leur surface. Pour les nébuleuses et les galaxies, il distribue les points dans des formes adaptées. Il répartit 22 000 microbilles de surface et 1 800 grains de transport. Les positions et l’animation sont calculées dans un shader GPU, avec des trajectoires en spirale, un amortissement à l’arrivée sur la surface et des vagues lumineuses. Le MultiMesh dessine les grains en un lot. Leurs normales et leur éclairage restituent le relief. Les objets flottent tous dans un volume de laboratoire dont la dimension maximale est de 76 cm. Pendant la fabrication, le champ de vision se resserre doucement lorsque le joueur regarde la Fonderie. La dernière phase fait passer une vague de matérialisation de bas en haut. Les billes disparaissent à mesure que le matériau solide est révélé dans la même forme. Le lancement est disponible uniquement à la fin de la fabrication.
 
-Le canon extérieur charge ses bobines, tire à 1,30 s, recule, projette des grains lumineux puis se rétracte. La vraie trajectoire dans la scène 3D commence à sa bouche. Un petit débris est envoyé directement, à sa taille physique. Un objet plus grand traverse sous forme condensée, puis prend son diamètre et sa position d’observation après une impulsion de transfert hors du vaisseau. Le tir déclenche aussi une légère vibration de la vue et un son synthétique quand le son est activé. Les distances, les quotas et l’économie restent ceux de la version précédente.
+Le canon extérieur charge ses bobines, tire à 1,30 s, recule, projette des grains lumineux puis se rétracte. Pour les lots jusqu’à 90 objets, chaque tir correspond à un seul objet. Au-delà, 90 salves se partagent exactement le nombre fabriqué, y compris le reste de la division. Le compteur affiche la quantité éjectée pendant la rafale. La cadence augmente pour les grands lots. La vraie trajectoire dans la scène 3D commence à sa bouche. Un petit débris est envoyé directement, à sa taille physique. Un objet plus grand traverse sous forme condensée, puis prend son diamètre et sa position d’observation après une impulsion de transfert hors du vaisseau. Le tir déclenche aussi une légère vibration de la vue et un son synthétique quand le son est activé. Les distances et les quotas suivent le catalogue cosmologique.
 
 Les diamètres de référence et les distances d'observation figurent dans `astronomy.gd`. Arche mesure 24 m dans la fiction. Les valeurs d’échantillons représentent des exemples scientifiques, comme un débris de 50 cm, un astéroïde de 492 m (inspiré de Bennu), une planète de 12 742 km (Terre) et une galaxie d’environ 100 000 années-lumière (Voie lactée). Ces valeurs ne sont pas des dimensions universelles pour une catégorie donnée. Les distances de déploiement sont choisies pour le jeu.
 
@@ -37,9 +36,26 @@ Les corps proches sont rendus en mètres. Pour les distances astronomiques, le m
 
 Références : [NASA – Bennu](https://science.nasa.gov/solar-system/why-bennu-10-reasons/), [NASA – tailles du système solaire](https://science.nasa.gov/resource/solar-system-sizes/), [NASA – types d’étoiles](https://science.nasa.gov/universe/stars/types/), [NASA – galaxies](https://science.nasa.gov/universe/galaxies/), [NASA – glossaire de l’univers](https://science.nasa.gov/universe/glossary/).
 
+## Atlas illustré
+
+Le livre ouvert contient une page par découverte ou progrès, débloquée quand le joueur réalise l’action correspondante. Le catalogue contient 63 entrées (18 familles d’objets, 35 technologies, huit notions des expériences et deux pages générales). Les fiches décrivent le phénomène scientifique ou le principe qui inspire la technologie fictive. Elles comportent un schéma original, une illustration 3D ou une photographie légendée. Les expériences ne peuvent pas être relancées depuis le livre. Les photographies d’observation sont utilisées à des fins d’illustration.
+
+Sources scientifiques principales : [NASA – Système solaire](https://science.nasa.gov/solar-system/solar-system-facts/), [NASA – types d’étoiles](https://science.nasa.gov/universe/stars/types/), [NASA – glossaire de l’univers](https://science.nasa.gov/universe/glossary/), [DOE – réactions de fusion](https://www.energy.gov/science/doe-explainsfusion-reactions).
+
+Photographies de l’atlas :
+- Débris : [Asteroid Bennu Particles](https://science.nasa.gov/photojournal/asteroid-bennu-particles/), NASA/Goddard/University of Arizona/Lockheed Martin.
+- Astéroïde : [Bennu Mosaic](https://science.nasa.gov/resource/bennu-mosaic/), NASA/Goddard/University of Arizona.
+- Satellite : [Lunar Near Side](https://science.nasa.gov/resource/lunar-near-side/), NASA/Goddard Space Flight Center/Arizona State University.
+- Terre : [Blue Marble 2002](https://science.nasa.gov/svs/blue-marble-2002/), NASA/Goddard Scientific Visualization Studio.
+- Jupiter : [Cassini Jupiter Portrait](https://science.nasa.gov/resource/cassini-jupiter-portrait/), NASA/JPL/Space Science Institute.
+- Soleil : [Image of Sun From NASA’s Solar Dynamics Observatory](https://science.nasa.gov/photojournal/image-of-sun-from-nasas-solar-dynamics-observatory/), NASA/GSFC/Solar Dynamics Observatory.
+- Galaxie : [NGC 1232](https://www.eso.org/public/images/eso9845d/), ESO, CC BY 4.0.
+
+Les images NASA sont redimensionnées pour le livre selon les [conditions d’utilisation des médias NASA](https://www.nasa.gov/nasa-brand-center/images-and-media/). L’illustration est indépendante de toute affiliation avec les agences citées.
+
 ## Sauvegarde et reprise
 
-Cette version dispose de sa propre sauvegarde, `~/Library/Application Support/Matiere-Arche-05/arche-06.json`. Au premier démarrage, la version reprend une copie de la sauvegarde 0.5.1 ou 0.5 si elle existe. Les fichiers d’origine sont conservés. Le jeu enregistre automatiquement toute progression. Le stock en attente hors ligne correspond à 5 % de la production automatique à vitesse normale sur quatre heures maximum. Résoudre H01 dans les 30 secondes permet de récupérer le stock. Une erreur ou une expiration fait perdre uniquement ce stock.
+Cette version dispose de sa propre sauvegarde, `~/Library/Application Support/Matiere-Arche-05/arche-07.json`. Au premier démarrage, la version reprend une copie de la sauvegarde 0.6, 0.5.1 ou 0.5 si elle existe. Les fichiers d’origine sont conservés. Le jeu enregistre automatiquement toute progression. Le stock en attente hors ligne correspond à 5 % de la production automatique à vitesse normale sur quatre heures maximum. Résoudre H01 dans les 30 secondes permet de récupérer le stock. Une erreur ou une expiration fait perdre uniquement ce stock.
 
 ## Tester et exporter
 
@@ -48,14 +64,14 @@ Depuis la racine du dépôt, avec Godot 4.5.1 et ses modèles d'export installé
 ```sh
 godot --headless --path game --import
 godot --headless --path game --script res://tests/playthrough.gd --quit-after 300
-godot --headless --path game --export-release macOS ../Matiere-Arche-06.app
-codesign --verify --deep --strict --verbose=2 Matiere-Arche-06.app
-open Matiere-Arche-06.app
+godot --headless --path game --export-release macOS ../Matiere-Arche-07.app
+codesign --verify --deep --strict --verbose=2 Matiere-Arche-07.app
+open Matiere-Arche-07.app
 ```
 
 Le parcours automatisé vérifie la première création atomique, les clics, les invitations d'énigmes et les solutions, les lancements, la renaissance, la sauvegarde, le défi hors ligne et une victoire sans renaissance avec les 18 quotas. Il contrôle aussi l’assemblage, la transition solide, la reprise d’une fabrication, le tir du canon, le recul, la trajectoire, le transfert et les proportions de projection pour les 18 classes. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc.
 
-Les scripts `tests/assembly_preview.gd` et `tests/launch_preview.gd` capturent les séquences de fabrication et de tir dans le vaisseau, pour les contrôler visuellement.
+Les scripts `tests/assembly_preview.gd` et `tests/launch_preview.gd` capturent les séquences de fabrication et de tir dans le vaisseau. Le script `tests/atlas_preview.gd` ouvre et vérifie les 63 pages.
 
 Les huit expériences du premier chapitre sont jouables. Le reste des énigmes, les cycles stellaires complets, le final scientifique cinématique, les rendus astronomiques détaillés et l’intégration Steam restent à développer.
 

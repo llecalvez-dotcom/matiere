@@ -2,11 +2,11 @@
 
 Jeu incrémental scientifique en 3D minimaliste où le joueur recrée l’univers observable. Projet solo destiné à Steam sur Windows et macOS.
 
-## Arche · Prototype 0.6.0
+## Arche · Prototype 0.7.0
 
 Ouvre [game/project.godot](game/project.godot) dans Godot 4.5.1 et lance le jeu avec F5. Traverse la faille, crée le premier atome et reconstruis les populations de l'univers depuis le vaisseau.
 
-Les objets lancés déterminent l’avancement des 18 objectifs, avec une valeur multipliée par dix pour chaque famille successive. Le Big Bang est facultatif. Les expériences sont proposées à intervalles espacés. La partie démarre à vitesse normale dans une cabine blanche épurée. Les objets s’assemblent avec 23 800 microbilles et grains animés dans des courants spiralés, puis une vague révèle le modèle solide. Le canon sous la baie projette les objets dans l’univers. Leur diamètre et leur distance déterminent leur taille apparente.
+Les objets lancés déterminent l’avancement des 18 objectifs, avec une valeur multipliée par dix pour chaque famille successive. Le Big Bang est facultatif. Les expériences sont proposées à intervalles espacés. La partie démarre à vitesse normale dans une cabine blanche épurée. Les objets s’assemblent avec 23 800 microbilles et grains animés dans des courants spiralés, puis une vague révèle le modèle solide. Le canon sous la baie projette les objets fabriqués en lots. Les questions arrivent uniquement par invitations et améliorent le clic ou la collecte. Un livre illustré conserve les découvertes. Leur diamètre et leur distance déterminent leur taille apparente.
 
 Le [guide du prototype](game/README.md) détaille les règles actuelles, les commandes, les tests et l’export macOS. Les documents et simulations ci-dessous décrivent les versions historiques de la conception. Leur progression basée sur la matière et leurs Big Bang obligatoires ont été remplacés dans le prototype 0.5.
 

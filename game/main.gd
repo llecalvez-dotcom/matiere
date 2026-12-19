@@ -13,7 +13,9 @@ const INFO = {
 }
 const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
-var save_path := "user://arche-06.json"
+const Atlas = preload("atlas_data.gd")
+const AtlasArt = preload("atlas_art.gd")
+var save_path := "user://arche-07.json"
 var last_launched := -1
 var last_distance := 0.
 var forge_page := 0
@@ -240,11 +242,12 @@ func refresh():
 	var forge_caption := "FABRIQUER"
 	if state.construction>=0:
 		forge_caption = "ENVOYER" if state.remaining<=0. else "%d %%" % floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))
-	var texts := ["+"+number(state.multiplier())+" / CLIC",collect,"%d / 8" % state.solved.size(),
-		"PRÊT" if state.can_reset() else "OPTIONNEL","%d FICHES" % (state.atlas.size()+state.solved.size()),
+	var texts := ["+"+number(state.click_amount())+" / CLIC",collect,"",
+		"PRÊT" if state.can_reset() else "OPTIONNEL","%d PAGES" % archive_entries().size(),
 		"NIVEAU 1" if state.level==0 else forge_caption]
 	var ready := [true,not maxed and not locked and state.stock>=C.PRICE[state.level],true,state.can_reset(),true,state.level>0]
-	for i in 6:
+	space.update_research_icons(state.research_rank(true),state.research_rank(false))
+	for i in space.STATION_IDS:
 		var machine = space.machines[i]
 		machine.active = ready[i]
 		if machine.caption.text!=texts[i]: machine.caption.text = texts[i]
@@ -261,6 +264,8 @@ func refresh():
 					text = "Éjection du débris" if last_launched==0 else "Éjection   ·   Matière condensée"
 				elif last_launched!=0 and shot_time<space.launcher.TRANSFER_TIME+.65:
 					text = "Déploiement à l’échelle réelle"
+				if space.launcher.total_quantity!="1":
+					text = "Salve   ·   %s / %s objets éjectés" % [C.compact(space.launcher.fired_quantity),C.compact(space.launcher.total_quantity)]
 		elif state.construction>=0 and absf(wrapf(space.yaw-space.ANGLES[5],-180.,180.))<32.:
 			text = "%s   ·   %d %% assemblé" % [C.NAMES[state.construction],floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))]
 			if state.remaining<=0.: text = C.NAMES[state.construction]+"   ·   Cliquez sur la machine pour envoyer"
@@ -271,14 +276,13 @@ func refresh():
 					if state.level==C.MODULE.size(): text = "Collecteur    ·    Niveau maximal"
 					elif not state.solved.has(0): text = "Crée ton premier atome"
 					else: text = "Acheter    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.PRICES[state.level]))+" matière"
-				2: text = "Atomes    ·    Expérience scientifique"
 				3: text = "Big Bang    ·    Examiner le prochain cycle"
 				4: text = "Archives    ·    Relire les découvertes"
 				5: text = "Fonderie    ·    Fabriquer et lancer" if state.level>0 else "Fonderie verrouillée    ·    Active le collecteur"
 				_:
 					if state.level==0 and state.stock>=50: text = "Collecteur disponible    ·    À droite de la machine Matière"
 					elif state.level==0 and state.stock<50 and helper>0: text = "Maintiens le clic sur Matière pour collecter 50 unités"
-					elif not state.solved.has(0) and helper>0: text = "Résous E07 sur la machine Atomes"
+					elif not state.solved.has(0) and helper>0: text = "Crée ton premier atome"
 					elif state.level==C.MODULE.size() and helper>0: text = "Fonderie    ·    Complète les objectifs de lancement"
 		if text=="" and looking and state.produced==0 and state.solved.has(0) and space.focus<0:
 			text = "Glisse vers la gauche ou appuie sur → pour voir la machine Matière"
@@ -299,7 +303,6 @@ func use_machine(id:int):
 	match id:
 		0: harvest_click()
 		1: upgrade()
-		2: laboratory()
 		3: big_bang()
 		4: atlas()
 		5:
@@ -343,7 +346,7 @@ func refresh_forge():
 		var qty := state.available(i) if bulk else "1"
 		if state.construction==i: qty = state.batch
 		if qty=="0": qty="1"
-		forge_notes[j].text = "%s × %s matière · %s s · Ø %s" % [C.compact(qty),number(float(qty)*C.COST[i]),number(ceil(state.construction_duration(i))),Astro.length_text(Astro.diameter(i))]
+		forge_notes[j].text = "%s × %s matière · %s s · Ø %s" % [C.compact(qty),number(float(qty)*C.COST[i]),number(ceil(state.construction_duration(i,qty))),Astro.length_text(Astro.diameter(i))]
 		if i>0 and C.less(state.credited[i-1],C.PREVIOUS_REQUIRED[i]):
 			forge_notes[j].text = "D’abord lancer %s × %s" % [C.PREVIOUS_REQUIRED[i],C.NAMES[i-1]]
 		if state.construction==i:
@@ -359,7 +362,6 @@ func refresh_forge():
 
 func harvest_click():
 	if not state.solved.has(0):
-		open_puzzle(0)
 		return
 	state.click()
 	space.pulse = 1
@@ -390,14 +392,15 @@ func upgrade():
 
 func build_or_launch(i):
 	if state.construction==i:
+		var launched_quantity:String=state.batch
 		if state.launch()==i:
 			close_dialog()
 			space.face_station(-1)
 			space.update_fabrication(-1,0.,0.,0.)
-			var entry=space.launch_body(i,state.sound)
+			var entry=space.launch_body(i,state.sound,launched_quantity)
 			last_launched=i
 			last_distance=entry.distance_m
-			in_flight = space.rocks.launch_duration(i)
+			in_flight = maxf(in_flight,space.rocks.launch_duration(i)-space.launcher.shots[-1].age)
 			var name_of_body:String = state.BODIES[i]
 			if not state.atlas.has(name_of_body):
 				state.atlas.append(name_of_body)
@@ -423,7 +426,7 @@ func close_dialog():
 	dragging = false
 	refresh()
 
-func modal(key,title):
+func modal(key,title,closable:=true):
 	close_dialog()
 	clear(notice)
 	dialog = key
@@ -431,43 +434,44 @@ func modal(key,title):
 	shade.mouse_filter = MOUSE_FILTER_STOP
 	var card := panel(overlay,285,112,870,650,Color("fafbfc"),Color("d4dce0"),22)
 	label(card,title,38,19,748,59,31,WHITE,true)
-	if state.challenge.is_empty():
+	if state.challenge.is_empty() and closable:
 		action(card,"×",784,25,48,44,close_dialog,false,26)
 	panel(card,38,88,794,1,DIM,CLEAR,0)
 	hint.hide()
 	return card
 
-func laboratory():
-	var i := next_puzzle(false)
-	if i>=0: offer_puzzle(i)
-	else: announce("Expériences","De nouvelles expériences apparaîtront au cours de ta progression.")
-
-func next_puzzle(automatic:bool) -> int:
+func next_puzzle(_automatic:bool=true) -> int:
 	for i in Research.NAMES.size():
-		if state.solved.has(i) or state.level<Research.LEVELS[i]: continue
-		if automatic and state.offered.has(i): continue
-		if not automatic and i!=0 and not state.offered.has(i): continue
+		if state.solved.has(i) or state.level<Research.LEVELS[i] or state.offered.has(i): continue
 		return i
+	# Deferred experiments return through periodic invitations only.
+	for i in state.offered:
+		if not state.solved.has(i) and state.level>=Research.LEVELS[i]: return i
 	return -1
 
+func reward_text(i:int) -> String:
+	if state.CLICK_REWARDS[i]>0: return "+%d matière par clic (permanent)" % state.CLICK_REWARDS[i]
+	return "+%d %% de collecte automatique (permanent)" % state.AUTO_REWARDS[i]
+
 func offer_puzzle(i:int):
-	if not state.offered.has(i):
-		state.offered.append(i)
-		state.puzzle_wait = state.INVITATION_INTERVAL
-		save()
+	state.offered.erase(i)
+	state.offered.append(i)
+	state.puzzle_wait = state.INVITATION_INTERVAL
+	save()
 	if i==0:
 		open_puzzle(i)
 		return
 	var card = modal("offer","Nouvelle expérience")
 	icon(card,"atom",391,154,MINT,3.)
 	label(card,Research.NAMES[i],40,293,790,56,28,WHITE,true,1)
-	label(card,"Bonus permanent de production    +%d %%" % (state.KNOWLEDGE[i]*5),40,374,790,42,21,MINT,true,1)
+	label(card,reward_text(i),40,374,790,42,21,MINT,true,1)
 	action(card,"Plus tard",124,540,270,55,close_dialog)
 	action(card,"Accepter",475,540,270,55,open_puzzle.bind(i),true)
 
 func open_puzzle(i):
 	puzzle = i
-	var card = modal("lab","Créer le premier atome" if i==0 and not state.solved.has(0) else Research.NAMES[i])
+	var first:bool=i==0 and not state.solved.has(0)
+	var card = modal("lab","Créer le premier atome" if first else Research.NAMES[i],not first)
 	paragraph(card,Research.TASKS[i],39,109,792,108,20,WHITE)
 	if not drafts.has(i):
 		var values := []
@@ -518,8 +522,8 @@ func open_puzzle(i):
 	elif i==7:
 		status.text = "Budget    %d / 17            Débit    %d / s" % [data[0]*3+data[1]*5+data[2]*6+data[3]*8,data[0]*4+data[1]*7+data[2]*10+data[3]*13]
 	else:
-		status.text = "Récompense    +%d %% de production" % (state.KNOWLEDGE[i]*5) if not state.solved.has(i) else "Expérience déjà réussie"
-	action(card,"Plus tard",39,560,135,53,close_dialog)
+		status.text = reward_text(i) if not state.solved.has(i) else "Expérience déjà réussie"
+	if not first: action(card,"Plus tard",39,560,135,53,close_dialog)
 	action(card,"Indice",192,560,140,53,show_hint)
 	action(card,"Créer l’atome" if i==0 else "Valider",611,560,220,53,validate_puzzle,true)
 
@@ -555,37 +559,81 @@ func validate_puzzle():
 	label(card,Research.NAMES[puzzle],45,268,780,49,26,WHITE,true,1)
 	var body := paragraph(card,Research.NOTES[puzzle],92,340,686,132,20)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label(card,"+%d %% permanent    ·    Production ×%.2f" % [prize*5,state.bonus()],40,479,790,41,20,MINT,true,1)
+	label(card,reward_text(puzzle) if prize>0 else "Expérience déjà réussie",40,479,790,41,20,MINT,true,1)
+	space.update_research_icons(state.research_rank(true),state.research_rank(false))
 	action(card,"Continuer",325,554,220,55,close_dialog,true)
 	state.puzzle_wait = state.FIRST_INVITATION if puzzle==0 else maxf(state.puzzle_wait,state.INVITATION_INTERVAL)
 	save()
 
+func archive_entries()->Array:
+	var names:=state.atlas.duplicate()
+	for i in state.solved:
+		if not names.has(Research.NAMES[int(i)]): names.append(Research.NAMES[int(i)])
+	return names
+
 func atlas():
-	var card = modal("atlas","Archives")
-	var names := state.atlas.duplicate()
-	for i in state.solved: names.append(Research.NAMES[i])
-	var pages := maxi(1,ceili(names.size()/14.))
-	archive_page=clampi(archive_page,0,pages-1)
-	for j in mini(14,names.size()-archive_page*14):
-		var key:String = names[archive_page*14+j]
-		var x := 37+400*(j%2)
-		var y := 110+61*floori(j/2.)
-		action(card,key,x,y,389,51,read_entry.bind(key))
-	action(card,"‹",40,563,58,50,flip_archive.bind(-1))
-	label(card,"%d / %d" % [archive_page+1,pages],335,563,200,50,18,WHITE,false,1)
-	action(card,"›",772,563,58,50,flip_archive.bind(1))
+	close_dialog()
+	clear(notice)
+	dialog="atlas"
+	hint.hide()
+	panel(overlay,0,0,1440,880,Color("263a40ae"),CLEAR,0).mouse_filter=MOUSE_FILTER_STOP
+	var entries:=archive_entries()
+	var last_spread:=maxi(0,2*floori((entries.size()-1)/2.))
+	archive_page=clampi(archive_page,0,last_spread)
+	var book:=panel(overlay,132,52,1176,756,Color("38555a"),Color("273b40"),15)
+	# Cover and raised, layered paper edges.
+	for j in 4:
+		panel(book,16+j*2,30+j*3,1144-j*4,690,Color("bcb7a5").lerp(Color("f0eadc"),j/4.),Color("c7c1af"),11)
+	var left:=panel(book,25,29,559,690,Color("fbf8ef"),Color("d9d4c6"),7)
+	var right:=panel(book,592,29,559,690,Color("fbf8ef"),Color("d9d4c6"),7)
+	panel(book,582,31,11,684,Color("dad4c3"),CLEAR,2)
+	panel(book,586,32,3,683,Color("9e9a8b"),CLEAR,1)
+	label(book,"ATLAS   /   ARCHE",35,2,430,26,15,Color("d8e6e5"),true)
+	action(book,"×",1109,1,39,26,close_dialog,false,19)
+	for j in 2:
+		var page:Panel=left if j==0 else right
+		var index:=archive_page+j
+		if index<entries.size(): create_archive_page(page,entries[index],index+1,entries.size())
+		else:
+			label(page,"À découvrir",30,270,499,52,28,MUTED,true,1)
+			paragraph(page,"Les prochaines découvertes apparaîtront ici au fil de ta reconstruction.",70,340,419,100,21,MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		page.modulate.a=.72
+		page.pivot_offset=Vector2(page.size.x if j==0 else 0.,page.size.y*.5)
+		page.scale.x=.94
+		var turn:=create_tween().set_parallel(true)
+		turn.tween_property(page,"modulate:a",1.,.23)
+		turn.tween_property(page,"scale:x",1.,.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	action(book,"‹ Précédent",35,719,172,33,flip_archive.bind(-1),false,16).disabled=archive_page==0
+	label(book,"%d – %d / %d pages" % [mini(archive_page+1,entries.size()),mini(archive_page+2,entries.size()),entries.size()],385,717,405,36,16,Color("eff5f4"),true,1)
+	action(book,"Suivant ›",969,719,172,33,flip_archive.bind(1),false,16).disabled=archive_page+2>=entries.size()
+	refresh()
+
+func create_archive_page(page:Control,key:String,index:int,total_pages:int):
+	var entry:=Atlas.entry(key)
+	var ink:=Color("293b3e")
+	var muted:=Color("5f7777")
+	label(page,entry.type,28,21,500,24,14,muted,true)
+	label(page,entry.title,28,52,503,55,26 if entry.title.length()<26 else 22,ink,true)
+	panel(page,28,109,503,1,Color("c6cec5"),CLEAR,0)
+	var illustration:=AtlasArt.new()
+	illustration.configure(entry,space.rocks)
+	put(page,illustration,28,124,503,260)
+	label(page,entry.caption,28,389,503,39,15,muted,false,1)
+	paragraph(page,entry.body,32,435,495,180,19,ink)
+	label(page,entry.source,32,624,495,24,13,muted)
+	label(page,"%02d" % index,435,651,95,24,14,muted,true,2)
+	panel(page,32,650,395,1,Color("d7d4ca"),CLEAR,0)
 
 func flip_archive(step:int):
-	archive_page = maxi(0,archive_page+step)
+	archive_page=maxi(0,archive_page+step*2)
 	atlas()
 
 func read_entry(key):
-	var card = modal("atlas",key)
-	icon(card,"atom",375,164,MINT,4)
-	var txt: String = note(key)
-	var copy := paragraph(card,txt,89,325,690,158,23,WHITE)
-	copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	action(card,"Retour à l’atlas",300,548,270,55,atlas,true)
+	var entries:=archive_entries()
+	var index:=entries.find(key)
+	if index<0: return
+	archive_page=2*floori(index/2.)
+	atlas()
 
 func big_bang():
 	var card = modal("bang","Big Bang")
@@ -635,7 +683,7 @@ func reset_universe():
 func settings():
 	if not state.challenge.is_empty(): return
 	var card = modal("settings","Réglages")
-	label(card,"MATIÈRE    /    Arche 0.6",40,113,780,41,19,MINT,true)
+	label(card,"MATIÈRE    /    Arche 0.7",40,113,780,41,19,MINT,true)
 	paragraph(card,"Glisse pour tourner ou utilise les flèches. Tab passe à la machine suivante. Clique sur un appareil pour t’en servir. Maintiens le clic sur Matière pour récolter. Échap ferme les écrans.",40,176,784,123,19,WHITE)
 	action(card,"Son   ·   "+("activé" if state.sound else "coupé"),40,317,369,57,toggle_sound)
 	action(card,"Plein écran / Fenêtre",439,317,386,57,toggle_screen)
@@ -705,6 +753,9 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if key and event.keycode==KEY_ESCAPE and state.challenge.is_empty():
+		if dialog=="lab" and not state.solved.has(0):
+			get_viewport().set_input_as_handled()
+			return
 		if dialog!="": close_dialog()
 		else: settings()
 		get_viewport().set_input_as_handled()
@@ -716,7 +767,7 @@ func _input(event):
 		else:
 			var best := 361.
 			var goal_id := 0
-			for i in 6:
+			for i in space.STATION_IDS:
 				var difference:float = fposmod((space.ANGLES[i]-space.yaw)*(-1 if event.shift_pressed else 1),360.)
 				if difference>2. and difference<best:
 					best = difference

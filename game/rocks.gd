@@ -174,9 +174,12 @@ func collect_meshes(node:Node3D,parent_transform:Transform3D,result:Array):
 	for child in node.get_children():
 		if child is Node3D: collect_meshes(child,local,result)
 
-func launch(kind:int, animate:=true) -> Dictionary:
+func launch(kind:int, animate:=true, quantity:String="1", delay:=0.) -> Dictionary:
 	if objects.size()>=90:
-		free_entry(objects.pop_front())
+		for i in objects.size():
+			if objects[i].age>=objects[i].duration:
+				free_entry(objects.pop_at(i))
+				break
 	var item := create_model(kind)
 	add_child(item)
 	var slot:int = launch_counts.get(kind,0)
@@ -196,7 +199,7 @@ func launch(kind:int, animate:=true) -> Dictionary:
 	item.rotation = Vector3(.20,.39,.11)
 	if kind in [14,16,17]: item.rotation=Vector3(.16,.18,.13)
 	item.position = direction*render_depth
-	var entry:Dictionary={"body":item,"kind":kind,"age":0.0 if animate else launch_duration(kind)+1.,
+	var entry:Dictionary={"body":item,"kind":kind,"quantity":quantity,"age":-delay if animate else launch_duration(kind)+1.,
 		"duration":launch_duration(kind),"distance_m":distance_m,"diameter_m":Astro.diameter(kind),
 		"render_depth":render_depth,"scale":apparent_size,"size_factor":visual_factor,"direction":direction,
 		"payload":null,"trail":null,"portal":null}

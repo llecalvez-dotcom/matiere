@@ -1,6 +1,8 @@
 extends Node3D
+const C = preload("campaign.gd")
+const STATION_IDS = [0,1,3,4,5]
 const ANGLES = [51.,102.,154.,-154.,-102.,-51.]
-const NAMES = ["MATIÈRE","COLLECTEUR","ATOMES","BIG BANG","ARCHIVES","FONDERIE"]
+const NAMES = ["MATIÈRE","COLLECTEUR","","BIG BANG","ARCHIVES","FONDERIE"]
 const PAPER = "e9e9e5"
 const SHELL = "d6d9d9"
 const STEEL = "a2aab0"
@@ -11,7 +13,7 @@ const CYAN = "#8ad7d8"
 const GOLD = "#ffb05a"
 var mats := {}
 var boxes := {}
-var machines := []
+var machines := {}
 var camera := Camera3D.new()
 var rocks := preload("rocks.gd").new()
 var assembly := preload("assembly.gd").new()
@@ -28,6 +30,8 @@ var target: Variant = null
 var font := SystemFont.new()
 var atom: MeshInstance3D
 var core: Node3D
+var click_icons:Array[Node3D]=[]
+var auto_icons:Array[Node3D]=[]
 var main_light: DirectionalLight3D
 
 func _ready():
@@ -68,7 +72,7 @@ func _ready():
 	light.light_energy = 0
 	hull()
 	add_child(launcher)
-	for i in 6: station(i)
+	for i in STATION_IDS: station(i)
 	update_camera()
 
 func lamp(parent,pos,color,energy,radius):
@@ -233,7 +237,7 @@ func station(i:int):
 	base.add_child(motor)
 	motor.position.y = .155
 	var reflector = lamp(base,Vector3(0,.13,.24),"f5fbff",.17,1.43)
-	machines.append({"caption":caption,"lit":ring,"rotor":motor,"lamp":reflector,"color":accent,"active":true})
+	machines[i]={"caption":caption,"lit":ring,"rotor":motor,"lamp":reflector,"color":accent,"active":true}
 	match i:
 		0:
 			core = motor
@@ -241,33 +245,64 @@ func station(i:int):
 			var track := hoop(motor,0,.34,.009,accent)
 			track.rotation = Vector3(.73,0,.56)
 			ball(track,Vector3(.34,0,0),.035,"#dbeaec")
+			for j in 3:
+				var ring_layer:=hoop(motor,0.,.39+j*.048,.008,CYAN)
+				ring_layer.rotation=Vector3(.75+j*.49,.3+j*.9,.4+j*.48)
+				ball(ring_layer,Vector3(.39+j*.048,0,0),.028,"#e8ffff")
+				ring_layer.hide()
+				click_icons.append(ring_layer)
 		1:
 			drum(motor,0,.28,.67,PAPER)
 			drum(motor,.0,.291,.12,STEEL)
 			drum(motor,.35,.25,.07,accent)
-		2:
-			for j in 3:
-				ball(motor,Vector3(cos(j*TAU/3.),sin(j*TAU/3.),0)*.112,.13,PAPER if j!=0 else STEEL)
-			var loop := hoop(motor,0,.36,.011,accent)
-			loop.rotation.z = .68
+			for j in 5:
+				var tier:=Node3D.new()
+				motor.add_child(tier)
+				tier.position.y=-.24+j*.118
+				hoop(tier,0.,.303,.019,CYAN)
+				for k in 3:
+					var angle:=k*TAU/3.+j*.3
+					ball(tier,Vector3(cos(angle)*.329,0.,sin(angle)*.329),.022,"#e9ffff")
+				tier.hide()
+				auto_icons.append(tier)
 		3:
 			var ring2 := hoop(motor,0,.39,.06,STEEL)
 			ring2.rotation.x = PI/2.
 			hoop(ring2,0,.36,.011,accent)
 			ball(motor,Vector3.ZERO,.115,"bfc5c8")
 		4:
-			box(motor,Vector3.ZERO,Vector3(.44,.55,.18),PAPER,.035)
-			box(motor,Vector3(0,0,.096),Vector3(.31,.43,.015),INK,.008)
-			for j in 3:
-				box(motor,Vector3(0,.11-j*.1,.106),Vector3(.20,.016,.009),STEEL)
+			# Physical open book on the pedestal.
+			var covers:=Node3D.new()
+			motor.add_child(covers)
+			for side in [-1,1]:
+				var leaf:=Node3D.new()
+				covers.add_child(leaf)
+				leaf.position.x=side*.205
+				leaf.rotation.z=side*-.22
+				box(leaf,Vector3(0,0,0),Vector3(.425,.075,.53),"496970",.018)
+				box(leaf,Vector3(0,.044,0),Vector3(.398,.073,.50),"f2eee1",.016)
+				box(leaf,Vector3(0,.090,0),Vector3(.382,.010,.48),"faf7ee",.008)
+				for line in 4:
+					box(leaf,Vector3(.026,.098,-.14+line*.071),Vector3(.265,.003,.012),"839a9b",.003)
+			box(covers,Vector3(0,.045,0),Vector3(.035,.07,.53),"405e63",.006)
+
 		5:
 			hoop(base,-.25,.43,.018,STEEL)
 			motor.add_child(assembly)
 
-func launch_body(kind:int,sound_enabled:bool)->Dictionary:
-	var entry:=rocks.launch(kind)
-	launcher.fire(entry,sound_enabled)
-	return entry
+func update_research_icons(click_rank:int,auto_rank:int):
+	for i in click_icons.size(): click_icons[i].visible=i<click_rank
+	for i in auto_icons.size(): auto_icons[i].visible=i<auto_rank
+
+func launch_body(kind:int,sound_enabled:bool,quantity:String="1")->Dictionary:
+	var plan:=C.salvo_quantities(quantity)
+	var delay:=launcher.delay_for_next_batch()
+	var interval:=clampf(9.5/maxf(1.,plan.size()-1.),.115,launcher.SHOT_INTERVAL)
+	var entries:Array=[]
+	for i in plan.size():
+		entries.append(rocks.launch(kind,true,plan[i],delay+i*interval))
+	launcher.fire_salvo(entries,sound_enabled)
+	return entries[0]
 
 func update_fabrication(kind:int,remaining:float,total:float,dt:float):
 	if kind<0:
@@ -293,7 +328,7 @@ func hit(point:Vector2) -> int:
 	# Projection through a fixed logical canvas. Intersect each console's local volume.
 	var xy := (point-Vector2(720,440))*tan(deg_to_rad(camera.fov*.5))/440.
 	var ray := camera.basis*Vector3(xy.x,-xy.y,-1.)
-	for i in 6:
+	for i in STATION_IDS:
 		var local := ray.rotated(Vector3.UP,deg_to_rad(ANGLES[i]))
 		if local.z>=0: continue
 		var p := local*(-2.22/local.z)
@@ -342,7 +377,7 @@ func _process(dt):
 		if recoil_time>=0. and recoil_time<.55:
 			var recoil:=exp(-recoil_time*10.)*sin(recoil_time*29.)
 			camera.rotation_degrees += Vector3(recoil*1.32,recoil*.13,recoil*.20)
-	for i in machines.size():
+	for i in STATION_IDS:
 		var m = machines[i]
 		var energy := 1. if m.active else .21
 		m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
