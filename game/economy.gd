@@ -8,7 +8,7 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4]
-const PATH = "user://arche-04.json"
+const PATH = "user://arche-05.json"
 const FIRST_INVITATION = 480.0
 const INVITATION_INTERVAL = 900.0
 
@@ -35,6 +35,7 @@ func _init():
 
 var construction := -1
 var remaining := 0.0
+var construction_total := 0.0
 var solved := []
 var atlas := []
 var bangs := 0
@@ -153,6 +154,7 @@ func build(index:int, bulk:=false) -> bool:
 	stock = maxf(0,stock-float(batch)*COSTS[index])
 	construction = index
 	remaining = construction_duration(index)
+	construction_total = remaining
 	return true
 
 func advance(dt: float):
@@ -207,7 +209,7 @@ func reset_cycle() -> bool:
 
 func save_game(path := PATH) -> bool:
 	var state := {}
-	for key in ["stock","produced","level","bodies","construction","remaining","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived","puzzle_wait","offered"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived","puzzle_wait","offered"]:
 		state[key] = get(key)
 	state["last_save"] = int(Time.get_unix_time_from_system())
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -223,6 +225,7 @@ func load_game(path := PATH):
 	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or not state.has("last_save"): return
 	arrived = state.get("arrived",false)
+	construction_total = float(state.get("construction_total",state.get("remaining",0.0)))
 	puzzle_wait = float(state.get("puzzle_wait",FIRST_INVITATION))
 	offered = state.get("offered",[])
 	for i in offered.size(): offered[i] = int(offered[i])

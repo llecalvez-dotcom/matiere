@@ -1,6 +1,8 @@
 extends Node3D
 # A shared set of relief meshes and a seamless fine-grain material.
+const Astro = preload("astronomy.gd")
 var objects := []
+var launch_counts := {}
 var meshes := {}
 var rng := RandomNumberGenerator.new()
 var texture := NoiseTexture2D.new()
@@ -22,10 +24,12 @@ func shape(key:int, asteroid:bool) -> ArrayMesh:
 	noise.seed = 3761+key
 	noise.frequency = 2.4
 	noise.fractal_octaves = 5
+	var crater_rng := RandomNumberGenerator.new()
+	crater_rng.seed=3761+key
 	var craters := []
 	for i in (15 if asteroid else 3):
-		var dir := Vector3(rng.randfn(),rng.randfn(),rng.randfn()).normalized()
-		craters.append(Vector4(dir.x,dir.y,dir.z,rng.randf_range(.11,.39)))
+		var dir := Vector3(crater_rng.randfn(),crater_rng.randfn(),crater_rng.randfn()).normalized()
+		craters.append(Vector4(dir.x,dir.y,dir.z,crater_rng.randf_range(.11,.39)))
 	var sphere := SphereMesh.new()
 	sphere.radius = 1
 	sphere.height = 2
@@ -51,25 +55,26 @@ func shape(key:int, asteroid:bool) -> ArrayMesh:
 func launch_duration(kind:int) -> float:
 	return 5.7 if kind==0 else 8.0+(kind-1)*.35
 
-func launch(kind:int, animate:=true):
-	if objects.size()>=90:
-		objects.pop_front().body.queue_free()
+func create_model(kind:int, laboratory:=false) -> Node3D:
 	var item := MeshInstance3D.new()
 	if kind<=3:
-		item.mesh = shape(kind*5+rng.randi_range(0,4),kind==1 or kind==3)
+		item.mesh = shape(kind*5,kind==1 or kind==3)
 	else:
 		var sphere := SphereMesh.new()
 		sphere.radius=1.
 		sphere.height=2.
 		item.mesh=sphere
-	item.rotation = Vector3(rng.randf(),rng.randf(),rng.randf())*TAU
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("mineral.gdshader")
 	mat.set_shader_parameter("regolith",texture)
-	mat.set_shader_parameter("seed_shift",rng.randf()*15.)
+	mat.set_shader_parameter("seed_shift",kind*1.83)
 	mat.set_shader_parameter("tint",Color("bfb6a8") if kind else Color("939daa"))
+	mat.set_shader_parameter("studio",laboratory)
 	if kind<=3:
-		if kind==2: mat.set_shader_parameter("tint",Color("b1c8cc"))
+		if kind==2:
+			mat.set_shader_parameter("tint",Color("b1c8cc"))
+			item.scale=Vector3(1.,.72,.8)
+		if kind==0: item.scale=Vector3(1.0,.62,.78)
 		item.material_override = mat
 	elif kind in [14,16,17]:
 		var quad := QuadMesh.new()
@@ -136,28 +141,88 @@ func launch(kind:int, animate:=true):
 		var colors := ["828b91","5d9bb8","d0b18a","e68161","e7ad6c","fff1cd","acd6ff","effaff","b9d9ff"]
 		m.set_shader_parameter("tint",Color(colors[kind-4]))
 		item.material_override=m
+	var model := Node3D.new()
+	model.add_child(item)
+	var bounds := mesh_bounds(model)
+	var extent := maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
+	var factor := 1./maxf(extent,.001)
+	item.scale *= factor
+	item.position = (item.position-bounds.get_center())*factor
+	return model
+
+func mesh_bounds(root:Node3D) -> AABB:
+	var meshes_in_model := []
+	collect_meshes(root,Transform3D.IDENTITY,meshes_in_model)
+	var bounds := AABB()
+	var first := true
+	for entry in meshes_in_model:
+		var transformed: AABB = entry.transform*entry.mesh.get_aabb()
+		bounds = transformed if first else bounds.merge(transformed)
+		first=false
+	return bounds
+
+func collect_meshes(node:Node3D,parent_transform:Transform3D,result:Array):
+	var local := parent_transform*node.transform
+	if node is MeshInstance3D and node.mesh:
+		result.append({"mesh":node.mesh,"transform":local})
+	for child in node.get_children():
+		if child is Node3D: collect_meshes(child,local,result)
+
+func launch(kind:int, animate:=true):
+	if objects.size()>=90:
+		objects.pop_front().body.queue_free()
+	var item := create_model(kind)
 	add_child(item)
-	var size := rng.randf_range(.54,.78)+minf(.28,kind*.025) if kind else rng.randf_range(.16,.27)
-	var v := Vector3.ONE if kind>=4 else (Vector3(1.15,.84,1.) if kind else Vector3(1.28,.6,.82))
-	objects.append({"body":item,"age":0.0 if animate else launch_duration(kind)+1.,"delay":.52,"duration":launch_duration(kind),
-		"drift":rng.randf_range(.018,.046),"phase":rng.randf()*TAU,
-		"center":rng.randf_range(-.047,.047),"dist":rng.randf_range(11.,19.),
-		"axis":Vector3(rng.randf(),rng.randf(),rng.randf()).normalized(),"scale":v*size})
+	var slot:int = launch_counts.get(kind,0)
+	launch_counts[kind]=slot+1
+	var distance_m := Astro.distance(kind)*(1.+.085*slot)
+	var render_depth := Astro.render_distance(distance_m)
+	var apparent_size := Astro.projected_diameter(kind,distance_m)
+	# Black-hole diameter refers to the event horizon; its accretion disc extends farther.
+	var visual_factor:=1.7 if kind==13 else 1.
+	var angle := kind*2.39996323+slot*2.39996323
+	var orbit := .14+(.028*(slot%7))
+	var direction := Vector3(cos(angle)*orbit,sin(angle)*orbit*.48+.035,-1.).normalized()
+	if kind==0 and slot==0: direction=Vector3(-.25,.04,-1.).normalized()
+	elif kind==1 and slot==0: direction=Vector3(.18,.045,-1.).normalized()
+	# The distance remapping only changes the depth used by the renderer.
+	item.scale = Vector3.ONE*apparent_size*visual_factor
+	item.rotation = Vector3(.20,.39,.11)
+	if kind in [14,16,17]: item.rotation=Vector3(.16,.18,.13)
+	item.position = direction*render_depth
+	objects.append({"body":item,"kind":kind,"age":0.0 if animate else launch_duration(kind)+1.,
+		"duration":launch_duration(kind),"distance_m":distance_m,"diameter_m":Astro.diameter(kind),
+		"render_depth":render_depth,"scale":apparent_size,"size_factor":visual_factor,"direction":direction})
+	if animate: item.hide()
 
 func clear_all():
 	for obj in objects: obj.body.queue_free()
 	objects.clear()
+	launch_counts.clear()
 
 func _process(dt):
 	for obj in objects:
 		obj.age += dt
-		var t:float = maxf(0.,obj.age-obj.delay)*5.7/obj.duration
-		var a:float = obj.phase+obj.drift*t
-		var dest:Vector3 = Vector3(.54*sin(a),.139*cos(a*1.6)+obj.center+.049,-1.)*obj.dist
-		var flight := smoothstep(1.35,5.75,t)
-		var p := Vector3(-1.85,-2.8,-4.1).lerp(Vector3(.14,.02,-4.85),smoothstep(0.,1.62,t))
-		p = p.lerp(dest,flight)
-		p.y += .68*sin(flight*PI)
-		obj.body.position = p
-		obj.body.scale = obj.scale*(1.+(1.-smoothstep(1.4,4.,t))*.55)
-		obj.body.rotate(obj.axis,dt*(.11+.54*(1.-flight)))
+		# Transfer through the fictional aperture. The object appears at its physical
+		# observation distance, with its correct angular diameter from the first frame.
+		if obj.age<.5: continue
+		obj.body.show()
+		var flight := smoothstep(.5,obj.duration,obj.age)
+		var direction:Vector3 = Vector3(0,.035,-1.).normalized().lerp(obj.direction,flight).normalized()
+		obj.body.position = direction*obj.render_depth
+		obj.body.rotate_y(dt*(.08 if obj.kind<4 else .012))
+
+func inspect_at(point:Vector2,camera:Camera3D) -> Dictionary:
+	var selected := {}
+	var best := INF
+	var focal := 440./tan(deg_to_rad(camera.fov*.5))
+	for obj in objects:
+		if not obj.body.visible: continue
+		var relative:Vector3 = camera.global_basis.inverse()*(obj.body.global_position-camera.global_position)
+		if relative.z>=-.05: continue
+		var center := Vector2(720.+relative.x*focal/-relative.z,440.-relative.y*focal/-relative.z)
+		var radius:float = obj.scale*obj.size_factor*.5*focal/-relative.z
+		if point.distance_to(center)<=maxf(6.,radius) and obj.distance_m<best:
+			selected=obj
+			best=obj.distance_m
+	return selected

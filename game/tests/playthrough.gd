@@ -109,15 +109,24 @@ func run():
 	click_at(origin)
 	assert(game.dialog=="forge")
 	click_at(Vector2(951,344))
-	assert(s.construction==0 and s.launch()==-1 and s.sent=="0")
-	game.close_dialog()
-	click_at(origin)
-	assert(game.dialog=="forge")
-	await snapshot("forge")
-	assert(s.remaining>0.)
+	assert(s.construction==0 and s.launch()==-1 and s.sent=="0" and game.dialog=="")
+	var assembly = game.space.assembly
+	assert(assembly.kind==0 and assembly.phase=="assembling")
+	s.advance(s.construction_total*.72)
+	for j in 150: game.space.update_fabrication(s.construction,s.remaining,s.construction_total,0.016)
+	assert(assembly.mesh.visible_instance_count>500 and not assembly.model.visible)
+	assert(s.save_game(SAVE))
+	var pending=load("res://economy.gd").new()
+	pending.load_game(SAVE)
+	assert(pending.construction==0 and is_equal_approx(pending.construction_total,s.construction_total) and is_equal_approx(pending.remaining,s.remaining))
+	game.space.turn(-51.-game.space.yaw,0)
+	await snapshot("billes-debris")
 	s.advance(s.remaining+1.)
+	game.space.update_fabrication(s.construction,s.remaining,s.construction_total,.016)
+	assert(assembly.phase=="ready" and assembly.mesh.visible_instance_count==0 and assembly.model.visible)
 	game.refresh()
-	click_at(Vector2(951,344))
+	await snapshot("debris-complet")
+	click_at(origin)
 	assert(s.bodies[0]=="1" and s.sent=="1" and s.progress_text!="0 %" and s.weighted_sent=="1")
 	game.in_flight=0.
 	await process_frame
@@ -152,7 +161,15 @@ func run():
 	assert(s.category_unlocked(1))
 	game.build_or_launch(1)
 	assert(is_equal_approx(s.remaining,45.))
+	s.advance(s.remaining*.70)
+	game.space.turn(-51.-game.space.yaw,0)
+	for j in 120: game.space.update_fabrication(s.construction,s.remaining,s.construction_total,.016)
+	await snapshot("billes-asteroide")
 	s.advance(s.remaining+1.)
+	game.space.update_fabrication(s.construction,s.remaining,s.construction_total,.016)
+	assert(game.space.assembly.model.visible)
+	game.refresh()
+	await snapshot("asteroide-complet")
 	game.build_or_launch(1)
 	assert(s.bodies[1]=="1" and s.sent=="11" and s.weighted_sent=="20" and s.gain()==0)
 	s.advance(ceil(s.PRICES[s.level]/s.rate()/s.speed())+1)
@@ -163,6 +180,16 @@ func run():
 	game.clear(game.notice)
 	await snapshot("asteroide")
 	assert(game.space.rocks.objects.size()==2)
+	for entry in game.space.rocks.objects: entry.age=entry.duration+1.
+	await process_frame
+	await snapshot("echelle-univers")
+	var visible_object = game.space.rocks.objects[-1]
+	var relative:Vector3 = game.space.camera.global_basis.inverse()*visible_object.body.position
+	var focal := 440./tan(deg_to_rad(game.space.camera.fov*.5))
+	var screen := Vector2(720.+relative.x*focal/-relative.z,440.-relative.y*focal/-relative.z)
+	assert(game.space.rocks.inspect_at(screen,game.space.camera).kind==1)
+	game.observe_body(screen)
+	assert(game.notice.get_child_count()>0)
 	assert(s.gain()==0)
 	game.bulk=true
 	for i in 3:
@@ -217,7 +244,19 @@ func run():
 	DirAccess.remove_absolute(SAVE)
 	await test_no_reset()
 	test_early_pacing()
-	for i in game.state.BODIES.size(): game.space.rocks.launch(i,false)
+	for i in game.state.BODIES.size():
+		var astro = preload("res://astronomy.gd")
+		var sample = game.space.rocks.create_model(i)
+		var bounds:AABB = game.space.rocks.mesh_bounds(sample)
+		assert(is_equal_approx(maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)),1.))
+		game.space.assembly.begin(i,sample,game.space.rocks)
+		game.space.assembly.step(.016,0.,10.)
+		assert(game.space.assembly.model.visible)
+		assert(is_equal_approx(game.space.assembly.model.scale.x,game.space.assembly.LAB_DIAMETER))
+		game.space.assembly.clear()
+		game.space.rocks.launch(i,false)
+		var entry = game.space.rocks.objects[-1]
+		assert(is_equal_approx(entry.body.scale.x/entry.render_depth/entry.size_factor,astro.diameter(i)/entry.distance_m))
 	await process_frame
 	await process_frame
 	assert(game.space.rocks.objects.size()==18)
@@ -283,5 +322,23 @@ func test_early_pacing():
 	s.advance(s.remaining)
 	assert(s.launch()==1)
 	assert(s.sent=="11" and s.weighted_sent=="20")
-	assert(first_debris>180. and seconds>1800.)
-	print("Rythme ×1, 3 clics/s : débris %.1f min ; astéroïde %.1f min" % [first_debris/60.,seconds/60.])
+	assert(first_debris>=75. and first_debris<=110. and seconds>900. and seconds<2400.)
+	var first_asteroid:=seconds
+	# Continue to the level-five comet and the level-six satellite at the same pace.
+	for family in [2,3]:
+		while s.C.less(s.credited[family-1],s.C.PREVIOUS_REQUIRED[family]):
+			seconds+=wait_budget(s,s.COSTS[family-1])
+			assert(s.build(family-1))
+			seconds+=s.remaining
+			s.advance(s.remaining)
+			assert(s.launch()==family-1)
+		while s.level<s.C.UNLOCK[family]:
+			seconds+=wait_budget(s,s.PRICES[s.level])
+			assert(s.upgrade())
+		seconds+=wait_budget(s,s.COSTS[family])
+		assert(s.build(family))
+		seconds+=s.remaining
+		s.advance(s.remaining)
+		assert(s.launch()==family)
+		print("Premier %s : %.1f min" % [s.BODIES[family],seconds/60.])
+	print("Rythme ×1, 3 clics/s : débris %.1f min ; astéroïde %.1f min" % [first_debris/60.,first_asteroid/60.])

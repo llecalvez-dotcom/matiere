@@ -12,7 +12,10 @@ const INFO = {
 	"Big Bang":"L’Univers s’est dilaté à partir d’un état très chaud et dense. Dans le jeu, chaque renaissance conserve tes connaissances et accélère la production."
 }
 const C = preload("campaign.gd")
-var save_path := "user://arche-04.json"
+const Astro = preload("astronomy.gd")
+var save_path := "user://arche-05.json"
+var last_launched := -1
+var last_distance := 0.
 var forge_page := 0
 var bulk := false
 var archive_page := 0
@@ -60,8 +63,11 @@ func _ready():
 	state.load_game(save_path)
 	add_child(space)
 	add_child(score)
+	space.update_fabrication(state.construction,state.remaining,state.construction_total,0.)
 	for kind in state.bodies.size():
-		if state.bodies[kind]!="0": space.rocks.launch(kind,false)
+		if state.bodies[kind]!="0":
+			var samples := 5 if state.bodies[kind].length()>1 else mini(5,int(state.bodies[kind]))
+			for sample in samples: space.rocks.launch(kind,false)
 	for layer in [hud,notice,overlay]:
 		put(self,layer,0,0,1440,880)
 	build_hud()
@@ -231,9 +237,12 @@ func refresh():
 	var locked := not state.solved.has(0)
 	if not maxed:
 		collect = "ATOME REQUIS" if locked else number(ceil(C.PRICE[state.level]))
+	var forge_caption := "FABRIQUER"
+	if state.construction>=0:
+		forge_caption = "ENVOYER" if state.remaining<=0. else "%d %%" % floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))
 	var texts := ["+"+number(state.multiplier())+" / CLIC",collect,"%d / 8" % state.solved.size(),
 		"PRÊT" if state.can_reset() else "OPTIONNEL","%d FICHES" % (state.atlas.size()+state.solved.size()),
-		"NIVEAU 1" if state.level==0 else ("LANCER" if state.construction>=0 and state.remaining<=0 else "FABRIQUER")]
+		"NIVEAU 1" if state.level==0 else forge_caption]
 	var ready := [true,not maxed and not locked and state.stock>=C.PRICE[state.level],true,state.can_reset(),true,state.level>0]
 	for i in 6:
 		var machine = space.machines[i]
@@ -242,32 +251,38 @@ func refresh():
 	if dialog=="forge": refresh_forge()
 	var text := ""
 	if dialog=="" and not dragging:
-		match space.focus:
-			0: text = "Matière    ·    Maintiens le clic pour produire" if state.solved.has(0) else "Créer ton premier atome"
-			1:
-				if state.level==C.MODULE.size(): text = "Collecteur    ·    Niveau maximal"
-				elif not state.solved.has(0): text = "Crée ton premier atome"
-				else: text = "Acheter    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.PRICES[state.level]))+" matière"
-			2: text = "Atomes    ·    Expérience scientifique"
-			3: text = "Big Bang    ·    Examiner le prochain cycle"
-			4: text = "Archives    ·    Relire les découvertes"
-			5: text = "Fonderie    ·    Fabriquer et lancer" if state.level>0 else "Fonderie verrouillée    ·    Active le collecteur"
-			_:
-				if state.level==0 and state.stock>=50: text = "Collecteur disponible    ·    À droite de la machine Matière"
-				elif state.level==0 and state.stock<50 and helper>0: text = "Maintiens le clic sur Matière pour collecter 50 unités"
-				elif not state.solved.has(0) and helper>0: text = "Résous E07 sur la machine Atomes"
-				elif state.level==C.MODULE.size() and helper>0: text = "Fonderie    ·    Complète les objectifs de lancement"
-		if looking and state.produced==0 and state.solved.has(0) and space.focus<0:
+		if last_launched>=0 and in_flight>0.:
+			text = "%s   ·   Ø %s   ·   À %s (vaisseau : 24 m)" % [C.NAMES[last_launched],Astro.length_text(Astro.diameter(last_launched)),Astro.length_text(last_distance)]
+		elif state.construction>=0 and absf(wrapf(space.yaw-space.ANGLES[5],-180.,180.))<32.:
+			text = "%s   ·   %d %% assemblé" % [C.NAMES[state.construction],floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))]
+			if state.remaining<=0.: text = C.NAMES[state.construction]+"   ·   Cliquez sur la machine pour envoyer"
+		if text=="":
+			match space.focus:
+				0: text = "Matière    ·    Maintiens le clic pour produire" if state.solved.has(0) else "Créer ton premier atome"
+				1:
+					if state.level==C.MODULE.size(): text = "Collecteur    ·    Niveau maximal"
+					elif not state.solved.has(0): text = "Crée ton premier atome"
+					else: text = "Acheter    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.PRICES[state.level]))+" matière"
+				2: text = "Atomes    ·    Expérience scientifique"
+				3: text = "Big Bang    ·    Examiner le prochain cycle"
+				4: text = "Archives    ·    Relire les découvertes"
+				5: text = "Fonderie    ·    Fabriquer et lancer" if state.level>0 else "Fonderie verrouillée    ·    Active le collecteur"
+				_:
+					if state.level==0 and state.stock>=50: text = "Collecteur disponible    ·    À droite de la machine Matière"
+					elif state.level==0 and state.stock<50 and helper>0: text = "Maintiens le clic sur Matière pour collecter 50 unités"
+					elif not state.solved.has(0) and helper>0: text = "Résous E07 sur la machine Atomes"
+					elif state.level==C.MODULE.size() and helper>0: text = "Fonderie    ·    Complète les objectifs de lancement"
+		if text=="" and looking and state.produced==0 and state.solved.has(0) and space.focus<0:
 			text = "Glisse vers la gauche ou appuie sur → pour voir la machine Matière"
-		elif state.level==0 and state.stock>=50 and space.focus!=1:
+		elif text=="" and state.level==0 and state.stock>=50 and space.focus!=1:
 			text = "Collecteur disponible    ·    À droite de la machine Matière"
-		elif state.level==0 and absf(space.yaw-51.)<18 and state.stock<50:
+		elif text=="" and state.level==0 and absf(space.yaw-51.)<18 and state.stock<50:
 			text = "Maintiens le clic sur Matière pour collecter 50 unités"
-		elif state.level==1 and state.bodies[0]=="0" and helper>0 and space.focus!=5:
+		elif text=="" and state.level==1 and state.bodies[0]=="0" and helper>0 and space.focus!=5:
 			text = "La Fonderie est active, à gauche de la baie. B pour revenir à la baie."
 		elif not state.solved.has(0) and helper>0:
 			text = "Crée ton premier atome"
-	hint.visible = text!="" and in_flight<=0 and (helper>0 or space.focus>=0 or state.produced==0) and notice.get_child_count()==0
+	hint.visible = text!="" and (in_flight>0. or state.construction>=0 or helper>0 or space.focus>=0 or state.produced==0) and (notice.get_child_count()==0 or in_flight>0.)
 	caption.text = text
 
 func use_machine(id:int):
@@ -280,8 +295,10 @@ func use_machine(id:int):
 		3: big_bang()
 		4: atlas()
 		5:
-			if state.construction>=0: forge_page = floori(state.construction/3.)
-			if state.level>0: forge()
+			if state.construction>=0:
+				if state.remaining<=0.: build_or_launch(state.construction)
+				else: space.face_station(5)
+			elif state.level>0: forge()
 			else: announce("Fonderie verrouillée","Récolte 50 unités sur Matière, puis clique sur le Collecteur pour activer la fonderie.")
 
 func flip_forge(step:int):
@@ -305,7 +322,7 @@ func forge():
 		label(line,C.NAMES[i],20,8,479,37,21,WHITE,true)
 		var count := label(line,C.compact(state.credited[i])+" / "+C.compact(C.TARGETS[i])+"    ·    Valeur ×"+C.compact(C.launch_value(i)),20,47,474,23,16,MINT)
 		count.mouse_filter = MOUSE_FILTER_STOP
-		count.tooltip_text = state.credited[i]+" / "+C.TARGETS[i]+"\nValeur d’un objet : "+C.launch_value(i)+" × un débris"
+		count.tooltip_text = state.credited[i]+" / "+C.TARGETS[i]+"\nDiamètre : "+Astro.length_text(Astro.diameter(i))+"\nDistance créée : "+Astro.length_text(Astro.distance(i))
 		forge_notes.append(label(line,"",20,74,488,28,15,MUTED))
 		launch_buttons.append(action(line,"",530,27,228,57,build_or_launch.bind(i),true))
 	forge_footer = label(card,"",40,554,798,58,17,MUTED)
@@ -318,7 +335,7 @@ func refresh_forge():
 		var qty := state.available(i) if bulk else "1"
 		if state.construction==i: qty = state.batch
 		if qty=="0": qty="1"
-		forge_notes[j].text = "Lot de %s · %s matière · %s s" % [C.compact(qty),number(float(qty)*C.COST[i]),number(ceil(state.construction_duration(i)))]
+		forge_notes[j].text = "%s × %s matière · %s s · Ø %s" % [C.compact(qty),number(float(qty)*C.COST[i]),number(ceil(state.construction_duration(i))),Astro.length_text(Astro.diameter(i))]
 		if i>0 and C.less(state.credited[i-1],C.PREVIOUS_REQUIRED[i]):
 			forge_notes[j].text = "D’abord lancer %s × %s" % [C.PREVIOUS_REQUIRED[i],C.NAMES[i-1]]
 		if state.construction==i:
@@ -368,7 +385,10 @@ func build_or_launch(i):
 		if state.launch()==i:
 			close_dialog()
 			space.face_station(-1)
+			space.update_fabrication(-1,0.,0.,0.)
 			space.rocks.launch(i)
+			last_launched=i
+			last_distance=space.rocks.objects[-1].distance_m
 			in_flight = space.rocks.launch_duration(i)
 			play(880 if i==0 else maxi(190,610-i*22))
 			var name_of_body:String = state.BODIES[i]
@@ -377,7 +397,11 @@ func build_or_launch(i):
 				announce("Premier lancement · "+name_of_body,note(name_of_body))
 				toast_time = 9.
 			if state.finished(): victory()
-	elif state.build(i,bulk): play(440)
+	elif state.build(i,bulk):
+		play(440)
+		close_dialog()
+		space.face_station(5)
+		space.update_fabrication(i,state.remaining,state.construction_total,0.)
 	save()
 	refresh()
 
@@ -604,7 +628,7 @@ func reset_universe():
 func settings():
 	if not state.challenge.is_empty(): return
 	var card = modal("settings","Réglages")
-	label(card,"MATIÈRE    /    Arche 0.4",40,113,780,41,19,MINT,true)
+	label(card,"MATIÈRE    /    Arche 0.5",40,113,780,41,19,MINT,true)
 	paragraph(card,"Glisse pour tourner ou utilise les flèches. Tab passe à la machine suivante. Clique sur un appareil pour t’en servir. Maintiens le clic sur Matière pour récolter. Échap ferme les écrans.",40,176,784,123,19,WHITE)
 	action(card,"Son   ·   "+("activé" if state.sound else "coupé"),40,317,369,57,toggle_sound)
 	action(card,"Plein écran / Fenêtre",439,317,386,57,toggle_screen)
@@ -704,7 +728,8 @@ func _input(event):
 				dragging = false
 				clicked = -1
 				if not moved and hold==0 and id==space.hit(event.position):
-					use_machine(id)
+					if id>=0: use_machine(id)
+					elif event.button_index==MOUSE_BUTTON_LEFT: observe_body(event.position)
 					get_viewport().set_input_as_handled()
 				hold = 0
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_LEFT,MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_RIGHT]:
@@ -720,6 +745,14 @@ func _input(event):
 	if event is InputEventPanGesture:
 		looking = false
 		space.turn(event.delta.x*2.7,event.delta.y*1.35)
+
+func observe_body(point:Vector2):
+	var object:=space.rocks.inspect_at(point,space.camera)
+	if object.is_empty(): return
+	var ratio:float=object.diameter_m/Astro.SHIP_M
+	var relative_size := ("%.3f" % ratio).rstrip("0").rstrip(".").replace(".",",") if ratio<1000. else number(ratio)
+	announce(C.NAMES[object.kind],"Diamètre : "+Astro.length_text(object.diameter_m)+"\nDistance : "+Astro.length_text(object.distance_m)+"\n"+relative_size+" × la longueur d’Arche (24 m).")
+	toast_time=9.
 
 func cockpit_input(dt):
 	if dialog!="":
@@ -759,6 +792,7 @@ func _process(dt):
 	in_flight -= dt
 	cockpit_input(dt)
 	state.advance(dt)
+	space.update_fabrication(state.construction,state.remaining,state.construction_total,dt)
 	if not state.challenge.is_empty():
 		var seconds: float = state.challenge.deadline-Time.get_unix_time_from_system()
 		if seconds<=0: resolve_offline(false)

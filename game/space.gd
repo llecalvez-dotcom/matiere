@@ -14,6 +14,7 @@ var boxes := {}
 var machines := []
 var camera := Camera3D.new()
 var rocks := preload("rocks.gd").new()
+var assembly := preload("assembly.gd").new()
 var prologue := MeshInstance3D.new()
 var light := OmniLight3D.new()
 var yaw := 0.
@@ -258,13 +259,16 @@ func station(i:int):
 			for j in 3:
 				box(motor,Vector3(0,.11-j*.1,.106),Vector3(.20,.016,.009),STEEL)
 		5:
-			var ring3:=hoop(motor,0,.30,.045,STEEL)
-			ring3.rotation.x=PI/2.
-			var sample = MeshInstance3D.new()
-			sample.mesh = rocks.shape(0,false)
-			sample.material_override = material(STEEL)
-			sample.scale = Vector3(.14,.11,.14)
-			motor.add_child(sample)
+			hoop(base,-.25,.43,.018,STEEL)
+			motor.add_child(assembly)
+
+func update_fabrication(kind:int,remaining:float,total:float,dt:float):
+	if kind<0:
+		if assembly.kind>=0: assembly.clear()
+		return
+	if assembly.kind!=kind:
+		assembly.begin(kind,rocks.create_model(kind,true),rocks)
+	assembly.step(dt,remaining,total)
 
 func update_camera():
 	camera.rotation_degrees = Vector3(pitch,-yaw,0)

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D regolith : repeat_enable, filter_linear_mipmap;
 uniform float seed_shift;
+uniform bool studio = false;
 uniform vec3 tint : source_color;
 varying vec3 local;
 varying vec3 norm;
@@ -32,5 +33,10 @@ void fragment() {
 	float diffuse=max(dot(n,l),0.);
 	float scatter=pow(max(0.,dot(n,normalize(vec3(.8,-.4,-.54)))),2.);
 	float grain_value=clamp(.65+1.48*(dust-.45)+.89*(grit-.45),.09,1.3);
-	ALBEDO=tint*grain_value*(vec3(.043,.055,.077)+diffuse*vec3(1.46,1.38,1.23)+scatter*vec3(.28,.44,.62));
+	vec3 lighting=vec3(.043,.055,.077)+diffuse*vec3(1.46,1.38,1.23)+scatter*vec3(.28,.44,.62);
+	if(studio){
+		float facing=max(dot(n,normalize(CAMERA_POSITION_WORLD-pos)),0.);
+		lighting=vec3(.27,.29,.31)+facing*vec3(.85,.89,.92)+diffuse*.45;
+	}
+	ALBEDO=tint*grain_value*lighting;
 }
