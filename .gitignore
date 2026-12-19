@@ -3,3 +3,6 @@ __pycache__/
 *.py[cod]
 .godot/
 *.tmp
+*.app/
+*.pck
+export_credentials.cfg

@@ -1,0 +1,66 @@
+extends RefCounted
+
+const NAMES = ["L’atome minimal","Deux noyaux, même élément","Les pièces de l’eau","Neutralité","La chaîne de condensation","Bilan de réaction","Protocole des débris","Chaîne parallèle"]
+const LEVELS = [0,1,1,2,2,2,3,3]
+const TASKS = [
+	"Construis un atome neutre d’hydrogène-1. Assemble le noyau et son nuage électronique à l’aide des trois types de particules.",
+	"Les noyaux d’hydrogène ont tous un proton. Associe chaque isotope à son nombre de neutrons.",
+	"Avec 7 atomes H et 4 atomes O, fabrique exactement trois molécules H₂O. Combien d’atomes de chaque élément te reste-t-il ?",
+	"Distribue 5 électrons entre deux noyaux de charges +3 et +2. Les deux atomes doivent être neutres.",
+	"Reconstitue la chaîne du flux de matière. Sélectionne les trois modules dans le sens du trajet, de la collecte au stockage.",
+	"Équilibre la réaction H₂ + O₂ → H₂O. Règle les trois coefficients pour utiliser les plus petits entiers positifs possibles.",
+	"Répartis les trois fragments entre deux bacs de capacité 5. Clique sur chaque fragment pour l’affecter au bac A ou B.",
+	"Budget de 17. Maximise le débit de quatre machines. Les deux premières peuvent être achetées en double. Les chiffres indiquent le coût puis le débit par seconde."
+]
+const FIELDS = [
+	["Protons +","Neutrons","Électrons −"],["H-1","H-2","H-3"],["H restant","O restant"],["Noyau +3","Noyau +2"],
+	["Réservoir","Collecteur","Condenseur"],["H₂","O₂","H₂O"],["2","3","5"],["A    3  /  4","B    5  /  7","C    6  /  10","D    8  /  13"]
+]
+const LIMITS = [[3,3,3],[2,2,2],[7,4],[5,5],[],[5,5,5],[],[2,2,1,1]]
+const HINTS = [
+	"Le nombre de masse vaut protons + neutrons. Un proton suffit pour l’hydrogène. Chaque électron neutralise une charge positive.",
+	"Retranche le proton commun au nombre de masse de chaque isotope.",
+	"Chaque molécule consomme deux H et un O. Retire trois fois cette recette du stock.",
+	"Un électron compense une charge positive. Regarde chaque noyau séparément.",
+	"Le réservoir reçoit la matière déjà condensée.",
+	"Il faut autant d’atomes de chaque élément des deux côtés. Commence par les deux atomes d’oxygène de O₂.",
+	"Un fragment remplit un bac à lui seul. Les deux autres s’additionnent.",
+	"Essaie les deux machines les plus puissantes ensemble, puis utilise le budget restant."
+]
+const NOTES = [
+	"Le protium est l’isotope le plus courant de l’hydrogène. Son noyau se résume à un proton. Un électron rend l’atome neutre.",
+	"Les isotopes d’un élément partagent le même nombre de protons. Leur nombre de neutrons change.",
+	"Dans une molécule d’eau, un atome d’oxygène est lié à deux atomes d’hydrogène.",
+	"Une charge électrique nulle signifie que les charges des protons et des électrons se compensent.",
+	"Dans cet atelier, la matière passe du collecteur au condenseur puis au réservoir. Un goulot d’étranglement limite le débit de toute la chaîne.",
+	"Dans une réaction chimique ordinaire, les atomes sont réarrangés. Chaque côté de cette équation contient quatre H et deux O.",
+	"Le tri répartit la masse entre deux destinations. Les deux bacs reçoivent chacun cinq unités. Le réseau de collecteurs est maintenant accessible.",
+	"Le mélange A, C et D donne 27 unités par seconde pour 17 crédits. L’optimum dépend du budget et de la capacité de chaque machine."
+]
+const SOLUTIONS = [[1,0,1],[0,1,2],[1,1],[3,2],[1,2,0],[2,1,2],[1,1,2],[1,0,1,1]]
+
+static func valid(index: int,answer: Array) -> bool:
+	if index == 6: return answer == [1,1,2] or answer == [2,2,1]
+	return answer == SOLUTIONS[index]
+
+static func generate_atoms() -> Dictionary:
+	# Nombres de neutrons pour H-1 à H-3, He-3/4 et Li-6/7.
+	var neutrons := {1:[0,1,2], 2:[1,2], 3:[3,4]}
+	var p := randi_range(1,3)
+	var choices: Array = neutrons[p].duplicate()
+	choices.shuffle()
+	var a: int = choices[0]
+	var b: int = choices[1]
+	var other := p%3+1
+	var atoms := [[p,a,p],[p,b,p],[p,a,p-1],
+		[other,neutrons[other][0],other],[other,neutrons[other][1],other]]
+	# Les trois éléments ont des sommes distinctes sauf H-2 + H-3 et He-3 + He-4.
+	if a+b == atoms[3][1]+atoms[4][1]: atoms[4][2] = other-1
+	atoms.shuffle()
+	return {"atoms":atoms, "target":a+b, "deadline":Time.get_unix_time_from_system()+30}
+
+static func valid_atoms(challenge: Dictionary,picks: Array) -> bool:
+	if picks.size()!=2 or picks[0]==picks[1]: return false
+	var a = challenge.atoms[picks[0]]
+	var b = challenge.atoms[picks[1]]
+	return a[0]==b[0] and a[0]==a[2] and b[0]==b[2] and a[1]+b[1]==challenge.target

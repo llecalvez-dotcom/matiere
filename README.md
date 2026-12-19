@@ -1,6 +1,12 @@
 # MATIÈRE
 
-Nom de travail d'un jeu incrémental scientifique en 3D minimaliste où le joueur recrée l'univers observable. Un projet solo destiné à Steam, Windows et macOS, dont le développement commence après validation de la conception.
+Jeu incrémental scientifique en 3D minimaliste où le joueur recrée l’univers observable. Projet solo destiné à Steam sur Windows et macOS.
+
+## Prototype jouable 0.1.0
+
+Ouvre [game/project.godot](game/project.godot) dans Godot 4.5.1 et appuie sur **F5**. Maintiens **Espace** pour récolter tes 50 premières unités de matière, puis achète le collecteur initial. Le bouton ×30 accélère la production automatique pour tester le premier Big Bang en quelques minutes.
+
+Le [guide du prototype](game/README.md) détaille les commandes, les tests et l’export macOS.
 
 ## Documentation
 
@@ -30,4 +36,4 @@ python3 simulation/validate_catalogue.py
 
 ## État du projet
 
-La conception et le modèle numérique sont en cours de validation. Le code du jeu et les ressources visuelles seront versionnés ici, dans `game/`, lors du développement du prototype Godot 4. Le dépôt ne contient pas encore d'exécutable ni de publication Steam.
+Le premier chapitre est jouable. La durée simulée concerne les neuf chapitres prévus. La campagne complète, l’évolution des étoiles, le final et l’intégration Steam restent à développer. Le dépôt contient les sources et les paramètres d’export.
