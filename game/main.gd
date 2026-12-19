@@ -11,17 +11,15 @@ const INFO = {
 	"Astéroïde":"Ces petits corps sont des vestiges de la formation des planètes. La sonde OSIRIS-REx a rapporté sur Terre des échantillons de Bennu.",
 	"Big Bang":"L’Univers s’est dilaté à partir d’un état très chaud et dense. Dans le jeu, chaque renaissance conserve tes connaissances et accélère la production."
 }
-var save_path := "user://univers.json"
+var save_path := "user://arche.json"
 var state := preload("res://economy.gd").new()
 var space := preload("res://space.gd").new()
 var hud := Control.new()
-var stage := Control.new()
 var overlay := Control.new()
 var notice := Control.new()
 var toast_time := 0.0
 var save_time := 0.0
 var refresh_time := 0.0
-var page := 0
 var dialog := ""
 var puzzle := -1
 var drafts := {}
@@ -30,35 +28,127 @@ var dragging := false
 var hold := 0.0
 var timed_label: Label
 var status: Label
-var stats := []
-var stock_label: Label
-var click_label: Label
-var cycle_label: Label
-var count_label: Label
-var upgrade_button: Button
-var launch_buttons := []
-var bar: Panel
-var goal: Label
-var speed_button: Button
-var progress_fill: Panel
 var tones := {}
+var stock_label: Label
+var progress: Label
+var caption: Label
+var hint: Panel
+var credit: Label
+var skip: Label
+var intro := false
+var playing := false
+var elapsed := 0.
+var moved := false
+var clicked := -1
+var origin := Vector2.ZERO
+var held_for := 0.
+var helper := 0.
+var in_flight := 0.
+var launch_buttons := []
+var score := AudioStreamPlayer.new()
+var looking := true
 
 func _ready():
 	Engine.max_fps = 60
 	get_window().min_size = Vector2i(900,550)
 	state.load_game(save_path)
-	if not state.atlas.has("Particule initiale"): state.atlas.append("Particule initiale")
-	put(self,space,0,0,1440,880)
+	add_child(space)
+	add_child(score)
 	for kind in 2:
-		for i in mini(state.bodies[kind],45): space.launch(kind,false)
-	for layer in [hud,stage,overlay,notice]:
+		for i in mini(state.bodies[kind],45): space.rocks.launch(kind,false)
+	for layer in [hud,notice,overlay]:
 		put(self,layer,0,0,1440,880)
 	build_hud()
-	workshop()
+	if not state.arrived:
+		begin_intro()
+	else:
+		enter_ship()
+	save()
+
+func build_hud():
+	var shade := GradientTexture2D.new()
+	shade.fill_from = Vector2(0,0)
+	shade.fill_to = Vector2(0,1)
+	shade.gradient = Gradient.new()
+	shade.gradient.colors = PackedColorArray([Color("040d1500"),Color("040d15ea")])
+	var edge := TextureRect.new()
+	edge.texture = shade
+	edge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	put(hud,edge,0,765,1440,115)
+	stock_label = label(hud,"",31,812,550,48,20,WHITE,true)
+	progress = label(hud,"",921,812,486,48,19,WHITE,true,2)
+	hint = panel(hud,230,713,980,60,Color("06111aea"),Color("41556073"),24)
+	caption = label(hint,"",9,4,962,52,21,WHITE,true,1)
+	credit = label(hud,"NGC 1232   ·   ESO   /   CC BY 4.0   ·   Mise en scène animée",29,817,780,42,16,WHITE)
+	skip = label(hud,"Échap    Passer",1110,819,295,38,16,WHITE,false,2)
+
+func begin_intro():
+	close_dialog()
+	intro = true
+	playing = false
+	elapsed = 0.
+	space.target = null
+	space.cinema(0.)
+	stock_label.hide()
+	progress.hide()
+	credit.show()
+	skip.show()
+	hint.show()
+	caption.text = "ARCHE  01      /      Clique pour recevoir la dernière transmission"
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+func begin_transmission():
+	playing = true
+	if not state.sound: return
+	if not score.stream:
+		var wave := AudioStreamWAV.new()
+		wave.format = AudioStreamWAV.FORMAT_16_BITS
+		wave.mix_rate = 16000
+		var bytes := PackedByteArray()
+		bytes.resize(36*wave.mix_rate)
+		var rng := RandomNumberGenerator.new()
+		var rumble := 0.
+		var phase := 0.
+		for i in wave.mix_rate*18:
+			var t := float(i)/wave.mix_rate
+			var swell := smoothstep(3.,10.,t)
+			var transit := smoothstep(11.,16.2,t)
+			phase += TAU*(54.+swell*6.+transit*159.)/wave.mix_rate
+			rumble = lerpf(rumble,rng.randf_range(-1.,1.),.09+transit*.18)
+			var alarm := sin(TAU*412.*t)*pow(.5+.5*cos(TAU*t*.79),12.)*swell*(1.-transit)
+			var sample := .22*sin(phase)+.17*sin(phase*1.508)+.085*sin(phase*2.013)
+			sample += .13*alarm+rumble*(.13+.44*swell+.72*transit)
+			sample *= smoothstep(0.,2.,t)*(1.-smoothstep(16.1,16.9,t))
+			bytes.encode_s16(i*2,int(clampf(sample,-1,1)*9400))
+		wave.data = bytes
+		score.stream = wave
+	score.play()
+
+func transmission(t:float):
+	space.cinema(t)
+	hint.visible = t<15. or t>17.9
+	if t<3.85: caption.text = "Un signal inconnu vient de l’extérieur de notre univers."
+	elif t<7.7: caption.text = "Les galaxies s’éteignent une à une. Le front de destruction nous rattrape."
+	elif t<11.85: caption.text = "Une faille vient de s’ouvrir. C’est notre seule issue."
+	elif t<15.: caption.text = "Propulsion engagée. Traversée de la faille."
+	elif t>17.9: caption.text = "Aucun signal. Aucune matière. Pour survivre, il faut créer un nouvel univers."
+	if t>=22.5: enter_ship()
+
+func enter_ship():
+	score.stop()
+	intro = false
+	playing = false
+	state.arrived = true
+	space.cinema(-1.)
+	space.turn(-space.yaw,-7.-space.pitch)
+	stock_label.show()
+	progress.show()
+	credit.hide()
+	skip.hide()
+	helper = 12.
+	looking = true
 	refresh()
-	if not state.challenge.is_empty(): offline()
-	elif state.sealed > 0: offline()
-	elif state.produced == 0: announce("Découverte   ·   Particule initiale",INFO["Particule initiale"])
+	if not state.challenge.is_empty() or state.sealed > 0: offline()
 	save()
 
 func save():
@@ -68,6 +158,7 @@ func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		hold = 0
 		dragging = false
+		clicked = -1
 		if is_node_ready(): save()
 
 func number(value: float) -> String:
@@ -112,177 +203,136 @@ func discover(key):
 		state.atlas.append(key)
 		announce("Découverte   ·   "+key,INFO[key])
 
-func build_hud():
-	panel(hud,0,0,1440,91,Color("071019f5"),Color("1b2b35"),0)
-	icon(hud,"atom",39,22,MINT,1.58)
-	label(hud,"M A T I È R E",99,22,211,45,25,WHITE,true)
-	var names := ["Matière / min","Énergie / min","Lancements / min","Campagne"]
-	for i in 4:
-		var x := 339+i*223
-		icon(hud,["cube","bolt","launch","orbit"][i],x,32,MINT,0.98)
-		label(hud,names[i],x+42,13,170,27,15,MUTED)
-		stats.append(label(hud,"0",x+42,38,172,35,22,WHITE,true))
-	panel(hud,1050,76,151,3,DIM,CLEAR,1)
-	progress_fill = panel(hud,1050,76,1,3,MINT,CLEAR,1)
-	speed_button = action(hud,"×30",1255,23,71,44,toggle_speed)
-	speed_button.tooltip_text = "Changer la vitesse de production automatique"
-	var gear := action(hud,"",1339,23,55,44,settings)
-	icon(gear,"settings",16,10,WHITE,0.85)
-	gear.tooltip_text = "Réglages"
-	panel(hud,0,786,1440,94,Color("08131bfa"),Color("1b2b35"),0)
-	cycle_label = label(hud,"",45,813,230,38,19,WHITE,true)
-	for i in 5:
-		var tab := action(hud,"     "+["Atelier","Laboratoire","Atlas","Univers","Big Bang"][i],315+192*i,804,181,57,navigate.bind(i),false,18)
-		tab.name = "Tab"+str(i)
-		icon(tab,["layers","lab","atlas","orbit","bang"][i],15,16,MINT,0.88)
+func refresh():
+	if intro: return
+	var percent := ("%.7f" % state.best) if state.best < 0.01 else ("%.2f" % state.best)
+	stock_label.text = "%s matière     ·     +%s / min" % [number(state.stock),number(state.per_minute())]
+	progress.text = "Univers %02d    ·    %s %%" % [state.bangs+1,percent.replace(".",",")]
+	var collect := "NIVEAU  4"
+	if state.level<4:
+		collect = "E07  REQUIS" if state.level==3 and not state.solved.has(6) else number(ceil(state.PRICES[state.level]))+"  MAT."
+	var texts := ["+"+number(state.multiplier())+"   /   CLIC",collect,"%d  /  8" % state.solved.size(),
+		"PRÊT" if state.can_reset() else "NIVEAU  4","%d  FICHES" % (state.atlas.size()+state.solved.size()),
+		"NIVEAU  1" if state.level==0 else ("LANCER" if state.construction>=0 and state.remaining<=0 else "FABRIQUER")]
+	var ready := [true,state.level<4 and state.stock>=state.PRICES[state.level] and (state.level!=3 or state.solved.has(6)),true,state.can_reset(),true,state.level>0]
+	for i in 6:
+		var machine = space.machines[i]
+		machine.active = ready[i]
+		if machine.caption.text!=texts[i]: machine.caption.text = texts[i]
+	if dialog=="forge":
+		for i in launch_buttons.size():
+			var btn:Button = launch_buttons[i]
+			if state.construction==i:
+				btn.text = "Lancer" if state.remaining <= 0 else "%.1f s" % state.remaining
+				btn.disabled = state.remaining>0
+			else:
+				btn.text = "Fabriquer" if state.level>=1+i*2 else "Niveau "+str(1+i*2)
+				btn.disabled = state.level<1+i*2 or state.stock<state.COSTS[i] or state.construction>=0
+	var text := ""
+	if dialog=="" and not dragging:
+		match space.focus:
+			0: text = "Matière    ·    Maintiens le clic pour produire"
+			1:
+				if state.level==4: text = "Collecteur    ·    Niveau maximal"
+				elif state.level==3 and not state.solved.has(6): text = "Résous E07 sur la machine Atomes, à droite du collecteur"
+				else: text = "Acheter    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.PRICES[state.level]))+" matière"
+			2: text = "Atomes    ·    Ouvrir le laboratoire"
+			3: text = "Big Bang    ·    Examiner le prochain cycle"
+			4: text = "Archives    ·    Relire les découvertes"
+			5: text = "Fonderie    ·    Fabriquer et lancer" if state.level>0 else "Fonderie verrouillée    ·    Active le collecteur"
+			_:
+				if state.level==0 and state.stock>=50: text = "Collecteur disponible    ·    À droite de la machine Matière"
+				elif state.level==0 and state.stock<50 and helper>0: text = "Maintiens le clic sur Matière pour collecter 50 unités"
+				elif state.level==3 and not state.solved.has(6) and helper>0: text = "Résous E07 sur la machine Atomes"
+				elif state.level==4 and helper>0: text = "Big Bang    ·    Le premier chapitre est terminé"
+		if looking and state.produced==0:
+			text = "Glisse vers la gauche ou appuie sur → pour voir la machine Matière"
+		elif state.level==0 and state.stock>=50 and space.focus!=1:
+			text = "Collecteur disponible    ·    À droite de la machine Matière"
+		elif state.level==0 and absf(space.yaw-51.)<18 and state.stock<50:
+			text = "Maintiens le clic sur Matière pour collecter 50 unités"
+		elif state.level==1 and state.bodies[0]==0 and helper>0 and space.focus!=5:
+			text = "La Fonderie est active, à gauche de la baie. B pour revenir à la baie."
+		elif state.level==3 and not state.solved.has(6) and helper>0:
+			text = "Résous E07 sur la machine Atomes, à droite du Collecteur"
+	hint.visible = text!="" and in_flight<=0 and notice.get_child_count()==0
+	caption.text = text
 
-func navigate(index):
-	if not state.challenge.is_empty(): return
-	close_dialog()
-	if index == 1: laboratory()
-	elif index == 2: atlas()
-	elif index == 4: big_bang()
-	else:
-		page = index
-		space.overview = page==3
-		space.zoom = 1.0
-		clear(stage)
-		if page==0: workshop()
-		else: universe()
-	refresh()
+func use_machine(id:int):
+	if id<0 or dialog!="" or intro: return
+	looking = false
+	match id:
+		0: harvest_click()
+		1: upgrade()
+		2: laboratory()
+		3: big_bang()
+		4: atlas()
+		5:
+			if state.level>0: forge()
+			else: announce("Fonderie verrouillée","Récolte 50 unités sur Matière, puis clique sur le Collecteur pour activer la fonderie.")
 
-func workshop():
-	label(stage,"MATIÈRE DISPONIBLE",47,130,320,26,15,MINT,true)
-	stock_label = label(stage,"0",43,159,425,72,56,WHITE,true)
-	click_label = label(stage,"",48,235,272,30,17,MUTED)
-	var harvest := action(stage,"    Collecter",393,675,222,59,func(): pass,true,21)
-	icon(harvest,"cube",39,17,INK,0.89)
-	harvest.button_down.connect(start_harvest)
-	harvest.button_up.connect(stop_harvest)
-	label(stage,"Clic maintenu ou barre d’espace",290,740,428,26,16,MUTED,false,1)
-	var rail := panel(stage,991,122,405,630,Color("0c1923f5"),Color("253946"),22)
-	label(rail,"Atelier",26,20,270,48,31,WHITE,true)
-	label(rail,"Niv. %d / 4" % state.level,241,26,137,35,17,MINT,true,2)
-	panel(rail,26,86,352,1,DIM,CLEAR,0)
-	label(rail,"PRODUCTION",26,106,320,26,15,MUTED,true)
-	if state.level < 4:
-		var next := state.level
-		icon(rail,"layers",28,150,MINT,1.25)
-		label(rail,state.MODULES[next],79,139,292,35,21,WHITE,true)
-		label(rail,["+1 matière par seconde","Débit de base de 17,8 / s","Débit de base de 158,9 / s","Débit de base de 1 415,9 / s"][next],79,174,297,29,16,MUTED)
-		panel(rail,27,222,350,5,DIM,CLEAR,2)
-		bar = panel(rail,27,222,1,5,MINT,CLEAR,2)
-		upgrade_button = action(rail,"",26,244,352,49,upgrade,true)
-	else:
-		label(rail,"Réseau opérationnel",26,143,350,40,22,WHITE,true)
-		paragraph(rail,"Le premier chapitre est terminé. Prépare le prochain univers.",26,187,350,60,17)
-		action(rail,"Préparer le Big Bang",26,244,352,49,big_bang,true)
-	label(rail,"FABRICATION",26,321,250,25,15,MUTED,true)
+func forge():
+	var card = modal("forge","Fonderie")
+	paragraph(card,"Fabrique un corps, puis lance-le. La vue se tourne vers la baie pour suivre son départ.",40,112,795,85,19,WHITE)
 	launch_buttons.clear()
 	for i in 2:
-		var y := 364+80*i
-		icon(rail,"cube" if i==0 else "orbit",27,y+13,WHITE,1.05)
-		label(rail,state.BODIES[i],71,y,159,31,19,WHITE,true)
-		label(rail,number(state.COSTS[i])+" matière",71,y+30,168,26,15,MUTED)
-		launch_buttons.append(action(rail,"",231,y+4,147,48,build_or_launch.bind(i),false,16))
-	panel(rail,26,527,352,1,DIM,CLEAR,0)
-	label(rail,"OBJECTIF",26,543,320,19,14,MINT,true)
-	goal = paragraph(rail,"",26,568,354,56,17,WHITE)
-
-func universe():
-	label(stage,"Univers %02d" % (state.bangs+1),47,124,500,60,36,WHITE,true)
-	label(stage,"Glisse pour tourner   ·   Défile pour zoomer",48,194,600,37,18,MUTED)
-	var rail := panel(stage,991,153,405,453)
-	label(rail,"Corps en orbite",26,25,351,55,28,WHITE,true)
-	count_label = paragraph(rail,"",27,100,352,158,20,WHITE)
-	paragraph(rail,"Chaque lancement alimente le réseau. La vue représente jusqu’à 90 corps à la fois.",27,260,350,103,17)
-	action(rail,"Retour à l’atelier",26,374,352,51,navigate.bind(0),true)
-
-func refresh():
-	stats[0].text = number(state.per_minute())
-	stats[1].text = "0"
-	stats[2].text = str(state.launches.size())
-	var percent := ("%.7f" % state.best) if state.best < 0.01 else ("%.2f" % state.best)
-	stats[3].text = percent.replace(".",",")+" %"
-	progress_fill.size.x = 151*state.best/100
-	cycle_label.text = "Univers %02d    ·    %d K" % [state.bangs+1,state.knowledge()]
-	speed_button.text = "×"+str(state.speed())
-	for i in 5:
-		var tab = hud.get_node("Tab"+str(i))
-		var active: bool = i == page if dialog=="" else dialog==["","lab","atlas","","bang"][i]
-		tab.add_theme_stylebox_override("normal",box(Color("163832") if active else CLEAR,Color("33665d") if active else CLEAR,11))
-	if page==3:
-		count_label.text = "Débris     "+number(state.bodies[0])+"\nAstéroïdes     "+number(state.bodies[1])+"\n\nDébit total    "+number(state.rate()*state.speed()*60)+" / min"
-		return
-	if not is_instance_valid(stock_label): return
-	stock_label.text = number(state.stock)
-	click_label.text = "+"+number(state.multiplier())+" par clic"
-	if state.level<4 and is_instance_valid(bar) and is_instance_valid(upgrade_button):
-		var locked := state.level==3 and not state.solved.has(6)
-		var price: float = state.PRICES[state.level]
-		bar.size.x = 350*minf(1,state.stock/price)
-		upgrade_button.text = "Résoudre le protocole E07" if locked else ("Acheter    ·    "+number(ceil(price)))
-		upgrade_button.disabled = not locked and state.stock < price
-	for i in 2:
-		var btn: Button = launch_buttons[i]
-		var req := 1+i*2
-		if state.construction==i:
-			btn.text = "Lancer  ↗" if state.remaining <= 0 else "%.1f s" % state.remaining
-			btn.disabled = state.remaining>0
-		else:
-			btn.text = "Fabriquer" if state.level >= req else "Niveau "+str(req)
-			btn.disabled = state.level<req or state.stock<state.COSTS[i] or state.construction>=0
-	goal.text = objective()
-
-func objective() -> String:
-	if state.construction>=0: return "Lance le corps fabriqué pour activer sa production."
-	if state.level==0: return "Collecte 50 unités pour acheter ton premier collecteur."
-	if state.bodies[0]==0: return "Fabrique un débris, puis lance-le dans ton univers."
-	if state.level==3 and not state.solved.has(6): return "Ouvre le laboratoire et résous le protocole E07."
-	if state.level==4: return "Déclenche un Big Bang pour multiplier ton débit par trois."
-	return "Améliore la production et explore le laboratoire pour gagner des connaissances."
-
-func start_harvest():
-	hold = 0.32
-	harvest_click()
-
-func stop_harvest():
-	hold = 0
+		var y := 210+i*141
+		var line := panel(card,39,y,790,119,Color("152631"))
+		icon(line,"cube" if i==0 else "orbit",24,36,MINT,1.56)
+		label(line,state.BODIES[i],99,16,334,42,24,WHITE,true)
+		label(line,number(state.COSTS[i])+" matière    ·    %d lancé(s)" % state.bodies[i],99,61,408,32,17,MUTED)
+		launch_buttons.append(action(line,"",530,27,228,63,build_or_launch.bind(i),true))
+	label(card,"Lancements / min    %d" % state.launches.size(),43,517,500,40,18,MINT)
+	action(card,"Retour",605,542,222,58,close_dialog)
+	refresh()
 
 func harvest_click():
 	state.click()
 	space.pulse = 1
 	play(330+30*(int(state.produced)%5))
+	discover("Particule initiale")
 	refresh()
 
 func toggle_speed():
-	if not state.challenge.is_empty(): return
 	state.fast = not state.fast
 	refresh()
-	announce("Production   ×"+str(state.speed()),"La vitesse agit sur le débit automatique. Les animations et les défis se déroulent en temps réel.")
+	save()
 
 func upgrade():
+	if state.level==4:
+		announce("Collecteur au maximum","La machine Big Bang se trouve à côté des Archives.")
+		return
 	if state.level==3 and not state.solved.has(6):
-		open_puzzle(6)
+		announce("Protocole E07","Utilise la machine Atomes à droite pour résoudre le protocole des débris.")
 		return
 	if state.upgrade():
 		play(660)
 		discover(state.MODULES[state.level-1])
-		navigate(0)
+		helper = 8.
+		refresh()
 		save()
+	else:
+		announce(state.MODULES[state.level],"Il te manque "+number(ceil(state.PRICES[state.level]-state.stock))+" unités de matière.")
 
 func build_or_launch(i):
 	if state.construction==i:
 		if state.launch()==i:
-			space.launch(i)
+			close_dialog()
+			space.face_station(-1)
+			space.rocks.launch(i)
+			in_flight = 5.7
 			play(880)
 			discover(state.BODIES[i])
 	elif state.build(i): play(440)
 	save()
 	refresh()
+
 func close_dialog():
 	clear(overlay)
 	dialog = ""
+	launch_buttons.clear()
+	clicked = -1
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	timed_label = null
 	hold = 0
 	dragging = false
@@ -292,18 +342,18 @@ func modal(key,title):
 	close_dialog()
 	clear(notice)
 	dialog = key
-	var shade := panel(overlay,0,90,1440,696,Color("02070dc9"),CLEAR,0)
+	var shade := panel(overlay,0,0,1440,880,Color("02070dc9"),CLEAR,0)
 	shade.mouse_filter = MOUSE_FILTER_STOP
 	var card := panel(overlay,285,112,870,650,Color("0c1923"),Color("334b56"),22)
 	label(card,title,38,19,748,59,31,WHITE,true)
 	if state.challenge.is_empty():
 		action(card,"×",784,25,48,44,close_dialog,false,26)
 	panel(card,38,88,794,1,DIM,CLEAR,0)
-	refresh()
+	hint.hide()
 	return card
 
 func laboratory():
-	var card = modal("lab","Laboratoire")
+	var card = modal("lab","Atomes    /    Laboratoire")
 	label(card,"%d / 18 K     ·     Production +%d %%     ·     Paliers à 2, 6 et 18 K" % [state.knowledge(),roundi((state.bonus()-1)*100)],38,99,790,39,18,MINT,true)
 	for i in 8:
 		var y := 146+60*i
@@ -450,21 +500,22 @@ func reset_universe():
 	if not state.reset_cycle(): return
 	play(110)
 	space.explode()
-	navigate(0)
+	close_dialog()
 	discover("Big Bang")
 	save()
 
 func settings():
 	if not state.challenge.is_empty(): return
 	var card = modal("settings","Réglages")
-	label(card,"MATIÈRE    /    Prototype 0.1    ·    Chapitre 1",40,113,780,41,19,MINT,true)
-	paragraph(card,"Clique sur la particule ou maintiens Espace. Fais glisser la scène pour tourner et défile pour zoomer. Échap ferme les fenêtres. La progression se sauvegarde automatiquement.",40,176,784,123,19,WHITE)
+	label(card,"MATIÈRE    /    Arche 0.2    ·    Chapitre 1",40,113,780,41,19,MINT,true)
+	paragraph(card,"Glisse pour tourner ou utilise les flèches. Tab passe à la machine suivante. Clique sur un appareil pour t’en servir. Maintiens le clic sur Matière pour récolter. Échap ferme les écrans.",40,176,784,123,19,WHITE)
 	action(card,"Son   ·   "+("activé" if state.sound else "coupé"),40,317,369,57,toggle_sound)
 	action(card,"Plein écran / Fenêtre",439,317,386,57,toggle_screen)
 	action(card,"Vitesse auto   ×"+str(state.speed()),40,393,369,57,settings_speed)
 	action(card,"Stock hors ligne   ·   "+number(state.sealed),439,393,386,57,offline).disabled = state.sealed==0
-	paragraph(card,"La vitesse ×30 accélère la production de matière. L’énergie et les chapitres suivants seront accessibles dans la suite du jeu.",40,483,790,81,17)
-	action(card,"Reprendre",297,566,276,51,close_dialog,true)
+	paragraph(card,"×30 accélère uniquement la production automatique. La partie est sauvegardée en continu. Pour revoir la baie, appuie sur B.",40,483,790,81,17)
+	action(card,"Revoir la traversée",40,566,369,51,begin_intro)
+	action(card,"Reprendre",439,566,386,51,close_dialog,true)
 
 func toggle_sound():
 	state.sound = not state.sound
@@ -518,34 +569,93 @@ func resolve_offline(success: bool):
 	save()
 
 func _input(event):
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
-		hold = 0
-		dragging = false
-	if event is InputEventKey and not event.echo:
-		if event.keycode==KEY_ESCAPE and event.pressed and state.challenge.is_empty(): close_dialog()
-		if event.keycode==KEY_SPACE and dialog=="" and page==0:
-			if event.pressed: start_harvest()
-			else: stop_harvest()
-
-func _unhandled_input(event):
+	var key:bool = event is InputEventKey and event.pressed and not event.echo
+	if intro:
+		if key and event.keycode==KEY_ESCAPE: enter_ship()
+		elif not playing and ((event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (key and event.keycode in [KEY_ENTER,KEY_SPACE])):
+			begin_transmission()
+		get_viewport().set_input_as_handled()
+		return
+	if key and event.keycode==KEY_ESCAPE and state.challenge.is_empty():
+		if dialog!="": close_dialog()
+		else: settings()
+		get_viewport().set_input_as_handled()
+		return
 	if dialog!="": return
+	if key and event.keycode in [KEY_TAB,KEY_B]:
+		looking = false
+		if event.keycode==KEY_B: space.face_station(-1)
+		else:
+			var best := 361.
+			var goal_id := 0
+			for i in 6:
+				var difference:float = fposmod((space.ANGLES[i]-space.yaw)*(-1 if event.shift_pressed else 1),360.)
+				if difference>2. and difference<best:
+					best = difference
+					goal_id = i
+			space.face_station(goal_id)
+	if event is InputEventMouseButton:
+		if event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			if event.pressed:
+				origin = event.position
+				moved = false
+				held_for = 0.
+				dragging = true
+				clicked = space.hit(origin) if event.button_index==MOUSE_BUTTON_LEFT else -1
+			elif dragging:
+				var id := clicked
+				dragging = false
+				clicked = -1
+				if not moved and hold==0 and id==space.hit(event.position):
+					use_machine(id)
+					get_viewport().set_input_as_handled()
+				hold = 0
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_LEFT,MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_RIGHT]:
+			looking = false
+			space.turn((-6 if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_LEFT] else 6)*event.factor,0)
 	if event is InputEventMouseMotion and dragging:
-		space.yaw += event.relative.x*0.008
+		if moved or origin.distance_to(event.position)>6:
+			moved = true
+			hold = 0
+			looking = false
+			clicked = -1
+			space.turn(-event.relative.x*.175,event.relative.y*.12)
 	if event is InputEventPanGesture:
-		space.zoom = clampf(space.zoom-event.delta.y*0.02,0.65,1.3)
-	if event is InputEventMouseButton and event.pressed and event.position.x<980 and event.position.y>90 and event.position.y<786:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if page==0 and event.position.distance_to(space.CENTER)<120*space.zoom: start_harvest()
-			else: dragging = true
-		elif event.button_index==MOUSE_BUTTON_WHEEL_UP: space.zoom = minf(1.3,space.zoom+0.07)
-		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN: space.zoom = maxf(0.65,space.zoom-0.07)
+		looking = false
+		space.turn(event.delta.x*2.7,event.delta.y*1.35)
+
+func cockpit_input(dt):
+	if dialog!="":
+		space.focus = -1
+		return
+	var dx := int(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_A))
+	var dy := int(Input.is_key_pressed(KEY_UP))-int(Input.is_key_pressed(KEY_DOWN))
+	if dx!=0 or dy!=0:
+		space.turn(dx*dt*94.,dy*dt*58.)
+		looking = false
+		clicked = -1
+		hold = 0
+	var id := space.hit(get_global_mouse_position())
+	if id!=space.focus:
+		space.focus = id
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if id!=-1 else Input.CURSOR_ARROW)
+		refresh()
+	if dragging and clicked==0 and not moved:
+		held_for += dt
+		if held_for>=.22:
+			hold = 1.
+			held_for -= .11
+			use_machine(0)
 
 func _process(dt):
-	if hold>0:
-		hold -= dt
-		if hold<=0:
-			harvest_click()
-			hold = 0.11
+	if intro:
+		if playing:
+			elapsed += dt
+			transmission(elapsed)
+		return
+	helper -= dt
+	in_flight -= dt
+	cockpit_input(dt)
 	state.advance(dt)
 	if not state.challenge.is_empty():
 		var seconds: float = state.challenge.deadline-Time.get_unix_time_from_system()

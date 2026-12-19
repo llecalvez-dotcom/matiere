@@ -2,11 +2,13 @@
 
 Jeu incrémental scientifique en 3D minimaliste où le joueur recrée l’univers observable. Projet solo destiné à Steam sur Windows et macOS.
 
-## Prototype jouable 0.1.0
+## Arche · Prototype 0.2.0
 
-Ouvre [game/project.godot](game/project.godot) dans Godot 4.5.1 et appuie sur **F5**. Maintiens **Espace** pour récolter tes 50 premières unités de matière, puis achète le collecteur initial. Le bouton ×30 accélère la production automatique pour tester le premier Big Bang en quelques minutes.
+Ouvre [game/project.godot](game/project.godot) dans Godot 4.5.1 et appuie sur **F5**. Clique pour lancer la dernière transmission. L’univers disparaît devant la baie d’Arche 01. Traverse la faille et recrée la matière depuis une unique pièce du vaisseau.
 
-Le [guide du prototype](game/README.md) détaille les commandes, les tests et l’export macOS.
+Fais glisser la vue vers la gauche ou utilise **→** pour regarder la machine Matière. Maintiens le clic jusqu’à 50 unités. Tourne encore à droite et clique sur le Collecteur. **B** ramène la vue vers la baie et **Échap** ouvre les réglages.
+
+Le [guide du prototype](game/README.md) détaille les six machines, les tests, les crédits et l’export macOS. Photographie de [NGC 1232](https://www.eso.org/public/images/eso9845d/) par ESO sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), intégrée à la scène animée.
 
 ## Documentation
 

@@ -28,15 +28,59 @@ func run():
 	game = load("res://main.tscn").instantiate()
 	game.save_path = SAVE
 	root.add_child(game)
-	game.state.sound = false
+	game.score.volume_db = -80
 	var s = game.state
 	await process_frame
-	await snapshot("atelier")
-	click_at(Vector2(507,704))
+	assert(game.intro and game.space.prologue.visible)
+	await snapshot("premiere")
+	click_at(Vector2(720,440))
+	assert(game.playing and game.score.stream!=null)
+	game.state.sound = false
+	game.elapsed=6.7
+	await snapshot("rupture")
+	game.elapsed=11.6
+	await snapshot("faille")
+	game.elapsed=22.6
+	await process_frame
+	await process_frame
+	assert(not game.intro and not game.space.prologue.visible and game.space.rocks.objects.is_empty())
+	await snapshot("neant")
+	var origin := Vector2(720,440)
+	var press := InputEventMouseButton.new()
+	press.button_index=MOUSE_BUTTON_LEFT
+	press.pressed=true
+	press.position=origin
+	root.push_input(press,true)
+	var drag := InputEventMouseMotion.new()
+	drag.relative=Vector2(-291,0)
+	drag.position=origin+drag.relative
+	root.push_input(drag,true)
+	press.pressed=false
+	press.position=drag.position
+	root.push_input(press,true)
+	assert(s.stock==0 and game.space.hit(origin)==0)
+	await snapshot("matiere")
+	click_at(origin)
 	assert(s.stock==1 and s.best==0.0000001)
-	click_at(game.space.CENTER)
+	click_at(origin)
 	assert(s.stock==2 and game.hold==0)
-	click_at(Vector2(590,835))
+	press.position=origin
+	press.pressed=true
+	root.push_input(press,true)
+	for j in 35: game.cockpit_input(.02)
+	press.pressed=false
+	root.push_input(press,true)
+	assert(s.stock>5 and game.hold==0)
+	for id in 6:
+		game.space.turn(game.space.ANGLES[id]-game.space.yaw,0)
+		assert(game.space.hit(origin)==id and game.space.camera.global_position==Vector3.ZERO)
+		if id!=0:
+			click_at(origin)
+			if id==4: assert(game.dialog=="atlas")
+			elif id==3: assert(game.dialog=="bang")
+			game.close_dialog()
+	game.space.turn(154.-game.space.yaw,0)
+	click_at(origin)
 	assert(game.dialog=="lab")
 	await snapshot("labo")
 	game.open_puzzle(0)
@@ -48,13 +92,22 @@ func run():
 	assert(s.solved==[0])
 	game.close_dialog()
 	while s.stock<50: game.harvest_click()
-	game.upgrade()
+	game.space.turn(102.-game.space.yaw,0)
+	click_at(origin)
 	assert(s.level==1)
 	s.advance(34)
-	game.build_or_launch(0)
-	assert(s.launch()==-1)
+	game.space.turn(-51.-game.space.yaw,0)
+	click_at(origin)
+	assert(game.dialog=="forge")
+	click_at(Vector2(951,380))
+	assert(s.construction==0 and s.launch()==-1)
+	game.close_dialog()
+	click_at(origin)
+	assert(game.dialog=="forge")
+	await snapshot("forge")
 	s.advance(3)
-	game.build_or_launch(0)
+	game.refresh()
+	click_at(Vector2(951,380))
 	assert(s.bodies[0]==1)
 	for i in range(1,8):
 		while s.level<Research.LEVELS[i]:
@@ -77,9 +130,11 @@ func run():
 	assert(s.bodies[1]==1)
 	game.upgrade()
 	assert(s.level==4)
-	game.navigate(3)
-	await snapshot("univers")
-	game.navigate(0)
+	game.space.turn(-game.space.yaw,0)
+	game.space.rocks.objects[1].age=2.18
+	game.clear(game.notice)
+	await snapshot("asteroide")
+	assert(game.space.rocks.objects.size()==2)
 	game.big_bang()
 	await snapshot("bang")
 	game.reset_universe()
@@ -116,11 +171,11 @@ func run():
 	game = load("res://main.tscn").instantiate()
 	game.save_path = SAVE
 	root.add_child(game)
-	assert(game.dialog=="offline" and game.stage.get_child_count()>0)
+	assert(game.dialog=="offline" and not game.intro and game.space.machines.size()==6)
 	game.state.challenge.deadline = 0
 	await process_frame
 	await process_frame
 	assert(game.dialog=="" and game.state.sealed==0 and game.state.stock==800)
 	DirAccess.remove_absolute(SAVE)
-	print("OK : 8 énigmes, 2 lancements, renaissance, défi et sauvegarde")
+	print("OK : prologue, rotation, 6 machines, 8 énigmes, 2 lancements, renaissance, défi et sauvegarde")
 	quit()

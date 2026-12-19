@@ -1,20 +1,31 @@
-# MATIÈRE · Prototype 0.1.0
+# MATIÈRE · Arche 0.2.0
 
-## Jouer
+## Première traversée
 
-Sur Mac, double-clique sur `Matiere.app` si tu disposes de l’export local. Pour jouer depuis les sources, ouvre `game/project.godot` dans **Godot 4.5.1 standard** et lance le projet avec **F5**. Le jeu fonctionne hors connexion, sans extension.
+Sur Mac, double-clique sur `Matiere-Arche.app`. Depuis les sources, importe `game/project.godot` dans **Godot 4.5.1 standard** et lance le projet avec **F5**. Le jeu fonctionne hors connexion, sans extension.
 
-1. Maintiens **Espace**, le bouton **Collecter** ou la particule centrale. Achète le collecteur avec 50 unités.
-2. À 1 000 unités, fabrique un débris, puis clique sur **Lancer**. Dans **Univers**, glisse pour tourner et défile pour zoomer. Les compteurs conservent tous les lancements de l’univers en cours. La scène affiche jusqu’à 90 corps.
-3. Améliore l’atelier. L’astéroïde devient disponible au niveau 3. Le **Laboratoire** propose huit énigmes, avec indices et tentatives illimitées. À 2, 6 et 18 points de connaissance (K), le bonus de production de base atteint respectivement 5, 15 et 25 %. L’**Atlas** conserve les explications.
-4. Résous **E07** pour acheter le quatrième niveau. Le **Big Bang** coûte cinq points. Attendre augmente le gain. Lance toute fabrication en attente et règle le stock hors ligne avant de repartir. La matière, les machines et les corps sont remis à zéro. Les connaissances, l’atlas, le raffinage et les points non dépensés restent acquis.
-5. Le nouveau cycle triple la collecte et le débit des machines. Les points supplémentaires permettent d’améliorer le rendement des corps de 5 % par rang de raffinage.
+Clique pour recevoir la transmission. La séquence dure environ 23 secondes. **Échap** permet de passer la traversée. Une fois la faille franchie, les réglages permettent de la revoir sans effacer la partie. Le premier ciel est totalement vide jusqu’au premier lancement.
 
-**Échap** ferme les panneaux hors défi. Les réglages en haut à droite donnent accès au son, au plein écran et au stock hors ligne. Le bouton **×30 / ×1** agit sur la production automatique en ligne. Les clics, les fabrications, les animations et le chrono gardent leur vitesse normale.
+## Depuis le poste de pilotage
+
+Le regard pivote à 360° en restant au même endroit. Glisse avec la souris, balaie le pavé tactile à deux doigts ou utilise les flèches. **Tab** et **Maj + Tab** orientent le regard vers la machine suivante ou précédente. **B** regarde vers la baie. Clique sur la machine ou sur son écran pour l’utiliser.
+
+| En partant vers la droite depuis la baie | Fonction |
+| --- | --- |
+| Matière | Maintiens le clic sur le générateur pour récolter 50 unités. |
+| Collecteur | Clique pour acheter la production automatique, puis les améliorations. Le prix est indiqué sur la machine. |
+| Atomes | Construis ton premier atome et résous les énigmes E01 à E08. Le protocole E07 donne accès au quatrième niveau du collecteur. |
+| Big Bang | Consulte les gains avant de confirmer la renaissance. Les points supplémentaires financent le raffinage. |
+| Archives | Relis les découvertes scientifiques et les explications des expériences. |
+| Fonderie | Dès le niveau 1, fabrique un débris avec 1 000 unités. Lance-le pour le voir passer devant la baie. L’astéroïde devient disponible au niveau 3. |
+
+Les compteurs de matière, de production et de progression restent au bas de la vue. **Échap** ferme un panneau ou ouvre les réglages. La vitesse ×30 par défaut s’applique uniquement à la production automatique en ligne. Les clics, les fabrications, la traversée et le défi gardent leur durée normale.
+
+Les connaissances apportent 5, 15 et 25 % de bonus à la production de base aux paliers de 2, 6 et 18 K. Le Big Bang coûte cinq points. Attendre augmente le gain. Lance toute fabrication en attente et traite le stock hors ligne avant de repartir. Les connaissances, les archives, le raffinage et les points non dépensés restent acquis.
 
 ## Sauvegarde et reprise
 
-Le jeu enregistre la partie toutes les cinq secondes, aux principales actions et à la perte de focus. L’éditeur et l’export utilisent le même fichier sur Mac, `~/Library/Application Support/Matiere-Prototype/univers.json`. Évite de lancer deux parties en parallèle.
+Le jeu enregistre la partie toutes les cinq secondes, aux principales actions et à la perte de focus. L’éditeur et l’export utilisent le même fichier sur Mac, `~/Library/Application Support/Matiere-Prototype/arche.json`. Le fichier `univers.json` de la version 0.1 est conservé séparément pour permettre une première traversée depuis zéro. Évite de lancer deux parties en parallèle.
 
 Le stock en attente correspond à 5 % de la production automatique à vitesse normale sur quatre heures au maximum. Il se débloque après E01 avec une seule tentative de 30 secondes. Une erreur ou une expiration fait perdre uniquement ce stock. Fermer puis relancer le jeu conserve l’échéance.
 
@@ -29,12 +40,12 @@ Depuis la racine du dépôt, avec l’exécutable Godot 4.5.1 accessible sous le
 ```sh
 godot --headless --path game --import
 godot --headless --path game --script res://tests/playthrough.gd --quit-after 300
-godot --headless --path game --export-release macOS ../Matiere.app
-codesign --verify --deep --strict --verbose=2 Matiere.app
-open Matiere.app
+godot --headless --path game --export-release macOS ../Matiere-Arche.app
+codesign --verify --deep --strict --verbose=2 Matiere-Arche.app
+open Matiere-Arche.app
 ```
 
-Le test doit afficher **OK** sans erreur. Il utilise un fichier séparé `user://test-cycle.json` et vérifie les clics, les huit énigmes, deux lancements, le Big Bang, la reprise, l’expiration et l’unicité des solutions de 200 défis. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc. La distribution publique et la notarisation Apple restent à préparer.
+Le test doit afficher **OK** sans erreur. Il utilise un fichier séparé `user://test-cycle.json` et vérifie le prologue, la rotation sans déplacement, la sélection des six machines, les clics, les huit énigmes, deux lancements, le Big Bang, la reprise, l’expiration et l’unicité des solutions de 200 défis. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc. La distribution publique et la notarisation Apple restent à préparer.
 
 ## Organisation
 
@@ -44,6 +55,14 @@ Le test doit afficher **OK** sans erreur. Il utilise un fichier séparé `user:/
 | `interface.gd` | Composants, styles et pictogrammes |
 | `economy.gd` | Coûts, production, prestige et sauvegarde |
 | `research.gd` | E01 à E08 et générateur H01 |
-| `space.gd`, `mineral.gdshader` | Scène 3D, orbites, matière et effets |
+| `space.gd`, `passage.gdshader` | Cabine, optique, machines et effets de la faille |
+| `rocks.gd`, `mineral.gdshader` | Relief, éclairage, rotation et trajectoires |
+| `tests/interior.gd` | Captures de contrôle de la cabine avec rendu graphique |
 | `tests/playthrough.gd` | Parcours automatique |
 | `export_presets.cfg` | Configuration de l’export macOS |
+
+## Image astronomique et choix de représentation
+
+[NGC 1232, photographie eso9845d](https://www.eso.org/public/images/eso9845d/) · Crédit **ESO** · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Conditions de l’ESO](https://www.eso.org/public/copyright/). Le fichier source `ngc1232.jpg` est conservé dans le projet. Le jeu applique un cadrage, une inclinaison, des réglages de luminosité et une composition avec une planète, un ciel étoilé et les effets animés de destruction et de traversée. Le crédit est visible pendant le prologue.
+
+Le scénario de la faille relève de la fiction. Les roches sont générées en 3D avec relief, cratères et éclairage directionnel. La trajectoire et l’échelle sont ajustées pour la lisibilité depuis la baie. Chaque lancement est comptabilisé. La vue représente jusqu’à 90 corps en même temps.

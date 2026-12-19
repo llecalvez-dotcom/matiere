@@ -1,14 +1,36 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-uniform bool radiant = true;
+uniform sampler2D regolith : repeat_enable, filter_linear_mipmap;
+uniform float seed_shift;
+uniform vec3 tint : source_color;
+varying vec3 local;
+varying vec3 norm;
+varying vec3 pos;
+void vertex() {
+	local=VERTEX;
+	norm=NORMAL;
+	pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+}
+float grain(vec3 v,vec3 w){
+	return dot(w,vec3(texture(regolith,v.yz).r,texture(regolith,v.zx).r,texture(regolith,v.xy).r));
+}
 void fragment() {
-	vec3 n = normalize(NORMAL);
-	float sun = clamp(dot(n,normalize(vec3(-0.5,0.65,0.5)))*0.5+0.5,0.0,1.0);
-	float rim = pow(1.0-abs(n.z),2.0);
-	vec3 dark = radiant ? vec3(0.015,0.27,0.28) : vec3(0.05,0.08,0.14);
-	vec3 mid = radiant ? vec3(0.21,0.86,0.75) : vec3(0.31,0.45,0.52);
-	vec3 bright = radiant ? vec3(1.0,1.0,0.97) : vec3(0.84,0.91,0.86);
-	vec3 mineral = mix(dark,mid,smoothstep(0.13,0.66,sun));
-	mineral = mix(mineral,bright,smoothstep(0.53,0.98,sun));
-	ALBEDO = mineral+rim*vec3(0.12,0.32,0.31);
+	vec3 w=pow(abs(norm),vec3(4.));
+	w/=dot(w,vec3(1.));
+	vec3 u=local+seed_shift;
+	float dust=grain(u*.76,w);
+	float grit=grain(u*3.9,w);
+	float strata=abs(dust-.46);
+	float height=dust*.032+grit*.005-strata*.024;
+	vec3 dx=dFdx(pos), dy=dFdy(pos);
+	vec3 n=normalize(cross(dx,dy));
+	if(dot(n,CAMERA_POSITION_WORLD-pos)<0.) n=-n;
+	vec3 tx=cross(dy,n),ty=cross(n,dx);
+	vec3 bump=(dFdx(height)*tx+dFdy(height)*ty)/max(abs(dot(dx,tx)),.000000001);
+	n=normalize(n-clamp(bump,vec3(-1),vec3(1)));
+	vec3 l=normalize(vec3(-.84,.71,.34));
+	float diffuse=max(dot(n,l),0.);
+	float scatter=pow(max(0.,dot(n,normalize(vec3(.8,-.4,-.54)))),2.);
+	float grain_value=clamp(.65+1.48*(dust-.45)+.89*(grit-.45),.09,1.3);
+	ALBEDO=tint*grain_value*(vec3(.043,.055,.077)+diffuse*vec3(1.46,1.38,1.23)+scatter*vec3(.28,.44,.62));
 }

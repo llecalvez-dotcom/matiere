@@ -7,7 +7,7 @@ const BODIES = ["Débris", "Astéroïde"]
 const COSTS = [1000, 100000]
 const DURATIONS = [2.0, 10.0]
 const KNOWLEDGE = [1,1,2,2,2,3,3,4]
-const PATH = "user://univers.json"
+const PATH = "user://arche.json"
 
 var stock := 0.0
 var produced := 0.0
@@ -23,6 +23,7 @@ var refining := 0
 var best := 0.0
 var fast := true
 var sound := true
+var arrived := false
 var sealed := 0.0
 var challenge := {}
 var last_save := 0
@@ -129,7 +130,7 @@ func reset_cycle() -> bool:
 
 func save_game(path := PATH) -> bool:
 	var state := {}
-	for key in ["stock","produced","level","bodies","construction","remaining","solved","atlas","bangs","points","refining","best","fast","sound","sealed","challenge"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","solved","atlas","bangs","points","refining","best","fast","sound","sealed","challenge","arrived"]:
 		state[key] = get(key)
 	state["last_save"] = int(Time.get_unix_time_from_system())
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -144,6 +145,7 @@ func load_game(path := PATH):
 	if not FileAccess.file_exists(path): return
 	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or not state.has("last_save"): return
+	arrived = state.get("arrived",false)
 	for key in ["stock","produced","remaining","best","sealed"]:
 		set(key,float(state.get(key,0)))
 	for key in ["level","construction","bangs","points","refining","last_save"]:
