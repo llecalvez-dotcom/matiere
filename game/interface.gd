@@ -1,13 +1,13 @@
 extends Control
 
-const WHITE = Color("edf7f6")
-const MUTED = Color("98abb9")
-const MINT = Color("7df5d0")
-const DIM = Color("273942")
-const BG = Color("0d1922")
-const INK = Color("08201f")
+const WHITE = Color("27343c")
+const MUTED = Color("667780")
+const MINT = Color("237e83")
+const DIM = Color("dce3e6")
+const BG = Color("fafbfc")
+const INK = Color("ffffff")
 const CLEAR = Color(0,0,0,0)
-const GOLD = Color("ffce91")
+const GOLD = Color("b66d32")
 var regular := SystemFont.new()
 var heavy := SystemFont.new()
 
@@ -59,10 +59,10 @@ func paragraph(parent,content,x,y,w,h,font_size := 18,color := MUTED) -> Label:
 func action(parent,content,x,y,w,h,callback: Callable,primary := false,font_size := 17) -> Button:
 	var btn := Button.new()
 	btn.text = content
-	btn.add_theme_stylebox_override("normal",box(MINT if primary else Color("152631"),MINT if primary else Color("30444f"),10))
-	btn.add_theme_stylebox_override("hover",box(Color("afffe5") if primary else Color("203941"),MINT,10))
-	btn.add_theme_stylebox_override("pressed",box(Color("59c3af") if primary else Color("284b50"),MINT,10))
-	btn.add_theme_stylebox_override("disabled",box(Color("14212b"),Color("22303b"),10))
+	btn.add_theme_stylebox_override("normal",box(MINT if primary else Color("edf0f2"),MINT if primary else Color("d7dfe3"),10))
+	btn.add_theme_stylebox_override("hover",box(Color("369b9e") if primary else Color("e0e9eb"),MINT,10))
+	btn.add_theme_stylebox_override("pressed",box(Color("176267") if primary else Color("d2e0e2"),MINT,10))
+	btn.add_theme_stylebox_override("disabled",box(Color("eff1f2"),Color("e5e9ec"),10))
 	for state in ["font_color","font_pressed_color","font_hover_color"]:
 		btn.add_theme_color_override(state,INK if primary else WHITE)
 	btn.add_theme_color_override("font_disabled_color",Color("82929e"))

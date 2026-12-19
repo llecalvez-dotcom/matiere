@@ -1,65 +1,49 @@
-# MATIÈRE · Arche 0.2.0
+# MATIÈRE · Arche 0.3.0
 
-## Première traversée
+## Jouer
 
-Sur Mac, double-clique sur `Matiere-Arche.app`. Depuis les sources, importe `game/project.godot` dans **Godot 4.5.1 standard** et lance le projet avec **F5**. Le jeu fonctionne hors connexion, sans extension.
+Ouvre `Matiere-Arche-03.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Clique pour lancer la transmission, puis traverse la faille.
 
-Clique pour recevoir la transmission. La séquence dure environ 23 secondes. **Échap** permet de passer la traversée. Une fois la faille franchie, les réglages permettent de la revoir sans effacer la partie. Le premier ciel est totalement vide jusqu’au premier lancement.
+La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. Les expériences suivantes apparaissent ponctuellement sous forme d’invitations. Elles sont facultatives et accordent chacune un bonus permanent de 5 % par point de connaissance. Un défi reporté reste accessible individuellement via Atomes.
 
-## Depuis le poste de pilotage
+Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner, Tab sélectionne la machine suivante, B revient à la baie et Échap ouvre les réglages ou ferme un panneau.
 
-Le regard pivote à 360° en restant au même endroit. Glisse avec la souris, balaie le pavé tactile à deux doigts ou utilise les flèches. **Tab** et **Maj + Tab** orientent le regard vers la machine suivante ou précédente. **B** regarde vers la baie. Clique sur la machine ou sur son écran pour l’utiliser.
+- **Matière** collecte des unités par clic après la création du premier atome.
+- **Collecteur** achète les 35 technologies à mesure que le budget le permet.
+- **Atomes** propose une expérience disponible à la fois.
+- **Fonderie** fabrique et lance les 18 familles, à l’unité ou en lot maximal.
+- **Archives** conserve les explications.
+- **Big Bang** permet une renaissance facultative.
 
-| En partant vers la droite depuis la baie | Fonction |
-| --- | --- |
-| Matière | Maintiens le clic sur le générateur pour récolter 50 unités. |
-| Collecteur | Clique pour acheter la production automatique, puis les améliorations. Le prix est indiqué sur la machine. |
-| Atomes | Construis ton premier atome et résous les énigmes E01 à E08. Le protocole E07 donne accès au quatrième niveau du collecteur. |
-| Big Bang | Consulte les gains avant de confirmer la renaissance. Les points supplémentaires financent le raffinage. |
-| Archives | Relis les découvertes scientifiques et les explications des expériences. |
-| Fonderie | Dès le niveau 1, fabrique un débris avec 1 000 unités. Lance-le pour le voir passer devant la baie. L’astéroïde devient disponible au niveau 3. |
+## Règles de campagne 0.3
 
-Les compteurs de matière, de production et de progression restent au bas de la vue. **Échap** ferme un panneau ou ouvre les réglages. La vitesse ×30 par défaut s’applique uniquement à la production automatique en ligne. Les clics, les fabrications, la traversée et le défi gardent leur durée normale.
+Les 18 cibles du catalogue cosmologique sont reprises de la conception. Elles regroupent les populations, dont effondrements stellaires, systèmes, galaxies et amas. Le total est la somme de ces quotas, environ 1,1 × 10³⁴ objets. Les chiffres très élevés sont des extrapolations de jeu. Le pourcentage indique les objets envoyés et crédités, divisés par ce total. Fabriquer, acheter ou collecter de la matière laisse le pourcentage inchangé. Seuls les lancements achevés l'augmentent. Les compteurs de population utilisent des chaînes décimales entières exactes.
 
-Les connaissances apportent 5, 15 et 25 % de bonus à la production de base aux paliers de 2, 6 et 18 K. Le Big Bang coûte cinq points. Attendre augmente le gain. Lance toute fabrication en attente et traite le stock hors ligne avant de repartir. Les connaissances, les archives, le raffinage et les points non dépensés restent acquis.
+Les 35 technologies et les 18 quotas sont accessibles sans Big Bang. La victoire est obtenue lorsque chaque quota est atteint. La fabrication parallèle permet d'envoyer jusqu’à 10^(niveau−1) objets par commande, dans la limite de la matière et du quota restant.
+
+Après un Big Bang, les lancements cumulés restent acquis. Les corps visibles, la matière, les machines et le compteur de cycle repartent à zéro. Les points gagnés se basent sur les objets lancés dans le cycle depuis le dernier Big Bang. Le seuil du premier est de cinq objets, puis il est multiplié par 10⁴ à chaque renaissance (maximum huit). Au seuil, le gain est de cinq points. Chaque doublement du nombre d’objets envoyés accorde un point supplémentaire. Un Big Bang coûte cinq points et multiplie le rendement de base par trois. Les points restants financent le raffinage.
+
+La production en ligne est accélérée par défaut à ×30 pour tester. Le mode ×1 est disponible dans les réglages. La durée réelle complète n’a pas encore été recalibrée pour ces nouvelles règles. Les anciens résultats du simulateur concernent l’équilibrage historique.
 
 ## Sauvegarde et reprise
 
-Le jeu enregistre la partie toutes les cinq secondes, aux principales actions et à la perte de focus. L’éditeur et l’export utilisent le même fichier sur Mac, `~/Library/Application Support/Matiere-Prototype/arche.json`. Le fichier `univers.json` de la version 0.1 est conservé séparément pour permettre une première traversée depuis zéro. Évite de lancer deux parties en parallèle.
+Cette version dispose de sa propre sauvegarde, `~/Library/Application Support/Matiere-Arche-03/arche-03.json`. Les fichiers des versions précédentes sont conservés indépendamment. Le jeu enregistre automatiquement toute progression. Le stock en attente hors ligne correspond à 5 % de la production automatique à vitesse normale sur quatre heures maximum. Résoudre H01 dans les 30 secondes permet de récupérer le stock. Une erreur ou une expiration fait perdre uniquement ce stock.
 
-Le stock en attente correspond à 5 % de la production automatique à vitesse normale sur quatre heures au maximum. Il se débloque après E01 avec une seule tentative de 30 secondes. Une erreur ou une expiration fait perdre uniquement ce stock. Fermer puis relancer le jeu conserve l’échéance.
+## Tester et exporter
 
-## Périmètre
-
-Le chapitre 1 représente jusqu’à 3 % de l’indicateur de campagne. La démo permet de répéter ce chapitre avec un multiplicateur de base ×3 par Big Bang, jusqu’à huit réinitialisations. Le débit d’énergie reste à zéro. Les chapitres 2 à 9, les véritables paliers de prestige suivants et Steam sont encore au stade de la conception.
-
-## Vérifier et exporter
-
-Depuis la racine du dépôt, avec l’exécutable Godot 4.5.1 accessible sous le nom `godot` et les modèles d’export de la même version installés pour macOS, exécute ces commandes.
+Depuis la racine du dépôt, avec Godot 4.5.1 et ses modèles d'export installés :
 
 ```sh
 godot --headless --path game --import
 godot --headless --path game --script res://tests/playthrough.gd --quit-after 300
-godot --headless --path game --export-release macOS ../Matiere-Arche.app
-codesign --verify --deep --strict --verbose=2 Matiere-Arche.app
-open Matiere-Arche.app
+godot --headless --path game --export-release macOS ../Matiere-Arche-03.app
+codesign --verify --deep --strict --verbose=2 Matiere-Arche-03.app
+open Matiere-Arche-03.app
 ```
 
-Le test doit afficher **OK** sans erreur. Il utilise un fichier séparé `user://test-cycle.json` et vérifie le prologue, la rotation sans déplacement, la sélection des six machines, les clics, les huit énigmes, deux lancements, le Big Bang, la reprise, l’expiration et l’unicité des solutions de 200 défis. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc. La distribution publique et la notarisation Apple restent à préparer.
+Le parcours automatisé vérifie la première création atomique, les clics, les invitations d'énigmes et les solutions, les lancements, la renaissance, la sauvegarde, le défi hors ligne et une victoire sans renaissance avec les 18 quotas. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc.
 
-## Organisation
-
-| Fichier | Responsabilité |
-| --- | --- |
-| `main.tscn`, `main.gd` | Scène principale, interactions, progression, sons et fiches |
-| `interface.gd` | Composants, styles et pictogrammes |
-| `economy.gd` | Coûts, production, prestige et sauvegarde |
-| `research.gd` | E01 à E08 et générateur H01 |
-| `space.gd`, `passage.gdshader` | Cabine, optique, machines et effets de la faille |
-| `rocks.gd`, `mineral.gdshader` | Relief, éclairage, rotation et trajectoires |
-| `tests/interior.gd` | Captures de contrôle de la cabine avec rendu graphique |
-| `tests/playthrough.gd` | Parcours automatique |
-| `export_presets.cfg` | Configuration de l’export macOS |
+Les huit expériences du premier chapitre sont jouables. Le reste des énigmes, les cycles stellaires complets, le final scientifique cinématique, les rendus astronomiques détaillés et l’intégration Steam restent à développer.
 
 ## Image astronomique et choix de représentation
 

@@ -1,13 +1,13 @@
 extends Node3D
 const ANGLES = [51.,102.,154.,-154.,-102.,-51.]
 const NAMES = ["MATIÈRE","COLLECTEUR","ATOMES","BIG BANG","ARCHIVES","FONDERIE"]
-const PAPER = "dce6e6"
-const SHELL = "93aeb9"
-const STEEL = "47606c"
-const DARK = "172734"
-const INK = "08141e"
+const PAPER = "e9e9e5"
+const SHELL = "d6d9d9"
+const STEEL = "a2aab0"
+const DARK = "c1c6c8"
+const INK = "f1f3f3"
 const AMBER = "ed9031"
-const CYAN = "#66fff3"
+const CYAN = "#8ad7d8"
 const GOLD = "#ffb05a"
 var mats := {}
 var boxes := {}
@@ -35,8 +35,8 @@ func _ready():
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("bedbea")
-	env.ambient_light_energy = .31
+	env.ambient_light_color = Color("fffdf7")
+	env.ambient_light_energy = .49
 	camera.environment = env
 	camera.fov = 66
 	camera.near = .06
@@ -58,8 +58,8 @@ func _ready():
 	main_light.light_color = Color("fff3e3")
 	main_light.light_energy = .48
 	add_child(main_light)
-	lamp(self,Vector3(0,1.15,.28),"ecfcff",1.33,5.9)
-	lamp(self,Vector3(0,-.55,-2.62),"42cfff",.36,3.8)
+	lamp(self,Vector3(0,1.15,.28),"fffdfa",.9,5.9)
+	lamp(self,Vector3(0,-.55,-2.62),"e4f6f7",.15,3.8)
 	add_child(light)
 	light.position = Vector3(0,.29,-1.47)
 	light.omni_range = 5.
@@ -83,6 +83,7 @@ func material(key:String) -> StandardMaterial3D:
 	m.albedo_color = Color(key)
 	m.roughness = .49 if key==PAPER else .68
 	if key==INK: m.metallic_specular = .03
+	if key==PAPER: m.roughness=.78
 	m.metallic = .44 if key in [STEEL,DARK] else .06
 	if key.begins_with("#"):
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -193,152 +194,76 @@ func lip(r:float,y:float,h:float,depth:float,col:String,sign_y:float):
 	node.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 func hull():
-	drum(self,-1.66,3.94,.15,DARK)
-	drum(self,-1.573,2.52,.045,STEEL)
-	drum(self,-1.544,2.35,.04,DARK)
-	drum(self,1.95,4.,.14,DARK)
-	for y in [-1.52,1.83]:
-		hoop(self,y,2.81,.16,STEEL)
-		hoop(self,y,2.58,.054,INK)
-		hoop(self,y,2.55,.018,CYAN)
-		hoop(self,y,1.14,.043,STEEL)
-	hoop(self,1.65,2.55,.12,PAPER)
-	hoop(self,1.575,2.49,.045,"#d4faff")
-	for i in 24:
-		var panel = pivot(self,i*15,2.99)
-		box(panel,Vector3(0,-1.38,0),Vector3(.774,.29,1.22),SHELL,.069)
-		box(panel,Vector3(0,-1.21,.2),Vector3(.51,.05,.22),DARK)
-		box(panel,Vector3(0,1.71,0),Vector3(.77,.33,1.15),SHELL,.07)
-		box(panel,Vector3(0,1.53,.1),Vector3(.54,.075,.46),INK)
-		box(panel,Vector3(0,1.49,.12),Vector3(.39,.038,.086),"#e2ffff")
-		if i>=5 and i<=19:
-			box(panel,Vector3(0,.07,-.57),Vector3(.97,3.42,.27),STEEL,.09)
-			box(panel,Vector3(0,.32,-.4),Vector3(.83,2.17,.23),SHELL,.1)
-			box(panel,Vector3(0,.36,-.29),Vector3(.71,1.74,.092),PAPER,.042)
-			box(panel,Vector3(0,-.94,-.36),Vector3(.8,.61,.35),DARK,.06)
-			for j in 4: box(panel,Vector3(0,.82+.068*j,-.23),Vector3(.39,.032,.046),DARK)
-			box(panel,Vector3(.432,.1,-.28),Vector3(.03,1.53,.047),CYAN)
-			box(panel,Vector3(0,-.21,-.236),Vector3(.68,.079,.03),AMBER)
-			print_on(panel,Vector3(0,.48,-.235),"%02d" % (i-4),.21,STEEL)
-	# lower coaming and upper canopy
-	lip(3.21,-1.77,.91,.39,DARK,1.)
-	lip(2.94,-1.19,.28,.59,SHELL,1.)
-	lip(2.89,-1.15,.047,.18,INK,1.)
-	lip(2.88,-1.11,.02,.1,CYAN,1.)
-	lip(2.96,-.99,.145,.49,PAPER,1.)
-	lip(3.07,-.85,.074,.31,INK,1.)
-	lip(3.2,-.78,.025,.14,STEEL,1.)
-	lip(3.24,1.12,.69,.38,DARK,-1.)
-	lip(3.11,1.095,.11,.44,INK,-1.)
-	lip(2.96,1.18,.19,.56,PAPER,-1.)
-	lip(2.94,1.355,.075,.19,STEEL,-1.)
-	lip(2.925,1.38,.025,.11,CYAN,-1.)
-	lip(2.89,1.43,.46,.59,DARK,-1.)
+	drum(self,-1.62,3.8,.22,"b6b9b8")
+	drum(self,1.9,3.8,.18,PAPER)
+	for i in 12:
+		var angle := i*30.
+		if i<3 or i>9: continue
+		var wall = pivot(self,angle,3.39)
+		box(wall,Vector3(0,.15,0),Vector3(1.81,3.5,.24),PAPER,.05)
+	# Two continuous white curves frame the opening.
+	lip(2.94,-1.38,.42,.67,PAPER,1.)
+	lip(3.05,-.954,.026,.29,STEEL,1.)
+	lip(3.0,1.15,.66,.55,PAPER,-1.)
+	lip(3.04,1.109,.032,.29,STEEL,-1.)
+	hoop(self,1.59,2.52,.045,"#f8fafc")
 	for side in [-1,1]:
-		for angle in [38,67,77,128,180]:
-			if angle==180 and side==1: continue
-			var post = pivot(self,angle*side,3.08)
-			var wide := .145 if angle==38 else .33
-			box(post,Vector3(0,.23,0),Vector3(wide,2.98,.25),INK,.06)
-			box(post,Vector3(0,.23,.09),Vector3(wide*.64,2.86,.19),SHELL,.05)
-			box(post,Vector3(0,.18,.19),Vector3(.03,1.74,.018),STEEL)
-			for end in [-1,1]:
-				box(post,Vector3(0,.18+end*.995,.02),Vector3(wide*1.83,.56,.47),PAPER,.09)
-				box(post,Vector3(0,.18+end*.89,.26),Vector3(wide*1.32,.08,.04),AMBER)
-		for j in 7:
-			var clamp_node = pivot(self,side*(6.+j*4.),2.94)
-			box(clamp_node,Vector3(0,-.977+.004*j*j,.042),Vector3(.094,.031,.034),INK)
-	var bridge = pivot(self,0,2.67)
-	box(bridge,Vector3(0,-1.166,0),Vector3(1.48,.65,.49),SHELL,.12)
-	box(bridge,Vector3(0,-1.035,.069),Vector3(1.34,.4,.45),INK,.095)
-	print_on(bridge,Vector3(0,-1.003,.305),"A   R   C   H   E     /     0 1",.081,"e0fcff")
-	for i in [-1,1]: box(bridge,Vector3(.546*i,-1.,.303),Vector3(.085,.021,.01),CYAN)
+		var post = pivot(self,side*76.,3.12)
+		box(post,Vector3(0,.05,0),Vector3(.32,3.25,.36),PAPER,.1)
+
 func station(i:int):
 	var base = pivot(self,ANGLES[i],2.22)
-	var accent := CYAN if i in [0,2,4] else GOLD
-	drum(base,-1.34,.74,.38,INK,.65)
-	hoop(base,-1.18,.63,.039,STEEL)
-	drum(base,-.99,.64,.31,PAPER,.52)
-	hoop(base,-.9,.554,.032,AMBER)
-	drum(base,-.71,.51,.28,DARK,.62)
-	drum(base,-.504,.665,.207,PAPER,.685)
-	drum(base,-.38,.68,.064,INK)
-	drum(base,-.34,.54,.04,STEEL)
-	var ring := hoop(base,-.351,.63,.016,accent)
+	var accent := CYAN
+	drum(base,-1.38,.53,.44,PAPER,.48)
+	drum(base,-.84,.47,.68,PAPER,.48)
+	drum(base,-.43,.57,.18,PAPER,.57)
+	var ring := hoop(base,-.322,.48,.012,accent)
 	var console := Node3D.new()
 	base.add_child(console)
-	console.position = Vector3(0,-.606,.564)
+	console.position = Vector3(0,-.606,.516)
 	console.rotation.x = -.35
-	box(console,Vector3.ZERO,Vector3(1.05,.44,.255),PAPER,.09)
-	box(console,Vector3(0,0,.088),Vector3(.945,.367,.145),DARK,.063)
-	box(console,Vector3(0,0,.149),Vector3(.868,.304,.041),INK)
-	print_on(console,Vector3(0,.063,.174),NAMES[i],.073,"f6ffff")
-	var caption := print_on(console,Vector3(0,-.06,.175),"",.052,accent)
-	for side in [-1,1]:
-		box(console,Vector3(side*.464,0,.139),Vector3(.023,.16,.025),accent)
-		var arm = pivot(base,side*76.,.556)
-		box(arm,Vector3(0,-.148,0),Vector3(.126,.45,.144),DARK,.04)
-		box(arm,Vector3(0,-.108,0),Vector3(.15,.26,.17),PAPER,.047)
-		box(arm,Vector3(0,.03,0),Vector3(.106,.037,.122),accent)
-		for j in 3:
-			box(console,Vector3(.359*side,-.052+.052*j,.174),Vector3(.048,.015,.013),accent)
+	box(console,Vector3.ZERO,Vector3(.99,.44,.17),PAPER,.07)
+	box(console,Vector3(0,0,.077),Vector3(.89,.35,.03),INK,.013)
+	print_on(console,Vector3(0,.063,.099),NAMES[i],.065,"34464c")
+	var caption := print_on(console,Vector3(0,-.063,.100),"",.049,"167983")
 	var motor := Node3D.new()
 	base.add_child(motor)
 	motor.position.y = .155
-	var reflector = lamp(base,Vector3(0,.13,.24),accent,.68,1.43)
+	var reflector = lamp(base,Vector3(0,.13,.24),"f5fbff",.17,1.43)
 	machines.append({"caption":caption,"lit":ring,"rotor":motor,"lamp":reflector,"color":accent,"active":true})
 	match i:
 		0:
 			core = motor
-			atom = ball(motor,Vector3.ZERO,.145,"#bdfff4")
-			for j in 3:
-				var track := hoop(motor,0,.37+.029*j,.008,CYAN)
-				track.rotation = Vector3(j*PI/3.,0,.47+j*.21)
-				ball(track,Vector3(.37+.029*j,0,0),.04,"#eaffff")
-			for j in 4: hoop(base,-.31+.03*j,.32-.04*j,.012,accent)
+			atom = ball(motor,Vector3.ZERO,.14,"#dbeaec")
+			var track := hoop(motor,0,.34,.009,accent)
+			track.rotation = Vector3(.73,0,.56)
+			ball(track,Vector3(.34,0,0),.035,"#dbeaec")
 		1:
-			for j in 3:
-				var unit = pivot(motor,120*j,.236)
-				drum(unit,-.04,.157,.826,INK)
-				drum(unit,.0,.135,.74,accent)
-				for k in 6:
-					drum(unit,-.33+.126*k,.17,.082,PAPER)
-				drum(unit,.36,.158,.09,STEEL)
-			drum(motor,.465,.472,.119,PAPER,.395)
-			drum(motor,.535,.315,.039,AMBER)
+			drum(motor,0,.28,.67,PAPER)
+			drum(motor,.0,.291,.12,STEEL)
+			drum(motor,.35,.25,.07,accent)
 		2:
-			for j in 8:
-				var v := Vector3(cos(j*2.39),sin(j*3.79),sin(j*2.39))*.156
-				ball(motor,v,.132,PAPER if j%2==0 else AMBER)
-			for j in 2:
-				var loop := hoop(motor,0,.401,.016,accent)
-				loop.rotation.z = .67+j*PI*.5
-				ball(loop,Vector3(.401,0,0),.052,accent)
-		3:
-			for j in 4:
-				var ring2 := hoop(motor,0,.49-.096*j,.034,STEEL if j%2==0 else AMBER)
-				ring2.rotation = Vector3(1.57,.35*j,.05)
-				hoop(ring2,0,.449-.096*j,.01,accent)
-			ball(motor,Vector3.ZERO,.145,INK)
-		4:
-			for j in 5:
-				var plate = pivot(motor,72*j,.339)
-				box(plate,Vector3.ZERO,Vector3(.365,.624,.091),PAPER,.044)
-				box(plate,Vector3(0,0,-.044),Vector3(.293,.54,.047),DARK)
-				for row in 6:
-					box(plate,Vector3(0,.16-row*.067,-.072),Vector3(.167 if row%3 else .097,.017,.009),accent)
-			hoop(motor,.366,.36,.026,STEEL)
-		5:
 			for j in 3:
-				var jaw = pivot(motor,j*120.+60,.381)
-				box(jaw,Vector3(0,-.051,0),Vector3(.293,.804,.17),STEEL,.067)
-				box(jaw,Vector3(0,.113,.044),Vector3(.323,.45,.198),PAPER,.059)
-				box(jaw,Vector3(0,.023,.139),Vector3(.202,.208,.051),AMBER)
-			for k in 4: hoop(motor,-.29+.106*k,.265,.012,accent)
+				ball(motor,Vector3(cos(j*TAU/3.),sin(j*TAU/3.),0)*.112,.13,PAPER if j!=0 else STEEL)
+			var loop := hoop(motor,0,.36,.011,accent)
+			loop.rotation.z = .68
+		3:
+			var ring2 := hoop(motor,0,.39,.06,STEEL)
+			ring2.rotation.x = PI/2.
+			hoop(ring2,0,.36,.011,accent)
+			ball(motor,Vector3.ZERO,.115,"bfc5c8")
+		4:
+			box(motor,Vector3.ZERO,Vector3(.44,.55,.18),PAPER,.035)
+			box(motor,Vector3(0,0,.096),Vector3(.31,.43,.015),INK,.008)
+			for j in 3:
+				box(motor,Vector3(0,.11-j*.1,.106),Vector3(.20,.016,.009),STEEL)
+		5:
+			var ring3:=hoop(motor,0,.30,.045,STEEL)
+			ring3.rotation.x=PI/2.
 			var sample = MeshInstance3D.new()
 			sample.mesh = rocks.shape(0,false)
 			sample.material_override = material(STEEL)
-			sample.scale = Vector3(.199,.161,.218)
+			sample.scale = Vector3(.14,.11,.14)
 			motor.add_child(sample)
 
 func update_camera():
@@ -401,7 +326,7 @@ func _process(dt):
 		m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
 		m.rotor.position.y = .155+sin(clock*1.6+i)*.027
 		m.lit.material_override = material("#ffffff" if focus==i else (m.color if m.active else STEEL))
-		m.lamp.light_energy = (.24+.08*sin(clock*2.7))*energy+(.6 if i==focus else .0)
+		m.lamp.light_energy = (.13+.04*sin(clock*2.7))*energy+(.16 if i==focus else .0)
 	pulse = maxf(0,pulse-dt*3.)
 	core.scale = Vector3.ONE*(1.+pulse*.12)
 	atom.scale = Vector3.ONE*(.93+.055*sin(clock*3.)+pulse*.26)

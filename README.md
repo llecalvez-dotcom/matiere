@@ -2,13 +2,13 @@
 
 Jeu incrémental scientifique en 3D minimaliste où le joueur recrée l’univers observable. Projet solo destiné à Steam sur Windows et macOS.
 
-## Arche · Prototype 0.2.0
+## Arche · Prototype 0.3.0
 
-Ouvre [game/project.godot](game/project.godot) dans Godot 4.5.1 et appuie sur **F5**. Clique pour lancer la dernière transmission. L’univers disparaît devant la baie d’Arche 01. Traverse la faille et recrée la matière depuis une unique pièce du vaisseau.
+Ouvre [game/project.godot](game/project.godot) dans Godot 4.5.1 et lance le jeu avec F5. Traverse la faille, crée le premier atome et reconstruis les populations de l'univers depuis le vaisseau.
 
-Fais glisser la vue vers la gauche ou utilise **→** pour regarder la machine Matière. Maintiens le clic jusqu’à 50 unités. Tourne encore à droite et clique sur le Collecteur. **B** ramène la vue vers la baie et **Échap** ouvre les réglages.
+Les objets lancés déterminent l’avancement des 18 objectifs. Le Big Bang est facultatif. Les expériences arrivent par invitations et les machines se trouvent dans une cabine blanche épurée.
 
-Le [guide du prototype](game/README.md) détaille les six machines, les tests, les crédits et l’export macOS. Photographie de [NGC 1232](https://www.eso.org/public/images/eso9845d/) par ESO sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), intégrée à la scène animée.
+Le [guide du prototype](game/README.md) détaille les règles actuelles, les commandes, les tests et l’export macOS. Les documents et simulations ci-dessous décrivent les versions historiques de la conception. Leur progression basée sur la matière et leurs Big Bang obligatoires ont été remplacés dans le prototype 0.3.
 
 ## Documentation
 
@@ -38,4 +38,4 @@ python3 simulation/validate_catalogue.py
 
 ## État du projet
 
-Le premier chapitre est jouable. La durée simulée concerne les neuf chapitres prévus. La campagne complète, l’évolution des étoiles, le final et l’intégration Steam restent à développer. Le dépôt contient les sources et les paramètres d’export.
+Les 35 technologies, les 18 quotas et une victoire fonctionnelle sont jouables. Les huit premières énigmes et les rendus représentatifs sont implémentés. La durée simulée concerne les neuf chapitres prévus. L’évolution complète des étoiles, les autres énigmes, le final scientifique et l’intégration Steam restent à développer. Le dépôt contient les sources et les paramètres d’export.

@@ -1,5 +1,7 @@
 # MATIÈRE — Document de conception général (V0.3)
 
+> Historique V0.3 de conception. Pour les règles jouables révisées dans Arche 0.3, voir le [guide du prototype](../game/README.md). La progression et le prestige sont désormais calculés à partir des objets lancés, les Big Bang sont facultatifs et les énigmes sont proposées par invitations.
+
 MATIÈRE est le nom de travail d'un jeu incrémental scientifique solo destiné à Steam, sur Windows et macOS (Intel et Apple Silicon). Une particule initiale donne naissance à un univers observable complet. Le joueur optimise ses machines, construit des objets célestes, les lance dans l'univers, résout des énigmes et traverse des Big Bang successifs. Campagne de référence : 30 à 50 heures, soit environ 40 heures pour un parcours standard.
 
 ## Boucle principale et présentation visuelle

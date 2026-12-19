@@ -1,18 +1,32 @@
 extends RefCounted
 
-const PRICES = [50.0, 1460.0, 49018.8, 436880.53]
-const MODULES = ["Collecteur initial", "Condensation", "Extraction rocheuse", "Réseau de collecteurs"]
-const RATES = [0.0, 1.0, 17.825, 158.866, 1415.89]
-const BODIES = ["Débris", "Astéroïde"]
-const COSTS = [1000, 100000]
-const DURATIONS = [2.0, 10.0]
+const C = preload("campaign.gd")
+const PRICES = C.PRICE
+const MODULES = C.MODULE
+const RATES = C.RATE
+const BODIES = C.NAMES
+const COSTS = C.COST
+const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4]
-const PATH = "user://arche.json"
+const PATH = "user://arche-03.json"
 
 var stock := 0.0
 var produced := 0.0
 var level := 0
-var bodies := [0,0]
+var bodies := []
+var credited := []
+var batch := "1"
+var cycle_count := "0"
+var sent := "0"
+var total := "0"
+var progress_text := "0 %"
+
+func _init():
+	for target in C.TARGETS:
+		bodies.append("0")
+		credited.append("0")
+		total=C.plus(total,target)
+
 var construction := -1
 var remaining := 0.0
 var solved := []
@@ -20,7 +34,6 @@ var atlas := []
 var bangs := 0
 var points := 0
 var refining := 0
-var best := 0.0
 var fast := true
 var sound := true
 var arrived := false
@@ -37,11 +50,7 @@ func knowledge() -> int:
 	return total
 
 func bonus() -> float:
-	var k := knowledge()
-	if k == 18: return 1.25
-	if k >= 6: return 1.15
-	if k >= 2: return 1.05
-	return 1.0
+	return 1.0 + knowledge()*0.05
 
 func speed() -> int:
 	return 30 if fast else 1
@@ -54,38 +63,81 @@ func power() -> float:
 
 func rate() -> float:
 	var base: float = RATES[level] * multiplier() * bonus()
-	var income: float = (bodies[0]*2 + bodies[1]*250) * power()
+	var income := 0.0
+	var yields := [2.,250.,1500.,1e5,2e7,1e8,2e8,0.,0.,0.,0.,0.,0.,0.,1e11,0.,0.,0.]
+	for i in bodies.size(): income += float(bodies[i])*yields[i]*power()
 	return base + minf(income, base*0.25*power())
 
-func gain() -> int:
-	return int(10 * pow(maxf(0, log(maxf(1, produced))/log(10)-5), 2))
+func threshold() -> String:
+	return "5"+"0".repeat(4*bangs)
 
-func earn(amount: float):
+func gain() -> int:
+	if bangs>=8 or C.less(cycle_count,threshold()): return 0
+	var reward := 5
+	var at := threshold()
+	while true:
+		at=C.plus(at,at)
+		if C.less(cycle_count,at): break
+		reward+=1
+	return reward
+
+func finished() -> bool:
+	return sent==total
+
+func update_progress():
+	if finished(): progress_text="100 %"
+	elif sent=="0": progress_text="0 %"
+	else:
+		var ratio := float(sent)*100./float(total)
+		if ratio<.001:
+			var exponent := floori(log(ratio)/log(10.))
+			progress_text = ("%.3f" % (ratio/pow(10.,exponent))).replace(".",",")+" × 10"+C.exponent(exponent)+" %"
+		elif ratio>=99.999999: progress_text="> 99,999999 %"
+		else: progress_text=("%.6f" % ratio).replace(".",",").rstrip("0").rstrip(",")+" %"
+
+func earn(amount:float):
 	stock += amount
 	produced += amount
-	if bangs == 0 and produced > 0:
-		var ratio: float = 1 if level == 4 else clampf(stock / PRICES[level], 0, 1)
-		var stage := minf(4,level+ratio)
-		best = maxf(best, 0.0000001 if produced <= 1 else stage*0.75)
 
 func click():
+	if not solved.has(0): return
 	earn(multiplier())
 	clicks.append([Time.get_ticks_msec(),multiplier()])
 
 func upgrade() -> bool:
-	if level >= 4 or stock < PRICES[level] or (level == 3 and not solved.has(6)):
+	if level >= MODULES.size() or stock < PRICES[level] or not solved.has(0):
 		return false
 	stock -= PRICES[level]
 	level += 1
-	earn(0)
 	return true
 
-func build(index: int) -> bool:
-	if index < 0 or index >= 2 or construction != -1 or level < 1+2*index or stock < COSTS[index]:
-		return false
-	stock -= COSTS[index]
+func missing(i:int) -> String:
+	return C.plus(C.TARGETS[i],credited[i],-1)
+
+func available(i:int) -> String:
+	if stock<COSTS[i] or level<C.UNLOCK[i]: return "0"
+	var left := missing(i)
+	if left=="0": return "0"
+	# Bound each parallel order by the current factory and the remaining target.
+	var capacity := "1"+"0".repeat(level-1)
+	var limit := left if C.less(left,capacity) else capacity
+	if stock>=float(limit)*COSTS[i]: return limit
+	var budget:float = floor(stock/COSTS[i])
+	if budget<1e14:
+		var exact := str(int(budget))
+		return limit if C.less(limit,exact) else exact
+	var power := floori(log(budget)/log(10.))-5
+	var rounded := str(floori(budget/pow(10.,power)))+"0".repeat(power)
+	return limit if C.less(limit,rounded) else rounded
+
+func build(index:int, bulk:=false) -> bool:
+	if index<0 or index>=BODIES.size() or construction!=-1: return false
+	var qty := available(index)
+	if qty=="0": return false
+	batch = qty if bulk else "1"
+	stock = maxf(0,stock-float(batch)*COSTS[index])
 	construction = index
-	remaining = DURATIONS[index]/pow(1.25,level)
+	remaining = DURATIONS[index]/pow(1.25,mini(20,level))
 	return true
 
 func advance(dt: float):
@@ -105,15 +157,21 @@ func per_minute() -> float:
 	return value
 
 func launch() -> int:
-	if construction == -1 or remaining > 0: return -1
+	if construction == -1 or remaining>0: return -1
 	var index := construction
-	bodies[index] += 1
+	if C.less(missing(index),batch) or batch=="0": return -1
+	bodies[index] = C.plus(bodies[index],batch)
+	credited[index] = C.plus(credited[index],batch)
+	cycle_count = C.plus(cycle_count,batch)
+	sent = C.plus(sent,batch)
+	update_progress()
 	launches.append(Time.get_ticks_msec())
 	construction = -1
+	batch = "1"
 	return index
 
 func can_reset() -> bool:
-	return level == 4 and solved.has(6) and gain()+points >= 5 and sealed == 0 and construction == -1 and bangs < 8
+	return bangs<8 and gain()>=5 and sealed==0 and construction==-1 and not finished()
 
 func reset_cycle() -> bool:
 	if not can_reset(): return false
@@ -122,15 +180,15 @@ func reset_cycle() -> bool:
 	level = 0
 	stock = 0
 	produced = 0
-	bodies = [0,0]
+	bodies.fill("0")
+	cycle_count = "0"
 	clicks.clear()
 	launches.clear()
-	best = 3.0
 	return true
 
 func save_game(path := PATH) -> bool:
 	var state := {}
-	for key in ["stock","produced","level","bodies","construction","remaining","solved","atlas","bangs","points","refining","best","fast","sound","sealed","challenge","arrived"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived"]:
 		state[key] = get(key)
 	state["last_save"] = int(Time.get_unix_time_from_system())
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -146,15 +204,26 @@ func load_game(path := PATH):
 	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or not state.has("last_save"): return
 	arrived = state.get("arrived",false)
-	for key in ["stock","produced","remaining","best","sealed"]:
+	for key in ["stock","produced","remaining","sealed"]:
 		set(key,float(state.get(key,0)))
 	for key in ["level","construction","bangs","points","refining","last_save"]:
 		set(key,int(state[key]))
-	for key in ["bodies","solved","atlas","fast","sound","challenge"]:
+	for key in ["solved","atlas","fast","sound","challenge"]:
 		set(key,state[key])
 	for i in solved.size():
 		solved[i] = int(solved[i])
-	bodies = [int(bodies[0]),int(bodies[1])]
+	batch = state.get("batch","1")
+	# Older saves only recorded the current universe. Ignore their matter-based percentage.
+	for i in state.bodies.size():
+		var old = state.bodies[i]
+		bodies[i] = old if old is String else str(int(old))
+		credited[i] = state.credited[i] if state.has("credited") else bodies[i]
+	cycle_count = "0"
+	sent = "0"
+	for i in bodies.size():
+		cycle_count = C.plus(cycle_count,bodies[i])
+		sent = C.plus(sent,credited[i])
+	update_progress()
 	var now := Time.get_unix_time_from_system()
 	if not challenge.is_empty() and now >= challenge.deadline:
 		sealed = 0
