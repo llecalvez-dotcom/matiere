@@ -317,6 +317,9 @@ func explode():
 
 func _process(dt):
 	clock += dt
+	var fabrication_in_view := assembly.kind>=0 and absf(wrapf(yaw-ANGLES[5],-180.,180.))<20.
+	var field_of_view := 51.5 if fabrication_in_view else 66.
+	camera.fov=lerpf(camera.fov,field_of_view,1.-exp(-dt*5.))
 	if target!=null:
 		var diff := wrapf(float(target)-yaw,-180.,180.)
 		var factor := 1.-exp(-dt*9.)

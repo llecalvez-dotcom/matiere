@@ -1,62 +1,73 @@
 extends Node3D
-# Each bead has a spring target sampled from the requested model's actual surface.
-# MultiMesh batches the small 3D spheres into one draw call.
-const COUNT := 1450
+# A fixed surface sample plus smaller grains flowing through the emitter.
+# Every particle is rendered and animated in one GPU-instanced draw call.
+const COUNT := 22000
+const FLUX_COUNT := 1800
 const LAB_DIAMETER := .76
+const REVEAL_SECONDS := 1.45
 var renderer := MultiMeshInstance3D.new()
 var mesh := MultiMesh.new()
+var bead_material := ShaderMaterial.new()
 var rng := RandomNumberGenerator.new()
 var model:Node3D
 var kind := -1
 var targets := PackedVector3Array()
-var positions := PackedVector3Array()
-var velocities := PackedVector3Array()
-var phases := PackedFloat32Array()
-var stiffness := PackedFloat32Array()
+var normals := PackedVector3Array()
+var ranks := PackedFloat32Array()
+var material_layers: Array[ShaderMaterial] = []
 var clock := 0.
 var last_progress := 0.
 var phase := "idle"
 
 func _ready():
-	var bead := SphereMesh.new()
-	bead.radius=1.
-	bead.height=2.
-	bead.radial_segments=8
-	bead.rings=4
-	var mat:=StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo=true
-	mat.roughness=.29
-	mat.metallic=.28
-	bead.material=mat
+	var bead := QuadMesh.new()
+	bead.size=Vector2(2.,2.)
+	bead_material.shader=preload("bead.gdshader")
+	bead_material.set_shader_parameter("surface_count",COUNT)
+	bead.material=bead_material
 	mesh.transform_format=MultiMesh.TRANSFORM_3D
 	mesh.use_colors=true
+	mesh.use_custom_data=true
 	mesh.mesh=bead
-	mesh.instance_count=COUNT
+	mesh.instance_count=COUNT+FLUX_COUNT
 	mesh.visible_instance_count=0
 	renderer.multimesh=mesh
-	renderer.custom_aabb=AABB(Vector3(-1,-1,-1),Vector3(2,2,2))
+	renderer.custom_aabb=AABB(Vector3(-.72,-.65,-.72),Vector3(1.44,1.30,1.44))
+	renderer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(renderer)
 	targets.resize(COUNT)
-	positions.resize(COUNT)
-	velocities.resize(COUNT)
-	phases.resize(COUNT)
-	stiffness.resize(COUNT)
+	normals.resize(COUNT)
+	ranks.resize(COUNT)
 
 func clear():
 	if is_instance_valid(model):
 		remove_child(model)
 		model.queue_free()
 	model=null
+	material_layers.clear()
 	kind=-1
 	phase="idle"
 	mesh.visible_instance_count=0
+
+func collect_materials(node:Node3D):
+	if node is MeshInstance3D and node.material_override:
+		var material:Material=node.material_override
+		if material is StandardMaterial3D:
+			var replacement:=ShaderMaterial.new()
+			replacement.shader=preload("assembly_solid.gdshader")
+			replacement.set_shader_parameter("base_color",material.albedo_color)
+			node.material_override=replacement
+			material=replacement
+		if material is ShaderMaterial and not material_layers.has(material):
+			material_layers.append(material)
+	for child in node.get_children():
+		if child is Node3D: collect_materials(child)
 
 func begin(id:int,new_model:Node3D,geometry):
 	clear()
 	kind=id
 	model=new_model
 	add_child(model)
-	model.scale=Vector3.ONE*LAB_DIAMETER
 	model.hide()
 	rng.seed=73921+id*173
 	clock=0.
@@ -75,72 +86,89 @@ func begin(id:int,new_model:Node3D,geometry):
 			var a:Vector3=entry.transform*faces[i]
 			var b:Vector3=entry.transform*faces[i+1]
 			var c:Vector3=entry.transform*faces[i+2]
-			var weight:=((b-a).cross(c-a)).length()
+			var cross_vector := (b-a).cross(c-a)
+			var weight:=cross_vector.length()
 			if weight<.000000001: continue
 			area+=weight
 			cumulative.append(area)
-			triangles.append([a,b,c])
+			triangles.append([a,b,c,cross_vector.normalized()])
+	# Stratified sampling distributes tiny grains evenly across the actual relief.
+	var indices: Array[int] = []
 	for i in COUNT:
-		var p := Vector3.ZERO
+		var point := Vector3.ZERO
+		var normal := Vector3.UP
 		if id in [16,17]:
-			# A galactic disc uses spiral-arm samples instead of the corners of its photograph.
-			var radius:=sqrt(rng.randf())*.48
-			var a:=TAU*rng.randf()+radius*9.
+			var radius:=sqrt((i+rng.randf())/COUNT)*.48
 			var arm:=TAU*(i%3)/3.
-			a=arm+radius*8.+rng.randfn()*(.30+radius*.4)
-			p=Vector3(cos(a)*radius,sin(a)*radius,rng.randfn()*.038)
+			var angle:=arm+radius*8.+rng.randfn()*(.23+radius*.38)
+			if i%13==0: angle=rng.randf()*TAU
+			point=Vector3(cos(angle)*radius,sin(angle)*radius,rng.randfn()*.018)
 			if id==17:
-				p=p*.47+Vector3(cos(i%5*TAU/5.),sin(i%5*TAU/5.),0.)*.28
+				point=point*.47+Vector3(cos(i%5*TAU/5.),sin(i%5*TAU/5.),0.)*.28
+			normal=Vector3.BACK
 		elif id==14:
-			var a:=rng.randf()*TAU
+			var angle:=rng.randf()*TAU
 			var radius:=rng.randf_range(.15,.43)
-			p=Vector3(cos(a)*radius,sin(a)*radius,rng.randfn()*.08)
+			point=Vector3(cos(angle)*radius,sin(angle)*radius,rng.randfn()*.08)
+			normal=point.normalized()
 		elif area>0.:
-			var j:=clampi(cumulative.bsearch(rng.randf()*area),0,triangles.size()-1)
+			var pick := (i+rng.randf())/COUNT*area
+			var j:=clampi(cumulative.bsearch(pick),0,triangles.size()-1)
 			var triangle:Array=triangles[j]
 			var a:=sqrt(rng.randf())
 			var b:=rng.randf()
-			p=triangle[0]*(1.-a)+triangle[1]*a*(1.-b)+triangle[2]*a*b
-		targets[i]=p*LAB_DIAMETER
-		phases[i]=rng.randf()*TAU
-		stiffness[i]=rng.randf_range(24.,49.)
-		positions[i]=Vector3(cos(phases[i]),rng.randf_range(-.43,.43),sin(phases[i]))*.65
-		velocities[i]=Vector3.ZERO
-		var shade:=rng.randf()
-		mesh.set_instance_color(i,Color("#88abb4").lerp(Color("#e1f4f4"),shade))
+			point=triangle[0]*(1.-a)+triangle[1]*a*(1.-b)+triangle[2]*a*b
+			normal=triangle[3]
+			if normal.dot(point)<0.: normal=-normal
+		targets[i]=point*LAB_DIAMETER
+		normals[i]=normal
+		# Build upward along a slightly twisted front, with no abrupt planar cut.
+		ranks[i]=point.y+.055*sin(atan2(point.z,point.x)*3.+point.y*9.)+rng.randf_range(-.032,.032)
+		indices.append(i)
+	indices.sort_custom(func(a:int,b:int): return ranks[a]<ranks[b])
+	for j in COUNT:
+		var i:=indices[j]
+		var point:=targets[i]
+		var normal:=normals[i]*.5+Vector3.ONE*.5
+		mesh.set_instance_transform(j,Transform3D(Basis.IDENTITY,point))
+		mesh.set_instance_color(j,Color(normal.x,normal.y,normal.z,1.))
+		mesh.set_instance_custom_data(j,Color(point.x+.5,point.y+.5,point.z+.5,rng.randf()))
+	for j in range(COUNT,COUNT+FLUX_COUNT):
+		mesh.set_instance_transform(j,Transform3D.IDENTITY)
+		mesh.set_instance_color(j,Color(.5,1.,.5,1.))
+		mesh.set_instance_custom_data(j,Color(.5,.5,.5,rng.randf()))
 	model.scale=Vector3.ONE*LAB_DIAMETER
+	collect_materials(model)
+	set_reveal(0.)
+
+func set_reveal(value:float):
+	if not is_instance_valid(model): return
+	for material in material_layers:
+		material.set_shader_parameter("assembly_reveal",value)
+		material.set_shader_parameter("assembly_center",model.global_position.y)
 
 func step(dt:float,remaining:float,total:float):
 	if kind<0: return
-	var complete:=remaining<=0.
-	if complete:
-		phase="ready"
-		model.show()
-		model.scale=Vector3.ONE*LAB_DIAMETER
-		mesh.visible_instance_count=0
-		last_progress=1.
+	if remaining<=0.:
+		if phase!="ready":
+			phase="ready"
+			model.show()
+			model.scale=Vector3.ONE*LAB_DIAMETER
+			set_reveal(1.)
+			mesh.visible_instance_count=0
+			last_progress=1.
 		return
 	clock+=dt
-	var progress:=clampf(1.-remaining/maxf(.001,total),0.,1.)
-	last_progress=progress
-	# All beads arrive before the final material transition.
-	var formation:=clampf((total-remaining)/maxf(.1,total-1.4),0.,1.)
-	var count:=mini(COUNT,maxi(75,ceili(formation*COUNT)))
-	mesh.visible_instance_count=count
-	var transition:=1.-smoothstep(0.,.85,remaining)
+	var elapsed:=clampf(total-remaining,0.,total)
+	last_progress=elapsed/maxf(.001,total)
+	var reveal_time:=minf(REVEAL_SECONDS,total*.32)
+	var formation_seconds:=maxf(.1,total-reveal_time)
+	var transition:=smoothstep(0.,reveal_time,maxf(0.,reveal_time-remaining))
 	phase="materializing" if transition>0. else "assembling"
 	model.visible=transition>0.
-	model.scale=Vector3.ONE*LAB_DIAMETER*lerpf(.88,1.,transition)
-	var h:=minf(dt,.04)
-	for i in count:
-		var activation:=clampf((formation-float(i)/COUNT)*13.+.2,0.,1.)
-		var t:=clock*(.75+float(i%7)*.07)+phases[i]
-		var swirl:=Vector3(cos(t)*.59,sin(t*.72+phases[i])*.43,sin(t)*.59)
-		var destination:=swirl.lerp(targets[i],smoothstep(0.,1.,activation))
-		if formation>=.99: destination=targets[i]
-		var velocity:Vector3=(velocities[i]+(destination-positions[i])*stiffness[i]*h)*exp(-h*7.)
-		velocities[i]=velocity
-		positions[i]+=velocity*h
-		var pulse:=.9+.12*sin(clock*4.2+phases[i])
-		var radius:=.012*pulse*(1.-transition)
-		mesh.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*maxf(radius,.0001)),positions[i]))
+	mesh.visible_instance_count=COUNT+FLUX_COUNT
+	bead_material.set_shader_parameter("clock",clock)
+	bead_material.set_shader_parameter("elapsed",elapsed)
+	bead_material.set_shader_parameter("formation_seconds",formation_seconds)
+	bead_material.set_shader_parameter("materialization",transition)
+	if transition>0.: set_reveal(transition)

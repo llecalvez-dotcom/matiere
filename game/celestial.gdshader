@@ -1,11 +1,16 @@
 shader_type spatial;
 render_mode unshaded;
+uniform float assembly_reveal = 1.;
+uniform float assembly_center = 0.;
 uniform vec3 tint : source_color;
 uniform int kind = 4;
 uniform sampler2D regolith : filter_linear_mipmap,repeat_enable;
 varying vec3 local;
-void vertex(){local=VERTEX;}
+varying float assembly_world_y;
+void vertex(){local=VERTEX;assembly_world_y=(MODEL_MATRIX*vec4(VERTEX,1.)).y;}
 void fragment(){
+	float reveal_edge = assembly_world_y - assembly_center - mix(-.44,.44,assembly_reveal);
+	if(assembly_reveal<.999 && reveal_edge>0.) discard;
 	vec3 p=normalize(local);
 	float n=texture(regolith,UV*3.).r;
 	float fine=texture(regolith,UV*13.).r;
@@ -19,4 +24,5 @@ void fragment(){
 	} else {
 		ALBEDO=mix(tint*.55,tint*1.2,smoothstep(.35,.68,n))*(.8+.35*fine)*light;
 	}
+	if(assembly_reveal<.999) ALBEDO += vec3(.10,.34,.36)*exp(-abs(reveal_edge)*88.);
 }

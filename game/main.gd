@@ -13,7 +13,7 @@ const INFO = {
 }
 const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
-var save_path := "user://arche-05.json"
+var save_path := "user://arche-051.json"
 var last_launched := -1
 var last_distance := 0.
 var forge_page := 0
@@ -628,7 +628,7 @@ func reset_universe():
 func settings():
 	if not state.challenge.is_empty(): return
 	var card = modal("settings","Réglages")
-	label(card,"MATIÈRE    /    Arche 0.5",40,113,780,41,19,MINT,true)
+	label(card,"MATIÈRE    /    Arche 0.5.1",40,113,780,41,19,MINT,true)
 	paragraph(card,"Glisse pour tourner ou utilise les flèches. Tab passe à la machine suivante. Clique sur un appareil pour t’en servir. Maintiens le clic sur Matière pour récolter. Échap ferme les écrans.",40,176,784,123,19,WHITE)
 	action(card,"Son   ·   "+("activé" if state.sound else "coupé"),40,317,369,57,toggle_sound)
 	action(card,"Plein écran / Fenêtre",439,317,386,57,toggle_screen)

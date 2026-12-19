@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+uniform float assembly_reveal = 1.;
+uniform float assembly_center = 0.;
 uniform sampler2D regolith : repeat_enable, filter_linear_mipmap;
 uniform float seed_shift;
 uniform bool studio = false;
@@ -16,6 +18,8 @@ float grain(vec3 v,vec3 w){
 	return dot(w,vec3(texture(regolith,v.yz).r,texture(regolith,v.zx).r,texture(regolith,v.xy).r));
 }
 void fragment() {
+	float reveal_edge = pos.y - assembly_center - mix(-.44,.44,assembly_reveal);
+	if(assembly_reveal<.999 && reveal_edge>0.) discard;
 	vec3 w=pow(abs(norm),vec3(4.));
 	w/=dot(w,vec3(1.));
 	vec3 u=local+seed_shift;
@@ -39,4 +43,5 @@ void fragment() {
 		lighting=vec3(.27,.29,.31)+facing*vec3(.85,.89,.92)+diffuse*.45;
 	}
 	ALBEDO=tint*grain_value*lighting;
+	if(assembly_reveal<.999) ALBEDO += vec3(.10,.34,.36)*exp(-abs(reveal_edge)*88.);
 }
