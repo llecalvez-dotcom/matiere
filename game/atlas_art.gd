@@ -47,7 +47,7 @@ func _ready():
 		environment.ambient_light_energy=.55
 		camera.environment=environment
 		stage.add_child(camera)
-		var object:Node3D=scene_source.create_model(entry.kind,true)
+		var object:Node3D=scene_source.create_model(entry.kind,entry.kind!=13)
 		stage.add_child(object)
 		object.scale=Vector3.ONE*1.65
 		object.rotation=Vector3(.1,.30,-.12) if entry.kind in [14,16,17] else Vector3(.26,.65,-.13)

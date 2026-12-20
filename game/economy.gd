@@ -8,7 +8,7 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4,4,5,5,6,6,7,7,8,8,10]
-const PATH = "user://arche-10.json"
+const PATH = "user://arche-11.json"
 const CLICK_REWARDS = [0,1,0,2,0,3,0,0,4,0,5,0,6,0,7,0,8,0]
 const AUTO_REWARDS = [5,0,15,0,15,0,25,30,0,25,0,30,0,35,0,40,0,50]
 const FIRST_INVITATION = 480.0
@@ -319,7 +319,7 @@ func save_game(path := PATH) -> bool:
 func load_game(path := PATH):
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
-		for previous in ["user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
+		for previous in ["user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
 			if FileAccess.file_exists(previous):
 				path=previous
 				break

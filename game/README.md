@@ -1,8 +1,8 @@
-# MATIÈRE · Arche 0.10.0
+# MATIÈRE · Arche 0.11.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-10.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
+Ouvre `Matiere-Arche-11.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
@@ -34,11 +34,19 @@ Les quatre familles d’étoiles évoluent sur des durées accélérées et ind�
 
 Sources : [NASA – cycle de vie des étoiles](https://science.nasa.gov/universe/stars/), [NASA – types d’étoiles](https://science.nasa.gov/universe/stars/types/).
 
+## Rendu des trous noirs et des galaxies
+
+L’observation rapprochée d’un trou noir utilise un shader Godot qui intègre des trajectoires lumineuses dans un modèle de Schwarzschild sans rotation. Le disque lumineux tourne, et ses images déformées autour de l’ombre varient avec l’angle de la caméra. Le disque s’étend entre 3 et 11 rayons de Schwarzschild dans l’illustration. Une version spatiale du même calcul sert à la vue du télescope. Les positions des anciens trous noirs sont conservées en direction et leur distance d’observation est recalculée une seule fois pour garder la même étendue angulaire du disque. Le diamètre affiché reste celui de l’horizon des événements. Le modèle et les couleurs sont des approximations visuelles pour le jeu.
+
+Les galaxies proches utilisent 160 000 points stellaires et 5 200 particules de poussière, animés sur le GPU avec des mouvements orbitaux différentiels. Les amas présentent des galaxies de morphologies variées. Les galaxies lointaines conservent une représentation légère basée sur la photographie de NGC 1232, enrichie d'une animation discrète. Le joueur peut explorer les modèles sous tous les angles. Les deux références de design fournies ont été adaptées en shaders et scripts natifs de Godot. Le composant React de trou noir fourni appelle un module de rendu externe absent du texte.
+
+Source scientifique du principe de lentille et de l’asymétrie lumineuse : [NASA – visualisation d’un trou noir](https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/).
+
 ## Observatoire et direction artistique
 
 La façade vitrée donne accès au bouton Observer l’univers (touche Z). La molette, le pincement du pavé tactile et les boutons − et + règlent le grossissement optique de ×1 à ×64. Glisse pour orienter le télescope. Clique sur un corps, sur sa position dans la règle logarithmique du bas ou parcours les objets par distance avec les flèches du panneau (Tab et Maj+Tab). Vue large recentre la baie et B revient dans le laboratoire. Le cadrage conserve le point de vue du vaisseau et le rapport entre le diamètre et la distance physique. Sélectionne un corps, puis Exploration 3D (E), ou augmente le zoom au-delà de ×8. La caméra orbitale permet d’observer le modèle rapproché sous tous les angles, avec davantage de relief et de détails. Les nébuleuses et galaxies sont reconstruites en volume.
 
-Chaque corps visible réserve un disque angulaire conservateur avec une marge de séparation. Les nouveaux corps sont répartis autour du vaisseau et, si nécessaire, déployés plus loin pour que les silhouettes restent distinctes. Les distances, orientations et quantités des représentations sont sauvegardées dans la version 0.8. Les représentations historiques restent présentes lors des nouvelles salves. Au chargement, les populations absentes des anciennes sauvegardes visuelles sont reconstruites par groupes. La sauvegarde 0.9 est reprise automatiquement. Les compteurs de campagne conservent leur précision indépendamment des représentations visuelles.
+Chaque corps visible réserve un disque angulaire conservateur avec une marge de séparation. Les nouveaux corps sont répartis autour du vaisseau et, si nécessaire, déployés plus loin pour que les silhouettes restent distinctes. Les distances, orientations et quantités des représentations sont sauvegardées dans la version 0.8. Les représentations historiques restent présentes lors des nouvelles salves. Au chargement, les populations absentes des anciennes sauvegardes visuelles sont reconstruites par groupes. La sauvegarde 0.10 est reprise automatiquement. Les compteurs de campagne conservent leur précision indépendamment des représentations visuelles.
 
 L’accueil reprend le ciel étoilé animé, les halos cyan et cuivre, le panneau translucide et l’astronaute fourni dans le prompt de design. Le bouton de reprise charge la sauvegarde locale. La station de Big Bang et sa fenêtre présentent le métier temporel, une animation 3D de filaments convergents, de cage et de tressage inspirée du premier prompt.
 
@@ -83,7 +91,7 @@ Les images NASA sont redimensionnées pour le livre selon les [conditions d’ut
 
 ## Sauvegarde et reprise
 
-Cette version dispose de sa propre sauvegarde, `~/Library/Application Support/Matiere-Arche-05/arche-10.json`. Au premier démarrage, elle reprend la sauvegarde précédente disponible (0.9 à 0.5). Les fichiers d’origine sont conservés. Le jeu enregistre automatiquement toute progression. Le stock en attente hors ligne correspond à 5 % de la production automatique à vitesse normale sur quatre heures maximum. Résoudre H01 dans les 30 secondes permet de récupérer le stock. Une erreur ou une expiration fait perdre uniquement ce stock.
+Cette version dispose de sa propre sauvegarde, `~/Library/Application Support/Matiere-Arche-05/arche-11.json`. Au premier démarrage, elle reprend la sauvegarde précédente disponible (0.10 à 0.5). Les fichiers d’origine sont conservés. Le jeu enregistre automatiquement toute progression. Le stock en attente hors ligne correspond à 5 % de la production automatique à vitesse normale sur quatre heures maximum. Résoudre H01 dans les 30 secondes permet de récupérer le stock. Une erreur ou une expiration fait perdre uniquement ce stock.
 
 ## Tester et exporter
 
@@ -95,9 +103,10 @@ godot --headless --path game --script res://tests/playthrough.gd --quit-after 60
 godot --headless --path game --script res://tests/universe.gd --quit-after 600
 godot --headless --path game --script res://tests/observatory.gd --quit-after 600
 godot --headless --path game --script res://tests/pacing_full.gd --quit-after 600
-godot --headless --path game --export-release macOS ../Matiere-Arche-10.app
-codesign --verify --deep --strict --verbose=2 Matiere-Arche-10.app
-open Matiere-Arche-10.app
+godot --path game --script res://tests/cosmic_preview.gd --quit-after 600 -- --capture
+godot --headless --path game --export-release macOS ../Matiere-Arche-11.app
+codesign --verify --deep --strict --verbose=2 Matiere-Arche-11.app
+open Matiere-Arche-11.app
 ```
 
 Le parcours automatisé vérifie la première création atomique, les clics, les invitations d'énigmes et les solutions, les lancements, la renaissance, la sauvegarde, le défi hors ligne et une victoire sans renaissance avec les 18 quotas. Il contrôle aussi l’assemblage, la transition solide, la reprise d’une fabrication, le tir du canon, le recul, la trajectoire, le transfert et les proportions de projection pour les 18 classes. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc.

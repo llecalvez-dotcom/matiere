@@ -8,6 +8,8 @@ var distance:=1.75
 var rotating_cloud:Node3D
 var expansion:=false
 var elapsed:=0.
+var black_hole_material:ShaderMaterial
+var galaxy_preview:Node3D
 
 func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 	stretch=true
@@ -25,8 +27,13 @@ func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 	camera.environment=environment
 	var model:Node3D
 	var stellar=preload("stellar.gd")
+	var visual_kind:int=stellar.remnant_kind(kind,slot) if stellar.is_star(kind) and phase==3 else kind
+	if visual_kind==13:
+		build_black_hole()
+		aim()
+		return
 	if stellar.is_star(kind) and phase==3:
-		model=rocks.create_model(stellar.remnant_kind(kind,slot),false,true)
+		model=rocks.create_model(visual_kind,false,true)
 	elif stellar.is_star(kind) and phase==2:
 		model=volumetric(14)
 		rotating_cloud=model
@@ -34,7 +41,16 @@ func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 		var core:Node3D=rocks.create_model(kind,false,true)
 		core.scale=Vector3.ONE*.15
 		model.add_child(core)
-	elif kind in [14,16,17]:
+	elif kind in [16,17]:
+		galaxy_preview=preload("galaxy_view.gd").new()
+		view.add_child(galaxy_preview)
+		galaxy_preview.build(kind,slot)
+		# Begin above the disk to reveal the spiral arms.
+		pitch=.85
+		distance=1.48
+		aim()
+		return
+	elif kind==14:
 		model=volumetric(kind)
 		rotating_cloud=model
 	else:
@@ -44,6 +60,17 @@ func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 		var surface=model.get_child(0).material_override
 		if surface is ShaderMaterial: surface.set_shader_parameter("phase",float(phase))
 	aim()
+
+func build_black_hole():
+	# The ray-traced preview runs at a smaller render target for responsive orbiting.
+	stretch_shrink=2
+	var image:=ColorRect.new()
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	black_hole_material=ShaderMaterial.new()
+	black_hole_material.shader=preload("black_hole_view.gdshader")
+	image.material=black_hole_material
+	view.add_child(image)
 
 func _process(dt):
 	if is_instance_valid(rotating_cloud):
@@ -55,6 +82,11 @@ func _process(dt):
 func aim():
 	camera.position=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance
 	camera.look_at(Vector3.ZERO)
+	if is_instance_valid(black_hole_material):
+		black_hole_material.set_shader_parameter("camera_pos",camera.position*18.)
+		black_hole_material.set_shader_parameter("camera_right",camera.global_basis.x)
+		black_hole_material.set_shader_parameter("camera_up",camera.global_basis.y)
+		black_hole_material.set_shader_parameter("aspect",size.x/maxf(1.,size.y))
 
 func orbit(delta:Vector2):
 	yaw-=delta.x*.006

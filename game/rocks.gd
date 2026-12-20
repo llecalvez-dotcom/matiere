@@ -156,16 +156,21 @@ func create_model(kind:int, laboratory:=false, detail:=false) -> Node3D:
 		stellar_material.set_shader_parameter("tint",Stellar.COLORS[kind-7])
 		stellar_material.set_shader_parameter("detail",1. if detail else 0.)
 		item.material_override=stellar_material
+	elif kind==13 and not laboratory and not detail:
+		var plane:=QuadMesh.new()
+		plane.size=Vector2.ONE*22.
+		item.mesh=plane
+		var shader:=ShaderMaterial.new()
+		shader.shader=preload("black_hole_sky.gdshader")
+		item.material_override=shader
+		item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	elif kind==13:
 		var m:=StandardMaterial3D.new()
 		m.albedo_color=Color.BLACK
 		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		item.material_override=m
-		var quad:=QuadMesh.new()
-		quad.size=Vector2.ONE*4.7
 		var disk:=MeshInstance3D.new()
-		disk.mesh=quad
-		disk.rotation.x=-PI/2.
+		disk.mesh=accretion_mesh()
 		var glow:=ShaderMaterial.new()
 		glow.shader=preload("accretion_disk.gdshader")
 		glow.set_shader_parameter("regolith",texture)
@@ -200,6 +205,25 @@ func create_model(kind:int, laboratory:=false, detail:=false) -> Node3D:
 	item.position = (item.position-bounds.get_center())*factor
 	return model
 
+func accretion_mesh()->ArrayMesh:
+	if meshes.has(1300): return meshes[1300]
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 128:
+		var first:=float(i)*TAU/128.
+		var second:=float(i+1)*TAU/128.
+		var a:=Vector3(cos(first)*3.,0.,sin(first)*3.)
+		var b:=Vector3(cos(first)*11.,0.,sin(first)*11.)
+		var c:=Vector3(cos(second)*11.,0.,sin(second)*11.)
+		var d:=Vector3(cos(second)*3.,0.,sin(second)*3.)
+		for point in [a,b,c,a,c,d]:
+			surface.set_uv(Vector2(point.x,point.z)/22.+Vector2.ONE*.5)
+			surface.add_vertex(point)
+	surface.generate_normals()
+	var mesh:=surface.commit()
+	meshes[1300]=mesh
+	return mesh
+
 func mesh_bounds(root:Node3D) -> AABB:
 	var meshes_in_model := []
 	collect_meshes(root,Transform3D.IDENTITY,meshes_in_model)
@@ -221,13 +245,14 @@ func collect_meshes(node:Node3D,parent_transform:Transform3D,result:Array):
 func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dictionary={}) -> Dictionary:
 	var slot:int = saved.get("slot",launch_counts.get(kind,0))
 	launch_counts[kind]=maxi(slot+1,launch_counts.get(kind,0))
-	var visual_factor:=2.35 if kind==13 else 1.
+	var visual_factor:=11. if kind==13 else 1.
 	var placement:Dictionary
 	if not saved.get("sky",false):
 		placement=reserve_position(kind,slot,visual_factor,float(saved.get("distance",0.)))
 	else:
 		var vector:Array=saved.direction
-		placement={"direction":Vector3(vector[0],vector[1],vector[2]).normalized(),"distance":float(saved.distance)}
+		var old_factor:float=saved.get("visual_factor",2.35 if kind==13 else 1.)
+		placement={"direction":Vector3(vector[0],vector[1],vector[2]).normalized(),"distance":float(saved.distance)*visual_factor/old_factor}
 	var distance_m:float=placement.distance
 	var direction:Vector3=placement.direction
 	var render_depth := Astro.render_distance(distance_m)
@@ -481,7 +506,7 @@ func save_layout()->Array:
 	var layout:=[]
 	for entry in objects:
 		layout.append({"kind":entry.kind,"quantity":entry.quantity,"slot":entry.slot,
-			"sky":true,"factory":entry.get("factory",false),"population_sample":entry.get("population_sample",false),"expanded":entry.get("expanded",false),"stellar_age":entry.get("stellar_age",0.),"distance":entry.distance_m,"direction":[entry.direction.x,entry.direction.y,entry.direction.z]})
+			"sky":true,"visual_factor":entry.size_factor,"factory":entry.get("factory",false),"population_sample":entry.get("population_sample",false),"expanded":entry.get("expanded",false),"stellar_age":entry.get("stellar_age",0.),"distance":entry.distance_m,"direction":[entry.direction.x,entry.direction.y,entry.direction.z]})
 	return layout
 
 func restore_layout(layout:Array):

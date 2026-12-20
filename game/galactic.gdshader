@@ -20,9 +20,18 @@ void fragment() {
 		ALBEDO=mix(vec3(.18,.61,.87),vec3(.69,.33,.2),smoothstep(.29,.83,turbulence))*ring+vec3(core);
 		ALPHA=clamp(ring*edge+core,0.,1.);
 	} else {
-		vec3 photo=texture(image,UV).rgb;
-		ALBEDO=photo;
-		ALPHA=edge*smoothstep(.02,.17,max(max(photo.r,photo.g),photo.b));
+		// Distant rendering uses the real galaxy image with a subtle, accelerated
+		// differential rotation and a low-frequency dust layer.
+		float angle=TIME*.012/(.65+radius*.45);
+		float c=cos(angle),s=sin(angle);
+		vec2 rotated=mat2(vec2(c,s),vec2(-s,c))*p;
+		vec2 coords=rotated*.5+.5;
+		vec3 photo=texture(image,clamp(coords,vec2(0.),vec2(1.))).rgb;
+		float intensity=max(max(photo.r,photo.g),photo.b);
+		float dust=texture(noise_map,coords*7.+vec2(TIME*.002,0.)).r;
+		vec3 halo=mix(vec3(.11,.20,.43),vec3(.39,.20,.34),dust);
+		ALBEDO=photo*(.88+.20*dust)+halo*intensity*edge*.10;
+		ALPHA=edge*smoothstep(.018,.15,intensity);
 	}
 	if(assembly_reveal<.999) ALBEDO += vec3(.10,.34,.36)*exp(-abs(reveal_edge)*88.);
 }
