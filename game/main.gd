@@ -15,7 +15,7 @@ const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
 const Atlas = preload("atlas_data.gd")
 const AtlasArt = preload("atlas_art.gd")
-const SAVE_PATH="user://arche-08.json"
+const SAVE_PATH="user://arche-09.json"
 var save_path := SAVE_PATH
 var skip_menu:=false
 var menu:Control
@@ -73,11 +73,15 @@ func _ready():
 	space.update_fabrication(state.construction,state.remaining,state.construction_total,0.)
 	if state.visual_layout is Array:
 		space.rocks.restore_layout(state.visual_layout)
-	else:
-		for kind in state.bodies.size():
-			if state.bodies[kind]!="0":
-				for quantity in C.salvo_quantities(state.bodies[kind],5):
-					space.rocks.launch(kind,false,quantity)
+	# Recover populations absent from older visual layouts without duplicating
+	# any already placed representatives.
+	for kind in state.bodies.size():
+		var represented:="0"
+		for entry in space.rocks.objects:
+			if entry.kind==kind: represented=C.plus(represented,entry.quantity)
+		if C.less(represented,state.bodies[kind]):
+			for quantity in C.salvo_quantities(C.plus(state.bodies[kind],represented,-1),5):
+				space.rocks.launch(kind,false,quantity)
 	for layer in [hud,notice,overlay]:
 		put(self,layer,0,0,1440,880)
 	build_hud()
@@ -716,11 +720,40 @@ func update_bang():
 	status.text = text
 	overlay.get_node("Bang/Reset").disabled = not state.can_reset()
 
+const FINALE_BODIES=[0,1,3,4,9,12,16,17]
+var finale_step:=0
+var finale_elapsed:=0.
+
 func victory():
-	var card = modal("win","Univers reconstruit")
-	label(card,"100 %",40,160,790,140,80,MINT,true,1)
-	paragraph(card,"Toutes les populations ont atteint leur objectif. Tu as terminé avec %d Big Bang." % state.bangs,120,350,630,120,24,WHITE)
-	action(card,"Observer l’univers",310,540,250,57,close_dialog,true)
+	finale_step=0
+	show_finale()
+
+func show_finale():
+	var card=modal("win","Mission accomplie",false)
+	finale_elapsed=0.
+	if finale_step>=FINALE_BODIES.size():
+		label(card,"100 %",40,148,790,140,80,MINT,true,1)
+		paragraph(card,"%s objets ont été envoyés. Arche a reconstruit toutes les populations de son univers en %d Big Bang." % [C.compact(state.sent),state.bangs],110,322,650,135,25,WHITE)
+		action(card,"Observer l’univers",310,540,250,57,func(): close_dialog(); toggle_observatory(),true)
+		return
+	var kind:int=FINALE_BODIES[finale_step]
+	var entry:=Atlas.entry(C.NAMES[kind])
+	var illustration:=AtlasArt.new()
+	illustration.configure(entry,space.rocks)
+	put(card,illustration,39,106,792,255)
+	label(card,entry.title,39,369,792,51,30,WHITE,true,1)
+	var body:=paragraph(card,entry.body,70,429,730,111,19,WHITE)
+	body.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label(card,"%d / %d" % [finale_step+1,FINALE_BODIES.size()],40,559,165,44,16,MUTED)
+	action(card,"Suivant  ›",590,550,238,57,advance_finale,true)
+	action(card,"Passer",305,550,237,57,func(): finale_step=FINALE_BODIES.size(); show_finale())
+	var fade:=create_tween()
+	card.modulate.a=.1
+	fade.tween_property(card,"modulate:a",1.,.8)
+
+func advance_finale():
+	finale_step+=1
+	show_finale()
 
 func refine():
 	if state.points<=0: return
@@ -824,6 +857,7 @@ func observation_input(event,key:bool):
 			KEY_EQUAL,KEY_KP_ADD: observatory.zoom_by(1.5)
 			KEY_MINUS,KEY_KP_SUBTRACT: observatory.zoom_by(1./1.5)
 			KEY_HOME: observatory.overview()
+			KEY_E: observatory.toggle_close()
 		return
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -835,18 +869,24 @@ func observation_input(event,key:bool):
 				origin=event.position
 			elif not event.pressed and dragging:
 				dragging=false
-				if not moved and event.button_index==MOUSE_BUTTON_LEFT:
+				if not moved and event.button_index==MOUSE_BUTTON_LEFT and not is_instance_valid(observatory.close_view):
 					observatory.select(space.rocks.inspect_at(event.position,space.camera))
 	elif event is InputEventMouseMotion and dragging:
 		if moved or origin.distance_to(event.position)>4.:
 			moved=true
-			observatory.selected={}
-			space.turn(-event.relative.x*.175/space.observation_zoom,event.relative.y*.12/space.observation_zoom)
+			if is_instance_valid(observatory.close_view):
+				observatory.close_view.orbit(event.relative)
+			else:
+				observatory.selected={}
+				space.turn(-event.relative.x*.175/space.observation_zoom,event.relative.y*.12/space.observation_zoom)
 	elif event is InputEventMagnifyGesture:
 		observatory.zoom_by(event.factor)
 	elif event is InputEventPanGesture:
-		observatory.selected={}
-		space.turn(event.delta.x*2.7/space.observation_zoom,event.delta.y*1.35/space.observation_zoom)
+		if is_instance_valid(observatory.close_view):
+			observatory.close_view.orbit(event.delta*14.)
+		else:
+			observatory.selected={}
+			space.turn(event.delta.x*2.7/space.observation_zoom,event.delta.y*1.35/space.observation_zoom)
 
 func _input(event):
 	var key:bool = event is InputEventKey and event.pressed and not event.echo
@@ -960,6 +1000,9 @@ func _process(dt):
 			elapsed += dt
 			transmission(elapsed)
 		return
+	if dialog=="win" and finale_step<FINALE_BODIES.size():
+		finale_elapsed+=dt
+		if finale_elapsed>13.: advance_finale()
 	if state.solved.has(0) and dialog!="lab" and dialog!="offer" and dialog!="offline":
 		state.puzzle_wait=maxf(0.,state.puzzle_wait-dt)
 	if dialog=="" and not dragging and in_flight<=0 and state.puzzle_wait<=0 and state.credited[0]!="0":

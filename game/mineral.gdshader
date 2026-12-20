@@ -5,6 +5,7 @@ uniform float assembly_center = 0.;
 uniform sampler2D regolith : repeat_enable, filter_linear_mipmap;
 uniform float seed_shift;
 uniform bool studio = false;
+uniform bool close_detail = false;
 uniform vec3 tint : source_color;
 varying vec3 local;
 varying vec3 norm;
@@ -26,7 +27,10 @@ void fragment() {
 	float dust=grain(u*.76,w);
 	float grit=grain(u*3.9,w);
 	float strata=abs(dust-.46);
+	float micro=grain(u*28.0,w);
+	float pores=grain(u*94.0,w);
 	float height=dust*.032+grit*.005-strata*.024;
+	if(close_detail) height=height*.24+micro*.0008+pores*.00025;
 	vec3 dx=dFdx(pos), dy=dFdy(pos);
 	vec3 n=normalize(cross(dx,dy));
 	if(dot(n,CAMERA_POSITION_WORLD-pos)<0.) n=-n;
@@ -37,6 +41,7 @@ void fragment() {
 	float diffuse=max(dot(n,l),0.);
 	float scatter=pow(max(0.,dot(n,normalize(vec3(.8,-.4,-.54)))),2.);
 	float grain_value=clamp(.65+1.48*(dust-.45)+.89*(grit-.45),.09,1.3);
+	if(close_detail) grain_value*=.78+.30*micro+.21*pores;
 	vec3 lighting=vec3(.043,.055,.077)+diffuse*vec3(1.46,1.38,1.23)+scatter*vec3(.28,.44,.62);
 	if(studio){
 		float facing=max(dot(n,normalize(CAMERA_POSITION_WORLD-pos)),0.);

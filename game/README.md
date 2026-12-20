@@ -1,8 +1,8 @@
-# MATIÈRE · Arche 0.8.0
+# MATIÈRE · Arche 0.9.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-08.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
+Ouvre `Matiere-Arche-09.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
@@ -16,21 +16,21 @@ Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner,
 
 ## Observatoire et direction artistique
 
-La façade vitrée donne accès au bouton Observer l’univers (touche Z). La molette, le pincement du pavé tactile et les boutons − et + règlent le grossissement optique de ×1 à ×64. Glisse pour orienter le télescope. Clique sur un corps, sur sa position dans la règle logarithmique du bas ou parcours les objets par distance avec les flèches du panneau (Tab et Maj+Tab). Vue large recentre la baie et B revient dans le laboratoire. Le cadrage conserve le point de vue du vaisseau et le rapport entre le diamètre et la distance physique.
+La façade vitrée donne accès au bouton Observer l’univers (touche Z). La molette, le pincement du pavé tactile et les boutons − et + règlent le grossissement optique de ×1 à ×64. Glisse pour orienter le télescope. Clique sur un corps, sur sa position dans la règle logarithmique du bas ou parcours les objets par distance avec les flèches du panneau (Tab et Maj+Tab). Vue large recentre la baie et B revient dans le laboratoire. Le cadrage conserve le point de vue du vaisseau et le rapport entre le diamètre et la distance physique. Sélectionne un corps, puis Exploration 3D (E), ou augmente le zoom au-delà de ×8. La caméra orbitale permet d’observer le modèle rapproché sous tous les angles, avec davantage de relief et de détails. Les nébuleuses et galaxies sont reconstruites en volume.
 
-Chaque corps visible réserve un disque angulaire conservateur avec une marge de séparation. Les nouveaux corps sont répartis dans la baie et, si nécessaire, déployés plus loin pour que les silhouettes restent distinctes. Les distances, orientations et quantités des représentations sont sauvegardées dans la version 0.8. Le moteur conserve un échantillon de 90 corps visuels environ pour représenter les populations astronomiques. L’ancienne sauvegarde 0.7 est reprise automatiquement. Les compteurs de campagne conservent leur précision indépendamment des représentations visuelles.
+Chaque corps visible réserve un disque angulaire conservateur avec une marge de séparation. Les nouveaux corps sont répartis dans la baie et, si nécessaire, déployés plus loin pour que les silhouettes restent distinctes. Les distances, orientations et quantités des représentations sont sauvegardées dans la version 0.8. Les représentations historiques restent présentes lors des nouvelles salves. Au chargement, les populations absentes des anciennes sauvegardes visuelles sont reconstruites par groupes. La sauvegarde 0.8 est reprise automatiquement. Les compteurs de campagne conservent leur précision indépendamment des représentations visuelles.
 
 L’accueil reprend le ciel étoilé animé, les halos cyan et cuivre, le panneau translucide et l’astronaute fourni dans le prompt de design. Le bouton de reprise charge la sauvegarde locale. La station de Big Bang et sa fenêtre présentent le métier temporel, une animation 3D de filaments convergents, de cage et de tressage inspirée du premier prompt.
 
-## Règles de campagne 0.8
+## Règles de campagne 0.9
 
 Les 18 cibles du catalogue cosmologique sont reprises de la conception. Elles regroupent les populations, dont effondrements stellaires, systèmes, galaxies et amas. Le total est la somme de ces quotas, environ 1,1 × 10³⁴ objets. Les chiffres très élevés sont des extrapolations de jeu. Le pourcentage repose sur les lancements pondérés par famille. Un débris vaut 1, un astéroïde 10, une comète 100, et chaque famille suivante vaut dix fois la précédente. Le numérateur et le dénominateur utilisent les mêmes poids. Le compteur d’objets reste le nombre réellement envoyé. Fabriquer, acheter ou collecter de la matière laisse le pourcentage inchangé. Seuls les lancements achevés l'augmentent. Les compteurs de population utilisent des chaînes décimales entières exactes.
 
-Les 35 technologies et les 18 quotas sont accessibles sans Big Bang. La victoire est obtenue lorsque chaque quota est atteint. Chaque classe a un niveau de technologie et un seuil de lancements de la classe précédente. Il faut dix débris pour ouvrir l’astéroïde au niveau 3, puis trois astéroïdes pour ouvrir la comète au niveau 5. La fabrication parallèle permet d’envoyer jusqu’à 10^(niveau−1) objets par commande, dans la limite de la matière et du quota restant. Le mode à l’unité est activé au départ. Le premier débris prend 12 s, l’astéroïde 62 s au déblocage, la comète 95 s, puis les durées augmentent avec les familles. Les niveaux supérieurs réduisent ces durées jusqu’à un quart du temps de base. La durée d’un lot est multipliée par 1 + 0,45 × log10(quantité), avec un maximum de ×4, afin d’éviter des attentes exponentielles. Le lancement visuel des objets de plus grande importance dure aussi davantage.
+Les 35 technologies et les 18 quotas sont accessibles sans Big Bang. La victoire est obtenue lorsque chaque quota est atteint. Chaque classe a un niveau de technologie et un seuil de lancements de la classe précédente. Il faut dix débris pour ouvrir l’astéroïde au niveau 3, puis trois astéroïdes pour ouvrir la comète au niveau 5. La fabrication parallèle permet d’envoyer jusqu’à 10^(niveau−1) objets par commande, dans la limite de la matière et du quota restant. Le mode à l’unité est activé au départ. Le premier débris prend 5,4 s, l’astéroïde 27,9 s au déblocage, la comète 42,75 s, puis les durées augmentent avec les familles. Les niveaux supérieurs réduisent ces durées jusqu’à un quart du temps de base. La durée d’un lot est multipliée par 1 + 0,45 × log10(quantité), avec un maximum de ×4, afin d’éviter des attentes exponentielles. Le lancement visuel des objets de plus grande importance dure aussi davantage.
 
 Après un Big Bang, les lancements cumulés restent acquis. Les corps visibles, la matière, les machines et le compteur de cycle repartent à zéro. Les points gagnés se basent sur les objets lancés dans le cycle depuis le dernier Big Bang. Le seuil du premier est d’une valeur totale de lancement de 25, puis il est multiplié par 10⁴ à chaque renaissance (maximum huit). Les valeurs par famille sont identiques à celles du calcul de l’avancement. Au seuil, le gain est de cinq points. Chaque doublement de la valeur des objets envoyés accorde un point supplémentaire. Un Big Bang coûte cinq points et multiplie le rendement de base par trois. Les points restants financent le raffinage.
 
-La production en ligne démarre à ×1. Le mode de test ×30 est disponible dans les réglages. Une simulation de début de partie à trois clics par seconde, avec le seul bonus de la première expérience, donne 1,6 minute jusqu’au premier débris, 26,4 minutes jusqu’au premier astéroïde, 73,5 minutes jusqu’à la première comète et 114,1 minutes jusqu’au premier satellite. Ces valeurs excluent le temps de lecture et les rotations. La durée réelle complète reste à recalibrer. Les anciens résultats du simulateur concernent l’équilibrage historique.
+La production en ligne démarre à ×1 avec un rendement de base cinq fois supérieur à celui de la version 0.8. Le mode de test ×30 est disponible dans les réglages. Une simulation de début de partie à trois clics par seconde, avec le seul bonus de la première expérience, donne 0,9 minute jusqu’au premier débris, 7,4 minutes jusqu’au premier astéroïde, 17,6 minutes jusqu’à la première comète et 26,8 minutes jusqu’au premier satellite. Ces valeurs excluent le temps de lecture et les rotations. La durée réelle complète reste à recalibrer. Les anciens résultats du simulateur concernent l’équilibrage historique.
 
 ## Assemblage et tailles
 
@@ -72,9 +72,9 @@ Depuis la racine du dépôt, avec Godot 4.5.1 et ses modèles d'export installé
 ```sh
 godot --headless --path game --import
 godot --headless --path game --script res://tests/playthrough.gd --quit-after 300
-godot --headless --path game --export-release macOS ../Matiere-Arche-08.app
-codesign --verify --deep --strict --verbose=2 Matiere-Arche-08.app
-open Matiere-Arche-08.app
+godot --headless --path game --export-release macOS ../Matiere-Arche-09.app
+codesign --verify --deep --strict --verbose=2 Matiere-Arche-09.app
+open Matiere-Arche-09.app
 ```
 
 Le parcours automatisé vérifie la première création atomique, les clics, les invitations d'énigmes et les solutions, les lancements, la renaissance, la sauvegarde, le défi hors ligne et une victoire sans renaissance avec les 18 quotas. Il contrôle aussi l’assemblage, la transition solide, la reprise d’une fabrication, le tir du canon, le recul, la trajectoire, le transfert et les proportions de projection pour les 18 classes. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc.
@@ -87,4 +87,6 @@ Les huit expériences du premier chapitre sont jouables. Le reste des énigmes, 
 
 [NGC 1232, photographie eso9845d](https://www.eso.org/public/images/eso9845d/) · Crédit **ESO** · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Conditions de l’ESO](https://www.eso.org/public/copyright/). Le fichier source `ngc1232.jpg` est conservé dans le projet. Le jeu applique un cadrage, une inclinaison, des réglages de luminosité et une composition avec une planète, un ciel étoilé et les effets animés de destruction et de traversée. Le crédit est visible pendant le prologue.
 
-Le scénario de la faille relève de la fiction. Les roches sont générées en 3D avec relief, cratères et éclairage directionnel. La trajectoire et l’échelle sont ajustées pour la lisibilité depuis la baie. Chaque lancement est comptabilisé. La vue représente jusqu’à 90 corps en même temps.
+Le scénario de la faille relève de la fiction. Les roches sont générées en 3D avec relief, cratères et éclairage directionnel. La trajectoire et l’échelle sont ajustées pour la lisibilité depuis la baie. Chaque lancement est comptabilisé. La vue conserve les représentations lancées depuis le dernier Big Bang.
+
+La victoire déclenche un récit illustré en huit étapes scientifiques et permet ensuite d’explorer l’univers.

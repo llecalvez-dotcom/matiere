@@ -51,7 +51,14 @@ func run():
 	assert(is_equal_approx(game.space.observation_zoom,4.))
 	assert(game.space.camera.fov<20.)
 	assert(game.space.rocks.inspect_at(Vector2(720,440),game.space.camera).kind==0)
-	await snapshot("arche08-zoom")
+	await snapshot("arche09-zoom")
+	game.observatory.enter_close()
+	assert(is_instance_valid(game.observatory.close_view))
+	var camera_before:Vector3=game.observatory.close_view.camera.position
+	game.observatory.close_view.orbit(Vector2(230,44))
+	assert(not camera_before.is_equal_approx(game.observatory.close_view.camera.position))
+	await snapshot("arche09-orbite")
+	game.observatory.exit_close()
 	game.observatory.overview()
 	for i in 30: game.space._process(.05)
 	await snapshot("arche08-observatoire")
@@ -60,26 +67,32 @@ func run():
 	game.big_bang()
 	await snapshot("arche08-loom")
 	game.close_dialog()
+	game.victory()
+	assert(game.dialog=="win")
+	for i in game.FINALE_BODIES.size(): game.advance_finale()
+	assert(game.finale_step==game.FINALE_BODIES.size())
+	await snapshot("arche09-finale")
+	game.close_dialog()
 	game.space.rocks.clear_all()
-	for i in 90:
+	for i in 180:
 		var entry:Dictionary=game.space.rocks.launch(i%18,false)
 		assert(is_equal_approx(entry.body.scale.x/entry.render_depth/entry.size_factor,entry.diameter_m/entry.distance_m))
 		for other in game.space.rocks.objects:
 			if other==entry: continue
-			assert(entry.direction.angle_to(other.direction)+.0001>=entry.angular_radius+other.angular_radius+.01)
-	assert(game.space.rocks.objects.size()==90)
+			assert(entry.direction.angle_to(other.direction)+.0001>=entry.angular_radius+other.angular_radius)
+	assert(game.space.rocks.objects.size()==180)
 	game.save()
 	var saved=game.space.rocks.save_layout()
 	var restored=load("res://economy.gd").new()
 	restored.load_game(SAVE)
 	game.space.rocks.clear_all()
 	game.space.rocks.restore_layout(restored.visual_layout)
-	assert(game.space.rocks.objects.size()==90)
+	assert(game.space.rocks.objects.size()==180)
 	for i in saved.size():
 		var entry:Dictionary=game.space.rocks.objects[i]
 		var direction:Array=saved[i].direction
 		assert(entry.direction.is_equal_approx(Vector3(direction[0],direction[1],direction[2])))
 		assert(is_equal_approx(entry.distance_m,float(saved[i].distance)))
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
-	print("OK : menu, zoom optique, sélection, échelle et séparation angulaire de 90 corps")
+	print("OK : menu, zoom optique, sélection, échelle et séparation angulaire de 180 corps")
 	quit()

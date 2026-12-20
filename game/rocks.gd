@@ -24,8 +24,9 @@ func _ready():
 	texture.noise = noise
 	texture.seamless = true
 
-func shape(key:int, asteroid:bool) -> ArrayMesh:
-	if meshes.has(key): return meshes[key]
+func shape(key:int, asteroid:bool, detail:=false) -> ArrayMesh:
+	var cache_key:=key+1000 if detail else key
+	if meshes.has(cache_key): return meshes[cache_key]
 	var noise := FastNoiseLite.new()
 	noise.seed = 3761+key
 	noise.frequency = 2.4
@@ -39,8 +40,8 @@ func shape(key:int, asteroid:bool) -> ArrayMesh:
 	var sphere := SphereMesh.new()
 	sphere.radius = 1
 	sphere.height = 2
-	sphere.radial_segments = 120 if asteroid else 72
-	sphere.rings = 75 if asteroid else 48
+	sphere.radial_segments = 288 if detail else (120 if asteroid else 72)
+	sphere.rings = 180 if detail else (75 if asteroid else 48)
 	var data := sphere.get_mesh_arrays()
 	var verts: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var amount := .16 if asteroid else .31
@@ -51,31 +52,36 @@ func shape(key:int, asteroid:bool) -> ArrayMesh:
 			var d:float = v.distance_to(Vector3(c.x,c.y,c.z))/c.w
 			if d<1.38:
 				radius += c.w*(.115*exp(-pow((d-.93)*6.,2))-.37*(1.-smoothstep(.15,.95,d)))
+		if detail: radius+=.009*noise.get_noise_3dv(v*25.)+.003*noise.get_noise_3dv(v*90.)
 		verts[i] = v*radius
 	data[Mesh.ARRAY_VERTEX] = verts
 	var model := ArrayMesh.new()
 	model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
-	meshes[key] = model
+	meshes[cache_key] = model
 	return model
 
 func launch_duration(kind:int) -> float:
 	return 5.7 if kind==0 else 8.0+(kind-1)*.35
 
-func create_model(kind:int, laboratory:=false) -> Node3D:
+func create_model(kind:int, laboratory:=false, detail:=false) -> Node3D:
 	var item := MeshInstance3D.new()
 	if kind<=3:
-		item.mesh = shape(kind*5,kind==1 or kind==3)
+		item.mesh = shape(kind*5,kind==1 or kind==3,detail)
 	else:
 		var sphere := SphereMesh.new()
 		sphere.radius=1.
 		sphere.height=2.
+		if detail:
+			sphere.radial_segments=256
+			sphere.rings=128
 		item.mesh=sphere
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("mineral.gdshader")
 	mat.set_shader_parameter("regolith",texture)
 	mat.set_shader_parameter("seed_shift",kind*1.83)
 	mat.set_shader_parameter("tint",Color("bfb6a8") if kind else Color("939daa"))
-	mat.set_shader_parameter("studio",laboratory)
+	mat.set_shader_parameter("studio",laboratory or detail)
+	mat.set_shader_parameter("close_detail",detail)
 	if kind<=3:
 		if kind==2:
 			mat.set_shader_parameter("tint",Color("b1c8cc"))
@@ -144,6 +150,7 @@ func create_model(kind:int, laboratory:=false) -> Node3D:
 		m.shader=preload("celestial.gdshader")
 		m.set_shader_parameter("regolith",texture)
 		m.set_shader_parameter("kind",kind)
+		m.set_shader_parameter("close_detail",detail)
 		var colors := ["828b91","5d9bb8","d0b18a","e68161","e7ad6c","fff1cd","acd6ff","effaff","b9d9ff"]
 		m.set_shader_parameter("tint",Color(colors[kind-4]))
 		item.material_override=m
@@ -175,11 +182,6 @@ func collect_meshes(node:Node3D,parent_transform:Transform3D,result:Array):
 		if child is Node3D: collect_meshes(child,local,result)
 
 func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dictionary={}) -> Dictionary:
-	if objects.size()>=90:
-		for i in objects.size():
-			if objects[i].age>=objects[i].duration:
-				free_entry(objects.pop_at(i))
-				break
 	var item := create_model(kind)
 	add_child(item)
 	var slot:int = saved.get("slot",launch_counts.get(kind,0))
@@ -222,23 +224,31 @@ func reserve_position(kind:int,slot:int,factor:float)->Dictionary:
 	if slot==0 and kind==0: candidates.append(Vector3(-.25,.04,-1.).normalized())
 	elif slot==0 and kind==1: candidates.append(Vector3(.29,.08,-1.).normalized())
 	# Low-discrepancy sequence covers the panoramic window without rows or clusters.
-	for i in 512:
+	for i in maxi(512,objects.size()*4):
 		var step:=float(i+kind*37+slot*19)
 		var x:=fposmod(.754877666*step+.21,1.)
 		var y:=fposmod(.569840296*step+.43,1.)
 		candidates.append(Vector3(lerpf(-.72,.72,x),lerpf(-.20,.25,y),-1.).normalized())
+	var attempt:=0
 	while true:
+		var margin:=.010 if attempt<16 else .010*pow(.7,attempt-16)
 		var radius:=angular_radius(Astro.diameter(kind),distance,factor)
 		for direction in candidates:
 			var free:=true
 			for obj in objects:
-				var minimum:=radius+float(obj.angular_radius)+.010
+				var minimum:=radius+float(obj.angular_radius)+margin
 				if direction.dot(obj.direction)>cos(minimum):
 					free=false
 					break
 			if free: return {"direction":direction,"distance":distance}
 		# Further deployment reduces the apparent size while keeping the diameter.
-		distance*=1.6
+		distance*=1.4
+		attempt+=1
+		if attempt%16==0:
+			# Continue the sequence at higher density for a crowded universe.
+			for i in 512:
+				var step:=float(i+kind*37+slot*19+attempt*997)
+				candidates.append(Vector3(lerpf(-.72,.72,fposmod(.754877666*step+.21,1.)),lerpf(-.20,.25,fposmod(.569840296*step+.43,1.)),-1.).normalized())
 	return {}
 
 func build_launch_effects(obj:Dictionary):
@@ -345,6 +355,11 @@ func _process(dt):
 	for obj in objects:
 		obj.age += dt
 		var t:float=obj.age
+		if t>obj.duration and obj.body.visible and not is_instance_valid(obj.trail) and not is_instance_valid(obj.payload) and not is_instance_valid(obj.portal):
+			# Settled bodies are permanent, and require no trajectory updates.
+			if not obj.body.position.is_equal_approx(obj.direction*obj.render_depth):
+				obj.body.position=obj.direction*obj.render_depth
+			continue
 		if t<FIRE_TIME: continue
 		if obj.kind==0:
 			obj.body.show()

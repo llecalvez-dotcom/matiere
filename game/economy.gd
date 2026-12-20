@@ -8,7 +8,7 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4]
-const PATH = "user://arche-08.json"
+const PATH = "user://arche-09.json"
 const CLICK_REWARDS = [0,1,0,2,0,3,0,0]
 const AUTO_REWARDS = [5,0,15,0,15,0,25,30]
 const FIRST_INVITATION = 480.0
@@ -87,7 +87,7 @@ func power() -> float:
 	return 1.0 + 0.05 * refining
 
 func rate() -> float:
-	var base: float = RATES[level] * multiplier() * bonus()
+	var base: float = RATES[level] * multiplier() * bonus() * 5.0
 	var income := 0.0
 	var yields := [2.,250.,1500.,1e5,2e7,1e8,2e8,0.,0.,0.,0.,0.,0.,0.,1e11,0.,0.,0.]
 	for i in bodies.size(): income += float(bodies[i])*yields[i]*power()
@@ -147,7 +147,7 @@ func construction_duration(i:int,quantity:String="1") -> float:
 	var extra_levels := maxi(0,level-C.UNLOCK[i])
 	var individual:float = DURATIONS[i]*maxf(.25,pow(1.25,-extra_levels))
 	var parallel_delay:=minf(4.0,1.+.45*log(maxf(1.,float(quantity)))/log(10.))
-	return individual*parallel_delay
+	return individual*parallel_delay*.45
 
 func available(i:int) -> String:
 	if stock<COSTS[i] or not category_unlocked(i): return "0"
@@ -243,7 +243,7 @@ func save_game(path := PATH) -> bool:
 func load_game(path := PATH):
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
-		for previous in ["user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
+		for previous in ["user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
 			if FileAccess.file_exists(previous):
 				path=previous
 				break

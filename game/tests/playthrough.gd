@@ -189,7 +189,7 @@ func run():
 		assert(s.launch()==0)
 	assert(s.category_unlocked(1))
 	game.build_or_launch(1)
-	assert(is_equal_approx(s.remaining,62.))
+	assert(is_equal_approx(s.remaining,62.*.45))
 	s.advance(s.remaining*.70)
 	game.space.turn(-51.-game.space.yaw,0)
 	for j in 120: game.space.update_fabrication(s.construction,s.remaining,s.construction_total,.016)
@@ -367,7 +367,7 @@ func test_early_pacing():
 	s.advance(s.remaining)
 	assert(s.launch()==1)
 	assert(s.sent=="11" and s.weighted_sent=="20")
-	assert(first_debris>=75. and first_debris<=120. and seconds>900. and seconds<2400.)
+	assert(first_debris>=25. and first_debris<=80. and seconds>120. and seconds<800.)
 	var first_asteroid:=seconds
 	# Continue to the level-five comet and the level-six satellite at the same pace.
 	for family in [2,3]:

@@ -299,7 +299,7 @@ func update_research_icons(click_rank:int,auto_rank:int):
 func launch_body(kind:int,sound_enabled:bool,quantity:String="1")->Dictionary:
 	var plan:=C.salvo_quantities(quantity)
 	var delay:=launcher.delay_for_next_batch()
-	var interval:=clampf(9.5/maxf(1.,plan.size()-1.),.115,launcher.SHOT_INTERVAL)
+	var interval:=clampf(5.5/maxf(1.,plan.size()-1.),.065,launcher.SHOT_INTERVAL)
 	var entries:Array=[]
 	for i in plan.size():
 		entries.append(rocks.launch(kind,true,plan[i],delay+i*interval))

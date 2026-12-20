@@ -17,12 +17,17 @@ var ruler:Control
 var previous:Button
 var following:Button
 var catalogue:Array=[]
+var close_view:SubViewportContainer
+var close_button:Button
+var instructions:Label
+var reticle:Control
 
 func build(view:Node3D,leave:Callable):
 	space=view
 	var top:=panel(self,25,24,1390,72,GLASS,EDGE,13)
 	label(top,"OBSERVATOIRE",21,8,300,31,20,PALE,true)
 	label(top,"Arche  /  Télescope optique",21,37,390,24,15,SOFT)
+	close_button=action(top,"Exploration 3D",470,12,212,48,toggle_close,false,17)
 	action(top,"−",700,12,55,48,func(): zoom_by(1./1.5),false,24)
 	zoom_label=label(top,"×1",765,14,100,44,21,PALE,true,1)
 	action(top,"+",876,12,55,48,func(): zoom_by(1.5),false,24)
@@ -41,14 +46,14 @@ func build(view:Node3D,leave:Callable):
 	ruler.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	ruler.gui_input.connect(pick_distance)
 	ruler.draw.connect(draw_ruler)
-	var reticle=Control.new()
+	reticle=Control.new()
 	put(self,reticle,700,420,40,40)
 	reticle.draw.connect(func():
 		for axis in [Vector2.RIGHT,Vector2.DOWN]:
 			reticle.draw_line(Vector2(20,20)+axis*8.,Vector2(20,20)+axis*18.,Color("bce7e5aa"),1.,true)
 			reticle.draw_line(Vector2(20,20)-axis*8.,Vector2(20,20)-axis*18.,Color("bce7e5aa"),1.,true))
 	reticle.queue_redraw()
-	label(self,"Molette  ·  Zoom     Glisser  ·  Pivoter     Clic  ·  Cibler",25,598,1390,32,15,PALE,false,1)
+	instructions=label(self,"Molette  ·  Zoom     Glisser  ·  Pivoter     Clic  ·  Cibler",25,598,1390,32,15,PALE,false,1)
 	update()
 
 func update():
@@ -58,7 +63,9 @@ func update():
 			catalogue.append(entry)
 	catalogue.sort_custom(func(a,b): return a.distance_m<b.distance_m)
 	if not selected.is_empty() and not catalogue.has(selected): selected={}
-	zoom_label.text="×"+("%.1f" % space.observation_zoom).trim_suffix(".0")
+	close_button.disabled=selected.is_empty()
+	close_button.text="Télescope" if is_instance_valid(close_view) else "Exploration 3D"
+	zoom_label.text="×"+("%.1f" % (1.75/close_view.distance if is_instance_valid(close_view) else space.observation_zoom)).trim_suffix(".0")
 	previous.disabled=catalogue.is_empty()
 	following.disabled=catalogue.is_empty()
 	if selected.is_empty():
@@ -72,8 +79,11 @@ func update():
 
 func select(entry:Dictionary):
 	if entry.is_empty(): return
+	var was_close:=is_instance_valid(close_view)
+	if was_close: exit_close()
 	selected=entry
 	space.focus_observation(entry.direction)
+	if was_close: enter_close()
 	update()
 
 func cycle(step:int):
@@ -84,12 +94,42 @@ func cycle(step:int):
 	select(catalogue[posmod(index+step,catalogue.size())])
 
 func zoom_by(factor:float):
+	if is_instance_valid(close_view):
+		close_view.zoom(factor)
+		update()
+		return
+	if not selected.is_empty() and space.observation_zoom*factor>=8.:
+		enter_close()
+		return
 	if not selected.is_empty() and catalogue.has(selected):
 		space.focus_observation(selected.direction)
 	space.zoom_observation(factor)
 	update()
 
+func toggle_close():
+	if is_instance_valid(close_view): exit_close()
+	elif not selected.is_empty(): enter_close()
+	update()
+
+func enter_close():
+	if selected.is_empty() or is_instance_valid(close_view): return
+	close_view=preload("close_observation.gd").new()
+	put(self,close_view,25,105,1390,488)
+	close_view.build(space.rocks,selected.kind)
+	reticle.hide()
+	instructions.text="Reconstruction 3D   ·   Glisser pour tourner autour du corps   ·   Molette pour zoomer"
+	update()
+
+func exit_close():
+	if not is_instance_valid(close_view): return
+	remove_child(close_view)
+	close_view.queue_free()
+	close_view=null
+	reticle.show()
+	instructions.text="Molette  ·  Zoom     Glisser  ·  Pivoter     Clic  ·  Cibler"
+
 func overview():
+	exit_close()
 	selected={}
 	space.set_observation(true)
 	update()
