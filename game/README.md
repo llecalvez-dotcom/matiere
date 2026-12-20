@@ -1,8 +1,8 @@
-# MATIÈRE · Arche 0.16.0
+# MATIÈRE · Arche 0.17.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-16.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
+Ouvre `Matiere-Arche-17.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
@@ -165,3 +165,12 @@ Références : [Barnes & Hut, Nature 324, 446–449 (1986)](https://doi.org/10.1
 ## Cabine circulaire (0.16)
 
 La cabine a un diamètre de 10,9 m, avec une vitre circulaire continue à 360°, sans montant intermédiaire. Les stations occupent la périphérie et le centre est réservé aux déplacements à pied. La marche est limitée à un rayon de 2,85 m pour maintenir une distance suffisante des machines. Les interactions de la cabine sont calculées depuis la position réelle du joueur. Le point de vue du télescope reste centré sur l’Arche ; la position du joueur est conservée au retour. Les positions célestes compressées corrigent la parallaxe de la caméra en déplacement. Les machines utilisent des socles distincts et les assemblages en billes sont conservés.
+
+
+## Systèmes planétaires (0.17)
+
+Une fois la gravitation connue, jusqu’à quatre représentants stellaires par classe spectrale peuvent accueillir un système planétaire. Les planètes et satellites proviennent exclusivement des objets effectivement lancés ; le regroupement des représentants existants ne change aucune quantité du registre. Lors d’un déploiement, les corps admissibles peuvent recevoir des conditions orbitales liées, avec une énergie mécanique négative, des orbites quasi coplanaires et faiblement excentriques, et une séparation d’au moins quatre rayons de Hill mutuels entre leurs extrêmes radiaux. Les satellites progrades sont placés à l’intérieur de 30 % du rayon de Hill de leur planète, à distance du corps central. La perte de masse stellaire est représentée par un élargissement adiabatique des orbites.
+
+La vue « Systèmes » dans l’observatoire permet de parcourir les systèmes construits, d’examiner les trajectoires, de cliquer sur une planète pour observer ses satellites et de remonter vers son astre parent. L’horloge orbitale est accélérée à l’échelle de chaque système ; les périodes relatives entre planètes sont conservées et les périodes physiques sont affichées. Les distances du diagramme sont compressées, les diamètres agrandis pour la lisibilité et les phases lumineuses suivent la direction de l’étoile. Ce sont des systèmes reconstruits à partir des représentants de la partie, dont certains portent des noms historiques. Ils ne reproduisent pas les configurations particulières des objets historiques. Les trajectoires gérées restent képlériennes et le calcul des perturbations multi-corps demeure réservé à une population distincte ; les instabilités chaotiques et les explosions stellaires impulsives ne sont pas résolues dans ces systèmes.
+
+La vérification `tests/planetary_systems.gd` vérifie les orbites hiérarchiques, la stabilité géométrique de Hill, les périodes, la vitesse d’observation, la sélection d’un corps et la restauration de la sauvegarde. Références : [NASA, lois de Kepler](https://science.nasa.gov/solar-system/orbits-and-keplers-laws/), [Gladman, 1993](https://www.sciencedirect.com/science/article/pii/S0019103583711693), [Domingos et al., 2006](https://doi.org/10.1111/j.1365-2966.2006.11104.x).

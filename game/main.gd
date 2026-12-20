@@ -16,7 +16,7 @@ const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
 const Atlas = preload("atlas_data.gd")
 const AtlasArt = preload("atlas_art.gd")
-const SAVE_PATH="user://arche-16.json"
+const SAVE_PATH="user://arche-17.json"
 var save_path := SAVE_PATH
 var skip_menu:=false
 var menu:Control
@@ -839,6 +839,7 @@ func close_dialog():
 		universe_map.hide()
 		universe_map=null
 	if is_instance_valid(observatory):
+		observatory.exit_close()
 		observatory.hide()
 		observatory=null
 		space.set_observation(false)
@@ -1302,8 +1303,9 @@ func observation_input(event,key:bool):
 				origin=event.position
 			elif not event.pressed and dragging:
 				dragging=false
-				if not moved and event.button_index==MOUSE_BUTTON_LEFT and not is_instance_valid(observatory.close_view):
-					observatory.select(space.rocks.inspect_at(event.position,space.camera))
+				if not moved and event.button_index==MOUSE_BUTTON_LEFT:
+					if is_instance_valid(observatory.close_view): observatory.click_close(event.position)
+					else: observatory.select(space.rocks.inspect_at(event.position,space.camera))
 	elif event is InputEventMouseMotion and dragging:
 		if moved or origin.distance_to(event.position)>4.:
 			moved=true

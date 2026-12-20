@@ -42,3 +42,10 @@ static func elliptical_position(parent:Vector3,initial:Vector3,axis:Vector3,mu:f
 	var radial:=initial.normalized()
 	var tangent:=axis.cross(radial).normalized()
 	return parent+radial*a*(cos(anomaly)-eccentricity)+tangent*a*sqrt(1.-eccentricity*eccentricity)*sin(anomaly)
+
+
+static func period(semi_major:float,mu:float)->float:
+	return TAU*sqrt(pow(semi_major,3.)/mu) if mu>0. and semi_major>0. else 0.
+
+static func hill_radius(periapsis:float,child_mass:float,parent_mass:float)->float:
+	return periapsis*pow(child_mass/(3.*parent_mass),1./3.) if parent_mass>0. else 0.

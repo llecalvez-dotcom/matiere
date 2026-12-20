@@ -6,6 +6,8 @@ uniform sampler2D regolith : repeat_enable, filter_linear_mipmap;
 uniform float seed_shift;
 uniform bool studio = false;
 uniform bool close_detail = false;
+uniform bool orbital_lighting=false;
+uniform vec3 orbital_light=vec3(-.84,.71,.34);
 uniform vec3 tint : source_color;
 varying vec3 local;
 varying vec3 norm;
@@ -37,13 +39,14 @@ void fragment() {
 	vec3 tx=cross(dy,n),ty=cross(n,dx);
 	vec3 bump=(dFdx(height)*tx+dFdy(height)*ty)/max(abs(dot(dx,tx)),.000000001);
 	n=normalize(n-clamp(bump,vec3(-1),vec3(1)));
-	vec3 l=normalize(vec3(-.84,.71,.34));
+	vec3 l=normalize(orbital_lighting?orbital_light:vec3(-.84,.71,.34));
 	float diffuse=max(dot(n,l),0.);
 	float scatter=pow(max(0.,dot(n,normalize(vec3(.8,-.4,-.54)))),2.);
 	float grain_value=clamp(.65+1.48*(dust-.45)+.89*(grit-.45),.09,1.3);
 	if(close_detail) grain_value*=.78+.30*micro+.21*pores;
 	vec3 lighting=vec3(.043,.055,.077)+diffuse*vec3(1.46,1.38,1.23)+scatter*vec3(.28,.44,.62);
-	if(studio){
+	if(orbital_lighting) lighting+=vec3(.16,.18,.20);
+	if(studio && !orbital_lighting){
 		float facing=max(dot(n,normalize(CAMERA_POSITION_WORLD-pos)),0.);
 		lighting=vec3(.27,.29,.31)+facing*vec3(.85,.89,.92)+diffuse*.45;
 	}

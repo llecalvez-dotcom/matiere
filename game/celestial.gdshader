@@ -5,6 +5,8 @@ uniform float assembly_center = 0.;
 uniform vec3 tint : source_color;
 uniform int kind = 4;
 uniform bool close_detail = false;
+uniform bool orbital_lighting=false;
+uniform vec3 orbital_light=vec3(-.72,.6,.54);
 uniform sampler2D regolith : filter_linear_mipmap,repeat_enable;
 varying vec3 local;
 varying float assembly_world_y;
@@ -16,9 +18,11 @@ void fragment(){
 	float n=texture(regolith,UV*3.).r;
 	float fine=texture(regolith,UV*13.).r;
 	if(close_detail) fine=mix(fine,texture(regolith,UV*70.).r,.45);
-	float s=dot(normalize(NORMAL),normalize(vec3(-.72,.6,.54)));
+	vec3 light_dir=orbital_lighting?normalize((VIEW_MATRIX*vec4(orbital_light,0.)).xyz):normalize(vec3(-.72,.6,.54));
+	float s=dot(normalize(NORMAL),light_dir);
 	float light=.04+.96*max(0.,s);
 	if(close_detail) light=.30+.70*max(0.,s);
+	if(orbital_lighting) light=.20+.80*max(0.,s);
 	float limb=pow(1.-clamp(abs(dot(normalize(NORMAL),normalize(VIEW))),0.,1.),4.);
 	if(kind==4){
 		float land=smoothstep(.47,.53,n+.12*(fine-.5));

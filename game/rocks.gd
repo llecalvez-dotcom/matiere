@@ -309,6 +309,7 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 	catalogue_revision+=1
 	if distance_m<120.: collision_entries.append(entry)
 	if not faint: detailed_sky.append(entry)
+	if gravity_active and not saved.get("sky",false): try_system_deployment(entry)
 	if gravity_active and not faint: attempt_orbit(entry)
 	update_projection(entry,true)
 	if Stellar.is_star(kind):
@@ -320,7 +321,7 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 		entry.factory=true
 		factory_regions[kind]=entry
 	index_entry(entry)
-	if faint and not entry.get("gravity_tracked",false): add_faint(entry)
+	if faint and not entry.get("gravity_tracked",false) and not entry.get("orbit",false): add_faint(entry)
 	elif faint:
 		entry.faint=true
 		promote_detail(entry)
@@ -408,6 +409,14 @@ var metadata_cursor:=0
 var nearby_collisions:Array=[]
 var collision_tick:=0.
 const INTERACTIONS_PER_FRAME=12
+const MAX_PLANETARY_SYSTEMS=16
+const MAX_STARS_PER_CLASS=4
+const MAX_PLANETS_PER_STAR=4
+const MAX_MOONS_PER_PLANET=2
+var system_tick:=0.
+var managed_children:Dictionary={}
+var system_signature:=""
+var system_pending:=true
 var gravity_parents:Array=[]
 var gravity_parent_counts:Dictionary={}
 var orbit_counts:Dictionary={}
@@ -733,7 +742,7 @@ func cache_layout_record(entry:Dictionary):
 	if entry.get("orbit",false):
 		var initial:Vector3=entry.orbit_initial
 		var axis:Vector3=entry.orbit_axis
-		orbital={"parent_kind":entry.orbit_parent.kind,"parent_slot":entry.orbit_parent.slot,"initial":[initial.x,initial.y,initial.z],"axis":[axis.x,axis.y,axis.z],"mu":entry.orbit_mu,"start":entry.orbit_start,"eccentricity":entry.get("orbit_eccentricity",0.)}
+		orbital={"parent_kind":entry.orbit_parent.kind,"parent_slot":entry.orbit_parent.slot,"initial":[initial.x,initial.y,initial.z],"axis":[axis.x,axis.y,axis.z],"mu":entry.orbit_mu,"start":entry.orbit_start,"eccentricity":entry.get("orbit_eccentricity",0.),"system":entry.get("system_orbit",false),"time_scale":entry.get("orbit_time_scale",0.)}
 	var interaction:Dictionary={}
 	if entry.get("gravity_tracked",false):
 		var displacement:Vector3=entry.gravity_offset
@@ -775,6 +784,9 @@ func restore_layout(layout:Array):
 		body.orbit_mu=float(data.mu)
 		body.orbit_start=float(data.start)
 		body.orbit_eccentricity=float(data.eccentricity)
+		body.system_orbit=bool(data.get("system",false))
+		body.orbit_time_scale=float(data.get("time_scale",0.))
+		if body.system_orbit: register_system_child(body)
 		orbits.append(body)
 		orbit_counts[body.kind]=int(orbit_counts.get(body.kind,0))+1
 		if body.get("faint",false): promote_detail(body)
@@ -940,6 +952,10 @@ func clear_all():
 	nearby_collisions.clear()
 	collision_tick=0.
 	gravity_tick=0.
+	system_tick=0.
+	managed_children.clear()
+	system_signature=""
+	system_pending=true
 	gravity_updates=0
 	gravity_parents.clear()
 	gravity_parent_counts.clear()
@@ -983,10 +999,212 @@ func enable_physics(inertia:bool,gravity:bool,kepler:=false,angular:=false,radia
 		faint_dirty=true
 	if gravity and not gravity_active:
 		gravity_active=true
+		form_planetary_systems()
 		# When this law is unlocked, initialise a small population from each class.
 		# Thousands of unresolved representatives keep inexpensive free trajectories.
 		for entry in objects:
 			if entry.kind<=6 and int(orbit_counts.get(entry.kind,0))<24: attempt_orbit(entry)
+
+func orbit_clock(entry:Dictionary)->float:
+	var scale:float=entry.get("orbit_time_scale",0.)
+	if scale>0.: return scale
+	return 86400. if entry.orbit_parent.kind>=4 else 30.
+
+func orbit_period(entry:Dictionary)->float:
+	if not entry.get("orbit",false): return 0.
+	return Physics.period(entry.orbit_initial.length()/(1.-float(entry.orbit_eccentricity)),entry.orbit_mu)
+
+func register_system_child(child:Dictionary):
+	var id:int=child.orbit_parent.render_id
+	if not managed_children.has(id): managed_children[id]=[]
+	managed_children[id].append(child)
+
+func orbit_children(parent:Dictionary,managed_only:=false,settled_only:=true)->Array:
+	var children:Array=[]
+	var source:Array=managed_children.get(parent.render_id,[]) if managed_only else orbits
+	for child in source:
+		if child.orbit_parent.render_id==parent.render_id and (child.settled or not settled_only): children.append(child)
+	children.sort_custom(func(a,b): return orbit_period(a)<orbit_period(b))
+	return children
+
+func system_stars()->Array:
+	var result:Array=[]
+	for parent in gravity_parents:
+		if not Stellar.is_star(parent.kind) or not parent.settled: continue
+		if not orbit_children(parent,true).is_empty(): result.append(parent)
+	result.sort_custom(func(a,b): return a.slot*4+a.kind<b.slot*4+b.kind)
+	return result
+
+func system_candidates()->Array:
+	var stars:Array=[]
+	for parent in gravity_parents:
+		if Stellar.is_star(parent.kind) and parent.settled: stars.append(parent)
+	stars.sort_custom(func(a,b): return a.slot*4+a.kind<b.slot*4+b.kind)
+	var sampled:Array=[]
+	var per_class:Dictionary={}
+	for star in stars:
+		if sampled.size()>=MAX_PLANETARY_SYSTEMS: break
+		if int(per_class.get(star.kind,0))>=MAX_STARS_PER_CLASS: continue
+		per_class[star.kind]=int(per_class.get(star.kind,0))+1
+		sampled.append(star)
+	return sampled
+
+func planetary_plane(parent:Dictionary)->Vector3:
+	if parent.get("system_orbit",false): return parent.orbit_axis
+	return Vector3(.20*sin(parent.slot*1.1+parent.kind),1.,.24*cos(parent.slot*.7+parent.kind)).normalized()
+
+func star_radius(parent:Dictionary,index:int)->float:
+	var scale:=pow(representative_mass(parent)/1.98847e30,1./3.)
+	return maxf(parent.diameter_m*8.,Astro.AU*.55*scale)*pow(2.15,index)
+
+func moon_radius(parent:Dictionary,index:int)->float:
+	var radius:float=parent.diameter_m*.5
+	var desired:=radius*(16.+index*15.)
+	if parent.get("system_orbit",false) and Stellar.is_star(parent.orbit_parent.kind):
+		var hill:=Physics.hill_radius(parent.orbit_initial.length(),representative_mass(parent),representative_mass(parent.orbit_parent))
+		var limit:=hill*.30
+		if limit<radius*(7.+index*6.): return 0.
+		desired=minf(desired,limit/(1.15 if index==0 else 1.))
+	return desired
+
+func choose_system_parent(entry:Dictionary)->Dictionary:
+	var candidates:Array=[]
+	if entry.kind in [4,5,6]: candidates=system_candidates()
+	elif entry.kind==3:
+		for parent in gravity_parents:
+			if parent.kind in [4,5,6] and parent.settled and parent.get("system_orbit",false): candidates.append(parent)
+	else: return {}
+	var best:Dictionary={}
+	var best_priority:=-100
+	for parent in candidates:
+		var children:=orbit_children(parent,true,false)
+		var limit:=MAX_MOONS_PER_PLANET if entry.kind==3 else MAX_PLANETS_PER_STAR
+		if children.size()>=limit: continue
+		var priority:=-children.size() if entry.kind==3 else (children.size() if children.size()<3 else -1)
+		if priority<=best_priority: continue
+		if entry.kind==3:
+			var radius:=moon_radius(parent,children.size())
+			if radius<=0.: continue
+			if not children.is_empty() and radius<children[-1].orbit_initial.length()/(1.-children[-1].orbit_eccentricity)*1.5: continue
+		else:
+			var same_family:=0
+			for child in children:
+				if child.kind==entry.kind: same_family+=1
+			if same_family>0 and children.size()<3: continue
+		best=parent
+		best_priority=priority
+	return best
+
+func try_system_deployment(entry:Dictionary)->bool:
+	if not gravity_active or entry.get("system_orbit",false) or not entry.kind in [3,4,5,6]: return false
+	var parent:=choose_system_parent(entry)
+	return assign_system_orbit(entry,parent) if not parent.is_empty() else false
+
+func assign_system_orbit(entry:Dictionary,parent:Dictionary)->bool:
+	var children:=orbit_children(parent,true,false)
+	var moon:bool=entry.kind==3
+	var index:=children.size()
+	var limit:=MAX_MOONS_PER_PLANET if moon else MAX_PLANETS_PER_STAR
+	if index>=limit: return false
+	var radius:=moon_radius(parent,index) if moon else star_radius(parent,index)
+	if radius<=0.: return false
+	var eccentricity:=.015+float(posmod(entry.slot,5))*.012 if kepler_active else 0.
+	if not moon and not children.is_empty():
+		var previous:Dictionary=children[-1]
+		var previous_a:float=previous.orbit_initial.length()/(1.-previous.orbit_eccentricity)
+		# Four mutual Hill radii between the radial extrema: conservative
+		# separation for the nearly coplanar, low-eccentricity systems we construct.
+		var twice_hill_ratio:=2.*pow((representative_mass(previous)+representative_mass(entry))/(3.*representative_mass(parent)),1./3.)
+		var denominator:=1.-eccentricity-twice_hill_ratio
+		if denominator<=0.: return false
+		radius=maxf(radius,previous_a*(1.+previous.orbit_eccentricity+twice_hill_ratio)/denominator*1.03)
+	var axis:=planetary_plane(parent)
+	var radial:=axis.cross(Vector3.RIGHT).normalized()
+	if radial.length_squared()<.01: radial=axis.cross(Vector3.FORWARD).normalized()
+	var phase:=float(posmod(entry.slot*7+entry.kind*3,31))*TAU/31.
+	var initial:=radial.rotated(axis,phase)*radius*(1.-eccentricity)
+	var mass:=representative_mass(parent)
+	# Check the actual Keplerian initial conditions, rather than snapping to
+	# arbitrary radii. For moons the 30% Hill limit keeps prograde tracks inside
+	# the region dominated by the planet; successive planetary radii are spaced.
+	var speed:=sqrt(Physics.G*mass*(1.+eccentricity)/initial.length())
+	if Physics.specific_energy(mass,initial.length(),speed)>=0.: return false
+	if entry.get("orbit",false):
+		orbits.erase(entry)
+		orbit_counts[entry.kind]=maxi(0,int(orbit_counts.get(entry.kind,0))-1)
+	if entry.get("gravity_tracked",false):
+		gravity_targets.erase(entry)
+		entry.gravity_tracked=false
+	entry.gravity_offset=Vector3.ZERO
+	entry.gravity_velocity=Vector3.ZERO
+	entry.orbit=true
+	entry.system_orbit=true
+	entry.escaping=false
+	entry.orbit_parent=parent
+	entry.orbit_initial=initial
+	entry.orbit_axis=axis
+	entry.orbit_mu=Physics.G*mass
+	entry.orbit_start=navigation.time
+	entry.orbit_eccentricity=eccentricity
+	var outer:=moon_radius(parent,MAX_MOONS_PER_PLANET-1) if moon else star_radius(parent,MAX_PLANETS_PER_STAR-1)
+	entry.orbit_time_scale=maxf(86400.,Physics.period(maxf(radius,outer) if moon else outer,entry.orbit_mu)/(18. if moon else 48.))
+	parent["has_orbiters"]=true
+	register_system_child(entry)
+	orbits.append(entry)
+	orbit_counts[entry.kind]=int(orbit_counts.get(entry.kind,0))+1
+	if entry.get("faint",false): promote_detail(entry)
+	cache_layout_record(entry)
+	catalogue_revision+=1
+	return true
+
+func form_planetary_systems():
+	if not gravity_active: return
+	# The roster is limited to already launched representatives. No moons or
+	# planets are fabricated by this process and every original quantity remains.
+	var stars:=system_candidates()
+	if stars.is_empty(): return
+	var signature_parts:=PackedStringArray()
+	for parent in gravity_parents:
+		if parent.settled and parent.kind>=3 and parent.kind<=10: signature_parts.append(str(parent.render_id))
+	var signature:=",".join(signature_parts)
+	if not system_pending and signature==system_signature: return
+	system_signature=signature
+	system_pending=false
+	var pools:Dictionary={3:[],4:[],5:[],6:[]}
+	for entry in gravity_parents:
+		if pools.has(entry.kind) and entry.settled and not entry.get("system_orbit",false): pools[entry.kind].append(entry)
+	# Round-robin across families, so rocky bodies do not fill all the systems
+	# before giant planets and satellites have a chance to join.
+	var budget:=12
+	for round_index in 32:
+		var attempted:=false
+		for family in [4,5,6,3]:
+			if budget<=0:
+				system_pending=true
+				return
+			var candidates:Array=pools[family]
+			if round_index>=candidates.size(): continue
+			attempted=true
+			if try_system_deployment(candidates[round_index]):
+				budget-=1
+				system_pending=true
+		if not attempted: break
+
+func update_system_masses():
+	# Approximate slow stellar mass loss as adiabatic orbit expansion (a*M
+	# approximately constant), preserving the phase and the assigned planet.
+	# The accelerated system view does not resolve an impulsive supernova shock.
+	for entry in orbits:
+		if not entry.get("system_orbit",false) or not Stellar.is_star(entry.orbit_parent.kind): continue
+		var new_mu:=Physics.G*representative_mass(entry.orbit_parent)
+		var previous:float=entry.orbit_mu
+		if absf(new_mu/previous-1.)<.005: continue
+		var period:=orbit_period(entry)
+		var fraction:=fposmod((navigation.time-entry.orbit_start)*orbit_clock(entry),period)/period
+		entry.orbit_initial*=previous/new_mu
+		entry.orbit_mu=new_mu
+		entry.orbit_start=navigation.time-fraction*orbit_period(entry)/orbit_clock(entry)
+		cache_layout_record(entry)
 
 func free_position(entry:Dictionary)->Vector3:
 	var base:Vector3=entry.origin_direction*entry.origin_distance
@@ -1035,7 +1253,7 @@ func physical_position(entry:Dictionary)->Vector3:
 func reference_position(entry:Dictionary)->Vector3:
 	if entry.get("orbit",false):
 		# Use an accelerated astronomical clock for planetary periods so motion remains observable.
-		var time_scale:=86400. if entry.orbit_parent.kind>=4 else 30.
+		var time_scale:float=orbit_clock(entry)
 		return Physics.elliptical_position(physical_position(entry.orbit_parent),entry.orbit_initial,entry.orbit_axis,entry.orbit_mu,(navigation.time-entry.orbit_start)*time_scale,entry.get("orbit_eccentricity",0.))
 	return free_position(entry)
 
@@ -1131,7 +1349,7 @@ func select_gravity_targets():
 		if entry.kind>=15: cosmic_total+=1
 	for entry in candidates:
 		if added>=12 or gravity_targets.size()>=INTERACTION_LIMIT: break
-		if not entry.settled or entry.kind==14 or entry.get("gravity_tracked",false): continue
+		if not entry.settled or entry.kind==14 or entry.get("gravity_tracked",false) or entry.get("system_orbit",false): continue
 		if entry.kind<15 and gravity_targets.size()-cosmic_total>=INTERACTION_LIMIT-16: continue
 		if entry.kind>=15 and cosmic_total>=16: continue
 		if entry.get("orbit",false) and orbit_total>=INTERACTION_LIMIT/2: continue
@@ -1168,6 +1386,11 @@ func perturbation_acceleration(entry:Dictionary,base:Vector3,offset:Vector3)->Ve
 
 func advance_gravity(dt:float):
 	if not gravity_active: return
+	system_tick+=dt
+	if system_tick>=2.:
+		system_tick=0.
+		form_planetary_systems()
+		update_system_masses()
 	gravity_tick+=dt
 	if gravity_tick>=FIELD_INTERVAL or gravity_tree.source_count==0:
 		gravity_field_time+=gravity_tick

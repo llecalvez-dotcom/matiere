@@ -31,7 +31,7 @@ func build(resume:bool,start:Callable,quit_game:Callable):
 	exit.add_theme_stylebox_override("hover",box(Color("355567"),Color("90bbc8"),12))
 	for status in ["font_color","font_hover_color","font_pressed_color"]:
 		exit.add_theme_color_override(status,pale)
-	label(self,"Prototype 0.16   ·   macOS",90,804,600,39,15,muted)
+	label(self,"Prototype 0.17   ·   macOS",90,804,600,39,15,muted)
 
 
 func _process(dt):

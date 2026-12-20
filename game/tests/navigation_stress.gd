@@ -44,6 +44,16 @@ func run():
 	var fps:=float(Engine.get_frames_drawn()-first_frame)/elapsed
 	assert(game.space.rocks.navigation.position.distance_to(initial)>1.)
 	print("Rendu réel : ",game.space.rocks.objects.size()," positions, moyenne ",roundf(fps)," images/s sur ",elapsed," s, orbites ",game.space.rocks.orbits.size(),", sources ",game.space.rocks.gravity_tree.source_count,", interactions ",game.space.rocks.gravity_targets.size())
+	if args.has("--systems"):
+		var stars:Array=game.space.rocks.system_stars()
+		var planets:=0
+		var moons:=0
+		for star in stars:
+			for planet in game.space.rocks.orbit_children(star,true):
+				planets+=1
+				moons+=game.space.rocks.orbit_children(planet,true).size()
+		print("Systèmes réels : ",stars.size()," étoiles, ",planets," planètes, ",moons," satellites")
+		assert(not stars.is_empty() and planets>0 and moons>0)
 	for i in game.state.credited.size():
 		assert(game.state.credited[i]==preload("res://campaign.gd").plus(preload("res://campaign.gd").plus(game.state.manual_sent[i],game.state.automatic_sent[i]),game.state.legacy_sent[i]))
 	await RenderingServer.frame_post_draw
@@ -58,6 +68,29 @@ func run():
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche14-carte.png"))
 	game.close_dialog()
+	if args.has("--systems"):
+		game.toggle_observatory()
+		game.observatory.cycle_system()
+		assert(game.observatory.close_mode=="system")
+		var preview=game.observatory.close_view
+		var orbit_before:Vector3=preview.model_entries[0].node.position
+		var view_started:=Time.get_ticks_msec()
+		var view_frames:=Engine.get_frames_drawn()
+		await create_timer(3.).timeout
+		assert(preview.model_entries[0].node.position.distance_to(orbit_before)>.05)
+		print("Vue orbitale : ",roundf(float(Engine.get_frames_drawn()-view_frames)*1000./float(Time.get_ticks_msec()-view_started))," images/s, déplacement visible")
+		await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche17-systeme-reel.png"))
+		var selected_star:Dictionary=game.observatory.selected
+		for planet in game.space.rocks.orbit_children(selected_star,true):
+			if game.space.rocks.orbit_children(planet,true).is_empty(): continue
+			game.observatory.select(planet)
+			await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche17-satellite-reel.png"))
+			break
+		game.close_dialog()
 	game.save(true)
 	game.queue_free()
 	await process_frame

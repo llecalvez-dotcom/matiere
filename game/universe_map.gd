@@ -244,4 +244,6 @@ func refresh_selection():
 		var parent_name:String=parent.landmark if parent.landmark!="" else C.NAMES[parent.kind]
 		detail.text+="\nOrbite autour de "+parent_name
 	if selected.get("gravity_tracked",false): detail.text+="\nPerturbations gravitationnelles actives"
+	var children:Array=rocks.orbit_children(selected,true)
+	if not children.is_empty(): detail.text+="\nSystème : %d corps en orbite" % children.size()
 	observe_button.disabled=false
