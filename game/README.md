@@ -1,12 +1,12 @@
-# MATIÈRE · Arche 0.15.0
+# MATIÈRE · Arche 0.16.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-15.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
+Ouvre `Matiere-Arche-16.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
-Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner, Tab sélectionne la machine suivante, B revient à la baie et Échap ouvre les réglages ou ferme un panneau.
+Utilise ZQSD (ou WASD sur un clavier QWERTY) pour marcher. Glisse ou utilise les flèches pour tourner. Tab oriente vers la machine suivante, B revient à la baie, O ouvre l’observatoire et Échap ouvre les réglages ou ferme un panneau.
 
 - **Matière** collecte des unités par clic après la création du premier atome.
 - **Laboratoire** permet de découvrir les plans et les lois physiques. Le collecteur et les améliorations de fonderie sont ensuite construits en matière à leur emplacement.
@@ -16,7 +16,7 @@ Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner,
 
 ## Déplacement d’Arche et déploiement automatique
 
-Arche se déplace en permanence après la traversée. La trajectoire est incurvée dans le nuage local, avec correction de proximité pour éviter les débris. La vitesse et le cap évoluent continuellement. Le joueur reste dans le poste de pilotage et peut tourner sur lui-même. Les distances physiques des corps proches sont recalculées depuis la position du vaisseau et projetées avec leur diamètre réel. Les objets astronomiquement éloignés changent de direction avec le cap d’Arche ; leur parallaxe de translation locale est négligeable. Les positions physiques d’origine, la position du vaisseau, son parcours et sa vitesse sont sauvegardés. Les points lointains se déplacent sur le GPU pour limiter les coûts de rendu.
+Arche se déplace en permanence après la traversée. La trajectoire est incurvée dans le nuage local, avec correction de proximité pour éviter les débris. La vitesse et le cap évoluent continuellement. Le joueur peut marcher dans le poste de pilotage et regarder dans toutes les directions. Les distances physiques des corps proches sont recalculées depuis la position du vaisseau et projetées avec leur diamètre réel. Les objets astronomiquement éloignés changent de direction avec le cap d’Arche ; leur parallaxe de translation locale est négligeable. Les positions physiques d’origine, la position du vaisseau, son parcours et sa vitesse sont sauvegardés. Les points lointains se déplacent sur le GPU pour limiter les coûts de rendu.
 
 Le canon est réservé à la Fonderie manuelle. Les automates utilisent douze ouvertures distribuées sur le pourtour et près des extrémités verticales du vaisseau. Les lots automatiques partent de ces ouvertures de façon progressive, avec une traînée lumineuse courte. Les objets de grandes dimensions se matérialisent graduellement au cours de leur déploiement, puis atteignent leur échelle apparente à la distance attribuée. Les très grandes populations sont décrites par des représentants et des livraisons visuelles groupées ; les compteurs restent exacts. La circulation des automates se poursuit pendant une salve manuelle et n’utilise aucun élément du mécanisme du canon.
 
@@ -50,7 +50,7 @@ Source scientifique du principe de lentille et de l’asymétrie lumineuse : [NA
 
 ## Observatoire et direction artistique
 
-La façade vitrée donne accès au bouton Observer l’univers (touche Z). La molette, le pincement du pavé tactile et les boutons − et + règlent le grossissement optique de ×1 à ×64. Glisse pour orienter le télescope. Clique sur un corps, sur sa position dans la règle logarithmique du bas ou parcours les objets par distance avec les flèches du panneau (Tab et Maj+Tab). Vue large recentre la baie et B revient dans le laboratoire. Le cadrage conserve le point de vue du vaisseau et le rapport entre le diamètre et la distance physique. Sélectionne un corps, puis Exploration 3D (E), ou augmente le zoom au-delà de ×8. La caméra orbitale permet d’observer le modèle rapproché sous tous les angles, avec davantage de relief et de détails. Les nébuleuses et galaxies sont reconstruites en volume.
+La façade vitrée donne accès au bouton Observer l’univers (touche O). La molette, le pincement du pavé tactile et les boutons − et + règlent le grossissement optique de ×1 à ×64. Glisse pour orienter le télescope. Clique sur un corps, sur sa position dans la règle logarithmique du bas ou parcours les objets par distance avec les flèches du panneau (Tab et Maj+Tab). Vue large recentre la baie et B revient dans le laboratoire. Le cadrage conserve le point de vue du vaisseau et le rapport entre le diamètre et la distance physique. Sélectionne un corps, puis Exploration 3D (E), ou augmente le zoom au-delà de ×8. La caméra orbitale permet d’observer le modèle rapproché sous tous les angles, avec davantage de relief et de détails. Les nébuleuses et galaxies sont reconstruites en volume.
 
 Chaque corps visible réserve un disque angulaire conservateur avec une marge de séparation. Les nouveaux corps sont répartis autour du vaisseau et, si nécessaire, déployés plus loin pour que les silhouettes restent distinctes. Les distances, orientations et quantités des représentations sont sauvegardées dans la version 0.8. Les représentations historiques restent présentes lors des nouvelles salves. Au chargement, les populations absentes des anciennes sauvegardes visuelles sont reconstruites par groupes. La sauvegarde 0.11 est reprise automatiquement. Les compteurs de campagne conservent leur précision indépendamment des représentations visuelles.
 
@@ -160,3 +160,8 @@ Le champ est reconstruit toutes les 0,35 secondes de jeu. Douze représentants s
 Le laboratoire est un bureau physique à l’arrière, avec plans et feuilles de physique sur un panneau, des feuilles posées sur le bureau, un microscope affichant les échantillons des familles découvertes et une lampe à interrupteur. Chaque feuille de recherche comporte un schéma, un coût et un bouton de validation. Les gestes de recherche et construction gardent les mêmes prérequis que la version précédente.
 
 Références : [Barnes & Hut, Nature 324, 446–449 (1986)](https://doi.org/10.1038/324446a0), [Dehnen & Read, N-body simulations of gravitational dynamics (2011)](https://arxiv.org/abs/1105.1082), [Trajectoires des particules autour de Bennu](https://doi.org/10.1029/2019JE006363).
+
+
+## Cabine circulaire (0.16)
+
+La cabine a un diamètre de 10,9 m, avec une vitre circulaire continue à 360°, sans montant intermédiaire. Les stations occupent la périphérie et le centre est réservé aux déplacements à pied. La marche est limitée à un rayon de 2,85 m pour maintenir une distance suffisante des machines. Les interactions de la cabine sont calculées depuis la position réelle du joueur. Le point de vue du télescope reste centré sur l’Arche ; la position du joueur est conservée au retour. Les positions célestes compressées corrigent la parallaxe de la caméra en déplacement. Les machines utilisent des socles distincts et les assemblages en billes sont conservés.

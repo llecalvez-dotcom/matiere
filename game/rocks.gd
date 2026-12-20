@@ -412,6 +412,7 @@ var gravity_parents:Array=[]
 var gravity_parent_counts:Dictionary={}
 var orbit_counts:Dictionary={}
 var orbits:Array=[]
+var viewer_offset:=Vector3.ZERO
 var navigation_active:=false
 var navigation_revision:=0
 var navigation_tick:=0.
@@ -614,7 +615,7 @@ func trajectory(obj:Dictionary,t:float)->Vector3:
 	# Strong initial impulse, then a controlled arrival. The first tangent is the barrel axis.
 	var u:=1.-pow(1.-x,1.9)
 	var start:=MUZZLE
-	var end:Vector3=obj.direction*obj.render_depth if obj.direct else transfer_position()
+	var end:Vector3=render_position(obj) if obj.direct else transfer_position()
 	var a:=start+Launcher.AXIS*2.65
 	var b:=end+Vector3(0.,.31,1.8 if obj.direct else 3.1)
 	return start.bezier_interpolate(a,b,end,u)
@@ -790,7 +791,7 @@ func port_direction(index:int)->Vector3:
 func port_position(index:int)->Vector3:
 	var direction:=port_direction(index)
 	var height:=(-1.12 if index%2==0 else 1.24) if index<8 else direction.y*2.7
-	return Vector3(direction.x*4.28,height,direction.z*4.28)
+	return Vector3(direction.x*5.82,height,direction.z*5.82)
 
 func take_port()->int:
 	var index:=next_release_port
@@ -887,7 +888,7 @@ func update_auto_traffic(dt:float):
 		var u:=clampf(obj.age/obj.duration,0.,1.)
 		var start:=port_position(obj.release_port)
 		var out:=port_direction(obj.release_port)
-		var destination:Vector3=obj.direction*obj.render_depth
+		var destination:Vector3=render_position(obj)
 		var control_a:=start+out*5.
 		var control_b:=destination*.72+out*2.
 		# The body begins condensed near an exterior aperture and grows while
@@ -1241,6 +1242,10 @@ func update_comet_tail(entry:Dictionary):
 	entry.comet_tail.quaternion=Quaternion(Vector3.UP,direction)
 	entry.comet_tail.scale=Vector3.ONE*length
 
+func render_position(entry:Dictionary)->Vector3:
+	# Correct apparent parallax in logarithmically compressed astronomical space.
+	return entry.direction*entry.render_depth+viewer_offset*(1.-minf(1.,entry.render_depth/maxf(.25,entry.distance_m)))
+
 func update_projection(entry:Dictionary,move_body:bool):
 	var direction:Vector3=entry.origin_direction
 	var distance:float=entry.origin_distance
@@ -1257,7 +1262,7 @@ func update_projection(entry:Dictionary,move_body:bool):
 		entry.angular_radius=angular_radius(entry.diameter_m,distance,entry.size_factor)
 	entry.direction=navigation.world_to_ship(direction)
 	if move_body and is_instance_valid(entry.body):
-		entry.body.position=entry.direction*entry.render_depth
+		entry.body.position=render_position(entry)
 		entry.body.quaternion=Quaternion(Vector3.UP,-navigation.heading())*entry.origin_orientation
 		if angular_active and entry.kind<=6 and entry.settled: entry.body.quaternion*=Quaternion(Vector3(.4,.8,.2).normalized(),navigation.time*(.13 if entry.kind==0 else .035))
 		var visual_size:float=entry.scale*entry.size_factor
@@ -1270,6 +1275,7 @@ func update_projection(entry:Dictionary,move_body:bool):
 func apply_navigation_offset():
 	point_material.set_shader_parameter("ship_offset",navigation.position)
 	point_material.set_shader_parameter("ship_heading",navigation.heading())
+	point_material.set_shader_parameter("viewer_offset",viewer_offset)
 	navigation_revision+=1
 
 func restore_navigation(data:Dictionary):
@@ -1311,6 +1317,7 @@ func advance_navigation(dt:float):
 	advance_metadata()
 	point_material.set_shader_parameter("ship_offset",navigation.position)
 	point_material.set_shader_parameter("ship_heading",navigation.heading())
+	point_material.set_shader_parameter("viewer_offset",viewer_offset)
 	point_material.set_shader_parameter("motion_time",navigation.time if inertia_active else 0.)
 	point_material.set_shader_parameter("motion_epoch",motion_epoch)
 	var visible:=is_visible_in_tree()
@@ -1374,8 +1381,8 @@ func _process(dt):
 		var t:float=obj.age
 		if t>obj.duration and obj.body.visible and not is_instance_valid(obj.trail) and not is_instance_valid(obj.payload) and not is_instance_valid(obj.portal):
 			# Settled bodies are permanent, and require no trajectory updates.
-			if not obj.body.position.is_equal_approx(obj.direction*obj.render_depth):
-				obj.body.position=obj.direction*obj.render_depth
+			if not obj.body.position.is_equal_approx(render_position(obj)):
+				obj.body.position=render_position(obj)
 			obj.settled=true
 			catalogue_revision+=1
 			update_projection(obj,true)
@@ -1397,7 +1404,7 @@ func _process(dt):
 		else:
 			if is_instance_valid(obj.payload): obj.payload.hide()
 			# Physical scale is applied at astronomical distance, never to the compact payload.
-			obj.body.position=obj.direction*obj.render_depth
+			obj.body.position=render_position(obj)
 			obj.body.scale=Vector3.ONE*obj.scale*obj.size_factor
 			obj.body.visible=t>=FLIGHT_END+.10
 			obj.body.rotate_y(dt*(.08 if obj.kind<4 else .012))
@@ -1431,7 +1438,7 @@ func inspect_at(point:Vector2,camera:Camera3D) -> Dictionary:
 	var focal := 440./tan(deg_to_rad(camera.fov*.5))
 	for obj in objects:
 		if not entry_visible(obj): continue
-		var location:Vector3=obj.direction*obj.render_depth if obj.get("faint",false) else obj.body.global_position
+		var location:Vector3=render_position(obj) if obj.get("faint",false) else obj.body.global_position
 		var relative:Vector3 = camera.global_basis.inverse()*(location-camera.global_position)
 		if relative.z>=-.05: continue
 		var center := Vector2(720.+relative.x*focal/-relative.z,440.-relative.y*focal/-relative.z)

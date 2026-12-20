@@ -33,7 +33,13 @@ func run():
 	await create_timer(2.).timeout
 	var started:=Time.get_ticks_msec()
 	var first_frame:=Engine.get_frames_drawn()
-	await create_timer(5.).timeout
+	if args.has("--walk"):
+		while Time.get_ticks_msec()-started<5000:
+			var time:=float(Time.get_ticks_msec()-started)/1000.
+			game.space.walk(Vector2(cos(time*1.1),sin(time*1.1)),1./60.)
+			game.space.turn(.12,0.)
+			await process_frame
+	else: await create_timer(5.).timeout
 	var elapsed:=float(Time.get_ticks_msec()-started)/1000.
 	var fps:=float(Engine.get_frames_drawn()-first_frame)/elapsed
 	assert(game.space.rocks.navigation.position.distance_to(initial)>1.)

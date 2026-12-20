@@ -43,7 +43,38 @@ func run():
 	game.use_machine(61)
 	assert(game.dialog=="samples")
 	game.close_dialog()
-	await snapshot("arche15-bureau")
+	await snapshot("arche16-cabine")
+	var before_walk:Vector3=game.space.camera.position
+	assert(game.space.get_node("PanoramicWindow").mesh.radial_segments==256)
+	var movement_key:=InputEventKey.new()
+	movement_key.physical_keycode=KEY_W
+	movement_key.keycode=KEY_Z
+	movement_key.pressed=true
+	Input.parse_input_event(movement_key)
+	Input.flush_buffered_events()
+	await process_frame
+	game.cockpit_input(.2)
+	var release_key:InputEventKey=movement_key.duplicate()
+	release_key.pressed=false
+	Input.parse_input_event(release_key)
+	Input.flush_buffered_events()
+	assert(game.space.camera.position.distance_to(before_walk)>.2)
+	game.space.walk(Vector2(0.,-1.),.85)
+	assert(game.space.camera.position.distance_to(before_walk)>1.5)
+	assert(game.space.camera.position.length()<=game.space.WALK_RADIUS)
+	game.space.face_station(6)
+	game.space.turn(float(game.space.target)-game.space.yaw,0.)
+	var ray:Vector3=desk.to_global(Vector3(-.43,-.13,-.04))-game.space.camera.position
+	assert(game.space.lab_hit(ray)==60)
+	await snapshot("arche16-laboratoire")
+	game.space.set_observation(true)
+	assert(game.space.camera.position==Vector3.ZERO)
+	game.space.set_observation(false)
+	assert(game.space.camera.position.distance_to(before_walk)>1.5)
+	game.space.walk(Vector2(0.,-1.),10.)
+	assert(is_equal_approx(game.space.player_position.length(),game.space.WALK_RADIUS))
+	game.space.player_position=Vector3.ZERO
+	game.space.turn(180.-game.space.yaw,0.)
 	for pressed in [true,false]:
 		var click=InputEventMouseButton.new()
 		click.button_index=MOUSE_BUTTON_LEFT
@@ -135,6 +166,8 @@ func run():
 	game.show_universe_map()
 	assert(game.dialog=="map")
 	game.close_dialog()
+	game.space.walk(Vector2(.4,-.8),.6)
+	var saved_position:Vector3=game.space.player_position
 	game.save(true)
 	var copy=E.new()
 	copy.load_game(SAVE)
@@ -161,6 +194,7 @@ func run():
 	root.add_child(restored)
 	await process_frame
 	assert(restored.space.rocks.gravity_targets.size()>=interaction_records)
+	assert(restored.space.player_position.is_equal_approx(saved_position))
 	var restored_galaxy:Dictionary={}
 	for body in restored.space.rocks.objects:
 		if body.kind==16: restored_galaxy=body

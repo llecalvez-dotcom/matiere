@@ -1,6 +1,6 @@
 extends Node3D
 # Exterior electromagnetic launch tube. Local Y is the barrel axis.
-const MOUNT := Vector3(0.,-1.54,-4.15)
+const MOUNT := Vector3(0.,-1.54,-5.78)
 const AXIS := Vector3(0.,.573576,-.819152)
 const MUZZLE := MOUNT+AXIS*1.70
 const FIRE_TIME := 1.30

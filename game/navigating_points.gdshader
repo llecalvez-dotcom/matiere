@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_opaque;
 uniform vec3 ship_offset=vec3(0.);
 uniform float ship_heading=0.;
+uniform vec3 viewer_offset=vec3(0.);
 uniform float motion_time=0.;
 uniform float motion_epoch=0.;
 varying vec3 tint;
@@ -19,6 +20,7 @@ void vertex(){
 	float physical=old_depth<=30.?old_depth:30.*pow(10.,(old_depth-30.)/3.5);
 	vec3 center=anchor;
 	float scale_ratio=1.;
+	float current_distance=physical;
 	if(physical<=100000. || (UV.y<=2. && motion_time>0.)){
 		vec3 relative=anchor/old_depth*physical-ship_offset;
 		if(UV.y<=2.){
@@ -29,11 +31,13 @@ void vertex(){
 		}
 		float distance=max(.25,length(relative));
 		float depth=depth_for(distance);
+		current_distance=distance;
 		center=relative/distance*depth;
 		scale_ratio=(depth/distance)/(old_depth/physical);
 	}
 	float c=cos(ship_heading),s=sin(ship_heading);
 	center=vec3(center.x*c-center.z*s,center.y,center.x*s+center.z*c);
+	center+=viewer_offset*(1.-min(1.,length(center)/max(.25,current_distance)));
 	vec4 view_center=VIEW_MATRIX*vec4(center,1.);
 	POSITION=PROJECTION_MATRIX*view_center;
 	float diameter_px=UV.x*scale_ratio*VIEWPORT_SIZE.y*PROJECTION_MATRIX[1][1]/max(.1,-view_center.z);

@@ -16,7 +16,7 @@ const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
 const Atlas = preload("atlas_data.gd")
 const AtlasArt = preload("atlas_art.gd")
-const SAVE_PATH="user://arche-15.json"
+const SAVE_PATH="user://arche-16.json"
 var save_path := SAVE_PATH
 var skip_menu:=false
 var menu:Control
@@ -84,6 +84,9 @@ func _ready():
 	add_child(space)
 	apply_graphics()
 	space.rocks.restore_navigation(state.navigation_state)
+	var cabin:Array=state.navigation_state.get("cabin_position",[0.,0.])
+	space.player_position=Vector3(cabin[0],0.,cabin[1]).limit_length(space.WALK_RADIUS)
+	space.update_camera()
 	add_child(score)
 	space.update_fabrication(state.construction,state.remaining,state.construction_total,0.)
 	if state.visual_layout is Array:
@@ -138,7 +141,7 @@ func build_hud():
 	caption = label(hint,"",9,4,962,44,18,WHITE,false,1)
 	credit = label(hud,"NGC 1232   ·   ESO   /   CC BY 4.0   ·   Mise en scène animée",29,817,780,42,16,WHITE)
 	skip = label(hud,"Échap    Passer",1110,819,295,38,16,WHITE,false,2)
-	watch_button=action(hud,"Observer   Z",520,25,193,49,toggle_observatory,false,18)
+	watch_button=action(hud,"Observer   O",520,25,193,49,toggle_observatory,false,18)
 	map_button=action(hud,"Carte   M",727,25,193,49,show_universe_map,false,18)
 	ledger_button=action(hud,"Registre   L",934,25,193,49,show_ledger,false,18)
 	watch_button.hide()
@@ -222,6 +225,7 @@ func snapshot_layout():
 	state.visual_layout=space.rocks.save_layout()
 	state.navigation_state=space.rocks.navigation.encode()
 	state.navigation_state["motion_epoch"]=space.rocks.motion_epoch
+	state.navigation_state["cabin_position"]=[space.player_position.x,space.player_position.z]
 
 func save(force_sync:=false):
 	if is_instance_valid(menu): return
@@ -569,7 +573,7 @@ func refresh():
 					elif not state.solved.has(0) and helper>0: text = "Crée ton premier atome"
 					elif state.level==C.MODULE.size() and helper>0: text = "Fonderie    ·    Complète les objectifs de lancement"
 		if text=="" and looking and state.produced==0 and state.solved.has(0) and space.focus<0:
-			text = "Glisse vers la gauche ou appuie sur → pour voir la machine Matière"
+			text = "ZQSD pour marcher · Glisse ou utilise → pour regarder Matière"
 		elif text=="" and state.level==0 and state.stock>=50 and space.focus!=1:
 			text = "Construis le collecteur à droite de Matière" if state.known_collector>0 else "Découvre le collecteur au laboratoire, à l’arrière de l’Arche"
 		elif text=="" and state.level==0 and absf(space.yaw-51.)<18 and state.stock<50:
@@ -1150,7 +1154,7 @@ func settings():
 	if not state.challenge.is_empty(): return
 	var card = modal("settings","Réglages")
 	label(card,"MATIÈRE    /    Arche 0.13",40,113,780,41,19,MINT,true)
-	paragraph(card,"Glisse pour tourner ou utilise les flèches. Tab passe à la machine suivante. Clique sur un appareil pour t’en servir. Maintiens le clic sur Matière pour récolter. Échap ferme les écrans.",40,176,784,123,19,WHITE)
+	paragraph(card,"ZQSD (ou WASD) pour marcher. Glisse ou utilise les flèches pour tourner. Tab oriente vers la machine suivante, O ouvre l’observatoire. Clique pour utiliser une machine. Échap ferme les écrans.",40,176,784,123,19,WHITE)
 	action(card,"Son   ·   "+("activé" if state.sound else "coupé"),40,317,369,57,toggle_sound)
 	action(card,"Plein écran / Fenêtre",439,317,386,57,toggle_screen)
 	action(card,"Vitesse de test   ×"+str(state.speed()),40,393,369,57,settings_speed)
@@ -1281,7 +1285,7 @@ func focus_from_map(entry:Dictionary):
 func observation_input(event,key:bool):
 	if key:
 		match event.keycode:
-			KEY_ESCAPE,KEY_B,KEY_Z: close_dialog()
+			KEY_ESCAPE,KEY_B,KEY_O: close_dialog()
 			KEY_TAB: observatory.cycle(-1 if event.shift_pressed else 1)
 			KEY_EQUAL,KEY_KP_ADD: observatory.zoom_by(1.5)
 			KEY_MINUS,KEY_KP_SUBTRACT: observatory.zoom_by(1./1.5)
@@ -1335,7 +1339,7 @@ func _input(event):
 	if dialog=="observe":
 		observation_input(event,key)
 		return
-	if dialog=="" and key and event.keycode==KEY_Z:
+	if dialog=="" and key and event.keycode==KEY_O:
 		toggle_observatory()
 		get_viewport().set_input_as_handled()
 		return
@@ -1365,7 +1369,7 @@ func _input(event):
 			var goal_id := 0
 			for i in space.STATION_IDS:
 				if not space.machines[i].base.visible: continue
-				var difference:float = fposmod((space.ANGLES[i]-space.yaw)*(-1 if event.shift_pressed else 1),360.)
+				var difference:float = fposmod((space.station_heading(i)-space.yaw)*(-1 if event.shift_pressed else 1),360.)
 				if difference>2. and difference<best:
 					best = difference
 					goal_id = i
@@ -1413,13 +1417,19 @@ func cockpit_input(dt):
 	if dialog!="":
 		space.focus = -1
 		return
-	var dx := int(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_A))
+	var dx := int(Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_LEFT))
 	var dy := int(Input.is_key_pressed(KEY_UP))-int(Input.is_key_pressed(KEY_DOWN))
 	if dx!=0 or dy!=0:
 		space.turn(dx*dt*94.,dy*dt*58.)
 		looking = false
 		clicked = -1
 		hold = 0
+	var walk_input:=Vector2(float(int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A))),float(int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W))))
+	if not walk_input.is_zero_approx():
+		space.walk(walk_input,dt)
+		looking=false
+		clicked=-1
+		hold=0
 	var id := space.hit(get_global_mouse_position())
 	if id!=space.focus:
 		space.focus = id
