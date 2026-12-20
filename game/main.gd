@@ -15,13 +15,15 @@ const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
 const Atlas = preload("atlas_data.gd")
 const AtlasArt = preload("atlas_art.gd")
-const SAVE_PATH="user://arche-12.json"
+const SAVE_PATH="user://arche-13.json"
 var save_path := SAVE_PATH
 var skip_menu:=false
 var menu:Control
 var observatory:Control
 var watch_button:Button
 var map_button:Button
+var ledger_button:Button
+var ledger:Control
 var universe_map:Control
 var last_launched := -1
 var last_distance := 0.
@@ -40,6 +42,8 @@ var notice := Control.new()
 var toast_time := 0.0
 var science_queue:Array=[]
 var save_time := 0.0
+var save_thread:Thread
+var pending_save:=false
 var refresh_time := 0.0
 var dialog := ""
 var puzzle := -1
@@ -74,6 +78,7 @@ func _ready():
 	get_window().min_size = Vector2i(900,550)
 	state.load_game(save_path)
 	add_child(space)
+	apply_graphics()
 	space.rocks.restore_navigation(state.navigation_state)
 	add_child(score)
 	space.update_fabrication(state.construction,state.remaining,state.construction_total,0.)
@@ -88,6 +93,7 @@ func _ready():
 		if C.less(represented,state.bodies[kind]):
 			for quantity in C.salvo_quantities(C.plus(state.bodies[kind],represented,-1),5):
 				space.rocks.launch(kind,false,quantity)
+	state.visual_layout=null
 	for layer in [hud,notice,overlay]:
 		put(self,layer,0,0,1440,880)
 	build_hud()
@@ -95,10 +101,12 @@ func _ready():
 		menu=preload("launch_menu.gd").new()
 		put(self,menu,0,0,1440,880)
 		menu.build(state.arrived,start_game,func(): get_tree().quit())
+		space.hide()
 		hud.hide()
 	else: start_game()
 
 func start_game():
+	space.show()
 	if is_instance_valid(menu):
 		remove_child(menu)
 		menu.queue_free()
@@ -128,8 +136,10 @@ func build_hud():
 	skip = label(hud,"Échap    Passer",1110,819,295,38,16,WHITE,false,2)
 	watch_button=action(hud,"Observer   Z",520,25,193,49,toggle_observatory,false,18)
 	map_button=action(hud,"Carte   M",727,25,193,49,show_universe_map,false,18)
+	ledger_button=action(hud,"Registre   L",934,25,193,49,show_ledger,false,18)
 	watch_button.hide()
 	map_button.hide()
+	ledger_button.hide()
 
 func begin_intro():
 	close_dialog()
@@ -142,6 +152,7 @@ func begin_intro():
 	progress.hide()
 	watch_button.hide()
 	map_button.hide()
+	ledger_button.hide()
 	credit.show()
 	skip.show()
 	hint.show()
@@ -203,18 +214,52 @@ func enter_ship():
 	elif not state.solved.has(0): open_puzzle(0)
 	save()
 
-func save():
-	if is_instance_valid(menu): return
+func snapshot_layout():
 	state.visual_layout=space.rocks.save_layout()
 	state.navigation_state=space.rocks.navigation.encode()
-	if not state.save_game(save_path): announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
+
+func save(force_sync:=false):
+	if is_instance_valid(menu): return
+	if save_thread!=null:
+		if not force_sync and save_thread.is_alive():
+			pending_save=true
+			return
+		var ok:bool=save_thread.wait_to_finish()
+		save_thread=null
+		if not ok: announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
+	pending_save=false
+	snapshot_layout()
+	# Tests and explicitly flushing a close request use synchronous writes.
+	if force_sync or save_path!=SAVE_PATH:
+		if not state.save_game(save_path): announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
+		return
+	var snapshot:Dictionary=state.snapshot_save()
+	save_thread=Thread.new()
+	var result:=save_thread.start(state.persist_snapshot.bind(snapshot,save_path))
+	if result!=OK:
+		save_thread=null
+		if not state.persist_snapshot(snapshot,save_path): announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
+
+func poll_save():
+	if save_thread==null or save_thread.is_alive(): return
+	var ok:bool=save_thread.wait_to_finish()
+	save_thread=null
+	if not ok: announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
+	if pending_save: save()
+
+func _exit_tree():
+	if save_thread!=null:
+		save_thread.wait_to_finish()
+		save_thread=null
 
 func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN: Engine.max_fps=60
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT: Engine.max_fps=20
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		hold = 0
 		dragging = false
 		clicked = -1
-		if is_node_ready(): save()
+		if is_node_ready(): save(what==NOTIFICATION_WM_CLOSE_REQUEST)
 
 func number(value: float) -> String:
 	if value>=1e9:
@@ -284,6 +329,8 @@ func refresh():
 	if intro or is_instance_valid(menu): return
 	watch_button.visible=dialog==""
 	map_button.visible=dialog==""
+	ledger_button.visible=dialog==""
+	if dialog=="ledger" and is_instance_valid(ledger): ledger.update()
 	if dialog=="map" and is_instance_valid(universe_map): universe_map.update()
 	if dialog=="observe" and is_instance_valid(observatory): observatory.update()
 	stock_label.text = "%s matière     ·     +%s / min" % [number(state.stock),number(state.per_minute())]
@@ -574,6 +621,10 @@ func build_or_launch(i):
 	refresh()
 
 func close_dialog():
+	if is_instance_valid(ledger):
+		ledger.hide()
+		ledger=null
+	space.show()
 	if is_instance_valid(universe_map):
 		universe_map.hide()
 		universe_map=null
@@ -904,15 +955,26 @@ func reset_universe():
 func settings():
 	if not state.challenge.is_empty(): return
 	var card = modal("settings","Réglages")
-	label(card,"MATIÈRE    /    Arche 0.12",40,113,780,41,19,MINT,true)
+	label(card,"MATIÈRE    /    Arche 0.13",40,113,780,41,19,MINT,true)
 	paragraph(card,"Glisse pour tourner ou utilise les flèches. Tab passe à la machine suivante. Clique sur un appareil pour t’en servir. Maintiens le clic sur Matière pour récolter. Échap ferme les écrans.",40,176,784,123,19,WHITE)
 	action(card,"Son   ·   "+("activé" if state.sound else "coupé"),40,317,369,57,toggle_sound)
 	action(card,"Plein écran / Fenêtre",439,317,386,57,toggle_screen)
 	action(card,"Vitesse de test   ×"+str(state.speed()),40,393,369,57,settings_speed)
 	action(card,"Stock hors ligne   ·   "+number(state.sealed),439,393,386,57,offline).disabled = state.sealed==0
-	paragraph(card,"×1 est le rythme normal. ×30 sert aux essais rapides. Pour revoir la baie, appuie sur B.",40,483,790,81,17)
+	action(card,"Graphismes   ·   "+("Détaillés" if state.graphics_detail else "Fluides"),40,470,369,57,toggle_graphics)
+	paragraph(card,"×1 : rythme normal. ×30 : essais rapides. Les graphismes fluides limitent les modèles détaillés.",439,470,386,83,16)
 	action(card,"Revoir la traversée",40,566,369,51,begin_intro)
 	action(card,"Reprendre",439,566,386,51,close_dialog,true)
+
+func apply_graphics():
+	space.rocks.detail_limit=700 if state.graphics_detail else 400
+	get_viewport().msaa_3d=Viewport.MSAA_2X if state.graphics_detail else Viewport.MSAA_DISABLED
+
+func toggle_graphics():
+	state.graphics_detail=not state.graphics_detail
+	apply_graphics()
+	save()
+	settings()
 
 func toggle_sound():
 	state.sound = not state.sound
@@ -980,6 +1042,7 @@ func toggle_observatory():
 	hint.hide()
 	watch_button.hide()
 	map_button.hide()
+	ledger_button.hide()
 
 func show_universe_map():
 	if intro or is_instance_valid(menu): return
@@ -989,6 +1052,7 @@ func show_universe_map():
 	if dialog not in ["","observe"]: return
 	close_dialog()
 	dialog="map"
+	space.hide()
 	universe_map=preload("universe_map.gd").new()
 	put(overlay,universe_map,0,0,1440,880)
 	universe_map.build(space.rocks,state,close_dialog,focus_from_map)
@@ -996,6 +1060,24 @@ func show_universe_map():
 	hint.hide()
 	watch_button.hide()
 	map_button.hide()
+	ledger_button.hide()
+
+func show_ledger():
+	if intro or is_instance_valid(menu): return
+	if dialog=="ledger":
+		close_dialog()
+		return
+	if dialog not in ["","map","observe","forge","factory"]: return
+	close_dialog()
+	dialog="ledger"
+	space.hide()
+	ledger=preload("launch_ledger.gd").new()
+	put(overlay,ledger,0,0,1440,880)
+	ledger.build(state,close_dialog)
+	hint.hide()
+	watch_button.hide()
+	map_button.hide()
+	ledger_button.hide()
 
 func focus_from_map(entry:Dictionary):
 	close_dialog()
@@ -1048,6 +1130,10 @@ func _input(event):
 			start_game()
 			get_viewport().set_input_as_handled()
 		return
+	if key and event.keycode==KEY_L and dialog in ["","ledger","map","observe","forge","factory"] and not intro:
+		show_ledger()
+		get_viewport().set_input_as_handled()
+		return
 	if key and event.keycode==KEY_M and dialog in ["","map","observe"] and not intro:
 		show_universe_map()
 		get_viewport().set_input_as_handled()
@@ -1060,7 +1146,7 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not dragging:
-		for button in [watch_button,map_button]:
+		for button in [watch_button,map_button,ledger_button]:
 			if button.visible and button.get_global_rect().has_point(event.position): return
 	if intro:
 		if key and event.keycode==KEY_ESCAPE: enter_ship()
@@ -1152,6 +1238,7 @@ func cockpit_input(dt):
 			use_machine(0)
 
 func _process(dt):
+	poll_save()
 	if is_instance_valid(menu): return
 	if intro:
 		if playing:

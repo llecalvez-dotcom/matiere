@@ -8,7 +8,7 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4,4,5,5,6,6,7,7,8,8,10]
-const PATH = "user://arche-12.json"
+const PATH = "user://arche-13.json"
 const CLICK_REWARDS = [0,1,0,2,0,3,0,0,4,0,5,0,6,0,7,0,8,0]
 const AUTO_REWARDS = [5,0,15,0,15,0,25,30,0,25,0,30,0,35,0,40,0,50]
 const FIRST_INVITATION = 480.0
@@ -27,6 +27,9 @@ var factory_events:Array=[]
 var factory_share:=.4
 var factory_wallet:=0.
 var credited := []
+var manual_sent:Array=[]
+var automatic_sent:Array=[]
+var legacy_sent:Array=[]
 var batch := "1"
 var cycle_count := "0"
 var sent := "0"
@@ -40,6 +43,9 @@ func _init():
 	for i in C.TARGETS.size():
 		bodies.append("0")
 		credited.append("0")
+		manual_sent.append("0")
+		automatic_sent.append("0")
+		legacy_sent.append("0")
 		factory_ranks.append(0)
 		factory_enabled.append(false)
 		factory_orders.append({})
@@ -58,6 +64,7 @@ var fast := false
 var puzzle_wait := FIRST_INVITATION
 var offered := []
 var sound := true
+var graphics_detail:=false
 var arrived := false
 var sealed := 0.0
 var challenge := {}
@@ -215,7 +222,9 @@ func per_minute() -> float:
 		value += event[1]
 	return value
 
-func record_launch(index:int,quantity:String):
+func record_launch(index:int,quantity:String,automatic:=false):
+	if automatic: automatic_sent[index]=C.plus(automatic_sent[index],quantity)
+	else: manual_sent[index]=C.plus(manual_sent[index],quantity)
 	bodies[index] = C.plus(bodies[index],quantity)
 	credited[index] = C.plus(credited[index],quantity)
 	cycle_count = C.plus(cycle_count,quantity)
@@ -261,7 +270,7 @@ func advance_factories(dt:float):
 			order.remaining=maxf(0.,float(order.remaining)-dt)
 			if order.remaining<=0.:
 				var qty:String=order.quantity
-				record_launch(i,qty)
+				record_launch(i,qty,true)
 				factory_events.append({"kind":i,"quantity":qty})
 				factory_orders[i]={}
 		if missing(i)=="0":
@@ -305,23 +314,62 @@ func reset_cycle() -> bool:
 	launches.clear()
 	return true
 
-func save_game(path := PATH) -> bool:
-	var state := {}
-	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet"]:
-		state[key] = get(key)
-	state["last_save"] = int(Time.get_unix_time_from_system())
-	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+func snapshot_save()->Dictionary:
+	var state:={}
+	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet"]:
+		var value=get(key)
+		if key!="visual_layout" and (value is Array or value is Dictionary): value=value.duplicate(true)
+		state[key]=value
+	state["last_save"]=int(Time.get_unix_time_from_system())
+	return state
+
+# Compact immutable sky records for the disk. In-memory records remain named
+# dictionaries for the game, and older save layouts are still accepted.
+func encode_layout(layout:Array)->Array:
+	var compact:Array=[]
+	compact.resize(layout.size())
+	for i in layout.size():
+		var entry:Dictionary=layout[i]
+		var flags:=0
+		if entry.get("factory",false): flags|=1
+		if entry.get("population_sample",false): flags|=2
+		if entry.get("expanded",false): flags|=4
+		if entry.get("sky",false): flags|=8
+		var direction:Array=entry.direction
+		compact[i]=[entry.kind,entry.quantity,entry.get("slot",0),entry.distance,direction[0],direction[1],direction[2],
+			entry.get("visual_factor",2.35 if int(entry.kind)==13 else 1.),flags,entry.get("stellar_age",0.)]
+	return compact
+
+func decode_layout(layout:Array)->Array:
+	var records:Array=[]
+	records.resize(layout.size())
+	for i in layout.size():
+		var row:Array=layout[i]
+		var flags:=int(row[8])
+		records[i]={"kind":int(row[0]),"quantity":str(row[1]),"slot":int(row[2]),"distance":float(row[3]),
+			"direction":[row[4],row[5],row[6]],"visual_factor":float(row[7]),"factory":bool(flags&1),
+			"population_sample":bool(flags&2),"expanded":bool(flags&4),"sky":bool(flags&8),"stellar_age":float(row[9])}
+	return records
+
+func persist_snapshot(snapshot:Dictionary,path:String)->bool:
+	if snapshot.visual_layout is Array:
+		snapshot.visual_layout=encode_layout(snapshot.visual_layout)
+		snapshot["layout_format"]=2
+	var file:=FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not file: return false
-	file.store_string(JSON.stringify(state,"",true,true))
+	file.store_string(JSON.stringify(snapshot,"",true,true))
 	file.flush()
-	var ok := file.get_error() == OK
+	var ok:=file.get_error()==OK
 	file.close()
-	return ok and DirAccess.rename_absolute(path+".tmp",path) == OK
+	return ok and DirAccess.rename_absolute(path+".tmp",path)==OK
+
+func save_game(path:=PATH)->bool:
+	return persist_snapshot(snapshot_save(),path)
 
 func load_game(path := PATH):
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
-		for previous in ["user://arche-11.json","user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
+		for previous in ["user://arche-12.json","user://arche-11.json","user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
 			if FileAccess.file_exists(previous):
 				path=previous
 				break
@@ -329,6 +377,7 @@ func load_game(path := PATH):
 	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or not state.has("last_save"): return
 	arrived = state.get("arrived",false)
+	graphics_detail=state.get("graphics_detail",false)
 	construction_total = float(state.get("construction_total",state.get("remaining",0.0)))
 	puzzle_wait = float(state.get("puzzle_wait",FIRST_INVITATION))
 	offered = state.get("offered",[])
@@ -343,6 +392,7 @@ func load_game(path := PATH):
 		solved[i] = int(solved[i])
 	batch = state.get("batch","1")
 	visual_layout=state.get("visual_layout",null)
+	if state.get("layout_format",0)==2 and visual_layout is Array: visual_layout=decode_layout(visual_layout)
 	navigation_state=state.get("navigation_state",{})
 	factory_ranks=state.get("factory_ranks",factory_ranks)
 	factory_enabled=state.get("factory_enabled",factory_enabled)
@@ -355,6 +405,14 @@ func load_game(path := PATH):
 		var old = state.bodies[i]
 		bodies[i] = old if old is String else str(int(old))
 		credited[i] = state.credited[i] if state.has("credited") else bodies[i]
+	# Earlier versions stored the exact combined totals but not the source.
+	# Keep them as a separate historical column instead of guessing.
+	if state.has("manual_sent") and state.has("automatic_sent"):
+		manual_sent=state.manual_sent
+		automatic_sent=state.automatic_sent
+		legacy_sent=state.get("legacy_sent",legacy_sent)
+	else:
+		legacy_sent=credited.duplicate()
 	cycle_count = "0"
 	cycle_value = "0"
 	sent = "0"

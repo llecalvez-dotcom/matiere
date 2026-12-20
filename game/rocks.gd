@@ -22,18 +22,8 @@ func _ready():
 	packet_model.radial_segments=12
 	packet_model.rings=6
 	sky_random.seed=482069
-	var grain:=SphereMesh.new()
-	grain.radius=1.
-	grain.height=2.
-	grain.radial_segments=6
-	grain.rings=3
 	point_material.shader=preload("navigating_points.gdshader")
-	grain.material=point_material
-	var multi:=MultiMesh.new()
-	multi.transform_format=MultiMesh.TRANSFORM_3D
-	multi.use_colors=true
-	multi.mesh=grain
-	faint_points.multimesh=multi
+	faint_points.material_override=point_material
 	faint_points.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	faint_points.custom_aabb=AABB(Vector3(-150,-150,-150),Vector3(300,300,300))
 	add_child(faint_points)
@@ -48,8 +38,8 @@ func _ready():
 	texture.noise = noise
 	texture.seamless = true
 
-func shape(key:int, asteroid:bool, detail:=false) -> ArrayMesh:
-	var cache_key:=key+1000 if detail else key
+func shape(key:int, asteroid:bool, detail:=false, low:=false) -> ArrayMesh:
+	var cache_key:=key+1000 if detail else key+2000 if low else key
 	if meshes.has(cache_key): return meshes[cache_key]
 	var noise := FastNoiseLite.new()
 	noise.seed = 3761+key
@@ -64,8 +54,8 @@ func shape(key:int, asteroid:bool, detail:=false) -> ArrayMesh:
 	var sphere := SphereMesh.new()
 	sphere.radius = 1
 	sphere.height = 2
-	sphere.radial_segments = 288 if detail else (120 if asteroid else 72)
-	sphere.rings = 180 if detail else (75 if asteroid else 48)
+	sphere.radial_segments = 288 if detail else (44 if asteroid else 32) if low else (120 if asteroid else 72)
+	sphere.rings = 180 if detail else (26 if asteroid else 19) if low else (75 if asteroid else 48)
 	var data := sphere.get_mesh_arrays()
 	var verts: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var amount := .16 if asteroid else .31
@@ -90,7 +80,7 @@ func launch_duration(kind:int) -> float:
 func create_model(kind:int, laboratory:=false, detail:=false) -> Node3D:
 	var item := MeshInstance3D.new()
 	if kind<=3:
-		item.mesh = shape(kind*5,kind==1 or kind==3,detail)
+		item.mesh = shape(kind*5,kind==1 or kind==3,detail,not laboratory and not detail)
 	else:
 		var sphere := SphereMesh.new()
 		sphere.radius=1.
@@ -262,17 +252,19 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 	var direction:Vector3=placement.direction
 	var render_depth := Astro.render_distance(distance_m)
 	var apparent_size := Astro.projected_diameter(kind,distance_m)
-	var faint:=apparent_size*visual_factor/render_depth<.012 and not animate
-	var item:=Node3D.new() if faint else create_model(kind)
-	add_child(item)
-	# The distance remapping only changes the depth used by the renderer.
-	item.scale = Vector3.ONE*apparent_size*visual_factor
-	item.rotation = Vector3(.20,.39,.11)
-	item.position = direction*render_depth
+	var faint:=not animate and (apparent_size*visual_factor/render_depth<.014 or detailed_sky.size()>=detail_limit)
+	var orientation:=Quaternion.from_euler(Vector3(.20,.39,.11))
 	if kind in [14,16,17]:
-		item.look_at_from_position(item.position,Vector3.ZERO)
-		item.rotate_object_local(Vector3.RIGHT,sin(slot*1.72+kind)*.85)
-		item.rotate_object_local(Vector3.FORWARD,slot*2.39+kind*.3)
+		var up:=Vector3.RIGHT if absf(direction.y)>.995 else Vector3.UP
+		var axis:=Basis.looking_at(-direction,up)
+		orientation=axis.get_rotation_quaternion()*Quaternion(Vector3.RIGHT,sin(slot*1.72+kind)*.85)*Quaternion(Vector3.FORWARD,slot*2.39+kind*.3)
+	var item:Node3D=null
+	if not faint:
+		item=create_model(kind)
+		add_child(item)
+		item.scale=Vector3.ONE*apparent_size*visual_factor
+		item.quaternion=orientation
+		item.position=direction*render_depth
 	var entry:Dictionary={"body":item,"kind":kind,"quantity":quantity,"slot":slot,"age":-delay if animate else launch_duration(kind)+1.,
 		"duration":6.2+minf(kind,12.)*.22 if automatic else launch_duration(kind),"distance_m":distance_m,"diameter_m":Astro.diameter(kind),
 		"render_depth":render_depth,"scale":apparent_size,"size_factor":visual_factor,"direction":direction,
@@ -282,7 +274,9 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 	entry.origin_direction=direction
 	entry.origin_distance=distance_m
 	entry.origin_radius=entry.angular_radius
-	entry.origin_orientation=item.quaternion
+	entry.origin_orientation=orientation
+	entry.render_id=render_serial
+	render_serial+=1
 	entry.anchor=direction*distance_m
 	entry.settled=not animate
 	entry.automatic=automatic
@@ -290,6 +284,7 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 	entry.population_sample=saved.get("population_sample",false)
 	entry.expanded=saved.get("expanded",false)
 	objects.append(entry)
+	catalogue_revision+=1
 	if distance_m<120.: collision_entries.append(entry)
 	if not faint: detailed_sky.append(entry)
 	update_projection(entry,true)
@@ -319,6 +314,7 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 			flights.append(entry)
 			build_launch_effects(entry)
 	elif not entry.population_sample and not entry.expanded: queue_population(entry)
+	cache_layout_record(entry)
 	return entry
 
 # Reserve disjoint angular silhouettes from the observation point. The radius
@@ -332,9 +328,14 @@ const CELL_SIZE:=.10
 var sky_cells:Dictionary={}
 var sky_cursor:=0
 var sky_random:=RandomNumberGenerator.new()
-var faint_points:=MultiMeshInstance3D.new()
+var faint_points:=MeshInstance3D.new()
 var faint_entries:Array=[]
 var faint_dirty:=false
+var faint_tick:=0.
+var detail_tick:=0.
+var detail_limit:=400
+var render_serial:=0
+var catalogue_revision:=0
 var factory_regions:Dictionary={}
 var stellar_entries:Array=[]
 var stellar_events:Array=[]
@@ -342,6 +343,7 @@ var stellar_tick:=0.
 var stellar_revision:=0
 var flights:Array=[]
 const SAMPLE_LIMIT:=24000
+const MAX_POSITIONS:=25000
 var population_queue:Array=[]
 var population_reserved:=0
 var factory_times:Dictionary={}
@@ -419,28 +421,96 @@ func point_color(kind:int)->Color:
 	if kind<=13: return Color("d2c7ee")
 	return Color("91d8db")
 
+func entry_visible(entry:Dictionary)->bool:
+	return entry.settled or (is_instance_valid(entry.body) and entry.body.visible)
+
 func add_faint(entry:Dictionary):
 	if entry.get("faint",false): return
 	entry.faint=true
 	detailed_sky.erase(entry)
-	for child in entry.body.get_children(): child.queue_free()
+	if is_instance_valid(entry.body):
+		entry.body.hide()
+		entry.body.queue_free()
+		entry.body=null
 	faint_entries.append(entry)
 	faint_dirty=true
+
+func promote_detail(entry:Dictionary):
+	if not entry.get("faint",false) or not entry.settled: return
+	faint_entries.erase(entry)
+	entry.faint=false
+	entry.body=create_model(entry.kind)
+	add_child(entry.body)
+	detailed_sky.append(entry)
+	update_projection(entry,true)
+	if Stellar.is_star(entry.kind): apply_stellar_phase(entry)
+	faint_dirty=true
+
+func rebalance_details():
+	var forward:=Vector3.FORWARD
+	if get_parent().has_method("update_camera"):
+		forward=-get_parent().camera.basis.z
+	var candidates:Array=[]
+	for entry in objects:
+		if not entry.settled or (Stellar.is_star(entry.kind) and entry.phase==3): continue
+		var angle:float=entry.scale*entry.size_factor/entry.render_depth
+		if angle<.013: continue
+		# Prefer bodies that occupy more screen pixels, especially in the
+		# current viewing direction. Retain all other positions as GPU points.
+		var score:=angle*(.24+.76*maxf(0.,entry.direction.dot(forward)))
+		if not entry.get("faint",false): score*=1.08
+		candidates.append([score,entry])
+	candidates.sort_custom(func(a,b): return a[0]>b[0])
+	var desired:Dictionary={}
+	for i in mini(detail_limit,candidates.size()):
+		desired[candidates[i][1].render_id]=true
+	var removed:=0
+	for entry in detailed_sky.duplicate():
+		if entry.settled and not desired.has(entry.render_id):
+			add_faint(entry)
+			removed+=1
+			if removed>=24: break
+	var current:=0
+	for entry in detailed_sky:
+		if entry.settled: current+=1
+	var promoted:=0
+	for i in mini(detail_limit,candidates.size()):
+		var entry:Dictionary=candidates[i][1]
+		if current>=detail_limit or promoted>=24: break
+		if entry.get("faint",false):
+			promote_detail(entry)
+			promoted+=1
+			current+=1
 
 func update_faint():
 	if not faint_dirty: return
 	faint_dirty=false
-	var multi:=faint_points.multimesh
-	multi.instance_count=faint_entries.size()
-	for i in faint_entries.size():
+	var count:=faint_entries.size()
+	if count==0:
+		faint_points.mesh=null
+		return
+	var positions:=PackedVector3Array()
+	var colors:=PackedColorArray()
+	var attributes:=PackedVector2Array()
+	positions.resize(count)
+	colors.resize(count)
+	attributes.resize(count)
+	for i in count:
 		var entry:Dictionary=faint_entries[i]
 		var depth:float=Astro.render_distance(entry.origin_distance)
-		# An unresolved light sample uses the fixed physical anchor. The GPU
-		# applies the camera translation continuously to every instance.
 		var size:=maxf(Astro.projected_diameter(entry.kind,entry.origin_distance)*entry.size_factor*.45,depth*.00075)
 		if Stellar.is_star(entry.kind) and entry.phase==3: size=depth*.00075
-		multi.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),entry.origin_direction*depth))
-		multi.set_instance_color(i,Stellar.phase_color(entry.kind,entry.phase) if Stellar.is_star(entry.kind) else point_color(entry.kind))
+		positions[i]=entry.origin_direction*depth
+		colors[i]=Stellar.phase_color(entry.kind,entry.phase) if Stellar.is_star(entry.kind) else point_color(entry.kind)
+		attributes[i]=Vector2(size,float(entry.kind))
+	var arrays:=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=positions
+	arrays[Mesh.ARRAY_COLOR]=colors
+	arrays[Mesh.ARRAY_TEX_UV]=attributes
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS,arrays)
+	faint_points.mesh=mesh
 
 func build_launch_effects(obj:Dictionary):
 	if not obj.direct:
@@ -520,6 +590,31 @@ func free_effects(obj:Dictionary):
 		if is_instance_valid(obj.get(key)): obj[key].queue_free()
 		obj[key]=null
 
+func merge_if_full(entry:Dictionary)->bool:
+	if objects.size()<=MAX_POSITIONS: return false
+	var region:Dictionary=factory_regions.get(entry.kind,{})
+	if region.is_empty() or region==entry or not region.settled:
+		for candidate in objects:
+			if candidate!=entry and candidate.kind==entry.kind and candidate.settled:
+				region=candidate
+				break
+	if region.is_empty() or region==entry or not region.settled: return false
+	region.quantity=C.plus(region.quantity,entry.quantity)
+	cache_layout_record(region)
+	if factory_regions.get(entry.kind,{})==entry: factory_regions[entry.kind]=region
+	for cell in cells_for(entry.origin_direction,entry.origin_radius+.006):
+		if sky_cells.has(cell): sky_cells[cell].erase(entry)
+	objects.erase(entry)
+	detailed_sky.erase(entry)
+	collision_entries.erase(entry)
+	stellar_entries.erase(entry)
+	if entry.get("faint",false):
+		faint_entries.erase(entry)
+		faint_dirty=true
+	free_entry(entry)
+	catalogue_revision+=1
+	return true
+
 func free_entry(obj:Dictionary):
 	free_effects(obj)
 	if is_instance_valid(obj.get("auto_trail")): obj.auto_trail.queue_free()
@@ -556,12 +651,21 @@ func expand_populations(budget:int=128):
 		if expansion.remaining<=0:
 			parent.expanded=true
 			population_queue.pop_front()
+		cache_layout_record(parent)
+
+# Replace records, never mutate one after publishing it to a save snapshot.
+# This lets a background writer serialize a stable view while play continues.
+func cache_layout_record(entry:Dictionary):
+	entry.layout_record={"kind":entry.kind,"quantity":entry.quantity,"slot":entry.slot,
+		"sky":true,"visual_factor":entry.size_factor,"factory":entry.get("factory",false),
+		"population_sample":entry.get("population_sample",false),"expanded":entry.get("expanded",false),
+		"stellar_age":entry.get("stellar_age",0.),"distance":entry.origin_distance,
+		"direction":[entry.origin_direction.x,entry.origin_direction.y,entry.origin_direction.z]}
 
 func save_layout()->Array:
-	var layout:=[]
-	for entry in objects:
-		layout.append({"kind":entry.kind,"quantity":entry.quantity,"slot":entry.slot,
-			"sky":true,"visual_factor":entry.size_factor,"factory":entry.get("factory",false),"population_sample":entry.get("population_sample",false),"expanded":entry.get("expanded",false),"stellar_age":entry.get("stellar_age",0.),"distance":entry.origin_distance,"direction":[entry.origin_direction.x,entry.origin_direction.y,entry.origin_direction.z]})
+	var layout:Array=[]
+	layout.resize(objects.size())
+	for i in objects.size(): layout[i]=objects[i].layout_record
 	return layout
 
 func restore_layout(layout:Array):
@@ -601,6 +705,7 @@ func register_factory_batch(kind:int,quantity:String)->Dictionary:
 	if factory_regions.has(kind) and (auto_flights.size()>=AUTO_FLIGHT_LIMIT or (saturated and recent)):
 		var region:Dictionary=factory_regions[kind]
 		region.quantity=C.plus(region.quantity,quantity)
+		cache_layout_record(region)
 		spawn_auto_packets(kind,quantity,region.direction)
 		return region
 	var limit:=maxi(1,mini(12,AUTO_FLIGHT_LIMIT-auto_flights.size()))
@@ -678,14 +783,16 @@ func update_auto_traffic(dt:float):
 		obj.body.scale=Vector3.ONE*lerpf(initial_size,final_size,smoothstep(.15,.98,u))
 		obj.body.show()
 		obj.body.rotate_y(dt*.33*(1.-u))
-		update_auto_plume(obj,u,start,control_a,control_b,destination)
+		if is_visible_in_tree(): update_auto_plume(obj,u,start,control_a,control_b,destination)
 		if u>=1.:
 			if is_instance_valid(obj.get("auto_trail")): obj.auto_trail.queue_free()
 			obj.auto_trail=null
 			obj.settled=true
+			catalogue_revision+=1
 			update_projection(obj,true)
-			if obj.scale*obj.size_factor/obj.render_depth<.012: add_faint(obj)
-			if not obj.population_sample and not obj.expanded: queue_population(obj)
+			if not merge_if_full(obj):
+				if obj.scale*obj.size_factor/obj.render_depth<.012: add_faint(obj)
+				if not obj.population_sample and not obj.expanded: queue_population(obj)
 			completed.append(obj)
 	for obj in completed: auto_flights.erase(obj)
 	var finished_packets:Array=[]
@@ -727,6 +834,7 @@ func clear_all():
 	faint_entries.clear()
 	collision_entries.clear()
 	detailed_sky.clear()
+	catalogue_revision+=1
 	navigation.reset()
 	navigation_tick=0.
 	apply_navigation_offset()
@@ -746,7 +854,7 @@ func update_projection(entry:Dictionary,move_body:bool):
 		entry.scale=entry.diameter_m/distance*entry.render_depth
 		entry.angular_radius=angular_radius(entry.diameter_m,distance,entry.size_factor)
 	entry.direction=navigation.world_to_ship(direction)
-	if move_body and not entry.get("faint",false):
+	if move_body and is_instance_valid(entry.body):
 		entry.body.position=entry.direction*entry.render_depth
 		entry.body.quaternion=Quaternion(Vector3.UP,-navigation.heading())*entry.origin_orientation
 		entry.body.scale=Vector3.ONE*entry.scale*entry.size_factor
@@ -761,31 +869,25 @@ func restore_navigation(data:Dictionary):
 	apply_navigation_offset()
 
 func refresh_navigation_metadata():
-	for entry in objects:
-		if not entry.settled: continue
-		if entry.get("faint",false):
-			update_projection(entry,false)
-			if entry.origin_distance<100000. and entry.kind<=3 and entry.scale*entry.size_factor/entry.render_depth>.019 and entry.distance_m<80.:
-				faint_entries.erase(entry)
-				entry.faint=false
-				entry.body.add_child(create_model(entry.kind))
-				detailed_sky.append(entry)
-				update_projection(entry,true)
-				faint_dirty=true
-		elif entry.kind<=3 and entry.scale*entry.size_factor/entry.render_depth<.009 and entry.distance_m>30.:
-			add_faint(entry)
+	for entry in faint_entries:
+		if entry.settled: update_projection(entry,false)
 
 func advance_navigation(dt:float):
 	if not navigation_active: return
 	navigation.advance(dt,collision_entries)
 	point_material.set_shader_parameter("ship_offset",navigation.position)
 	point_material.set_shader_parameter("ship_heading",navigation.heading())
-	for entry in detailed_sky:
-		if entry.settled: update_projection(entry,true)
-		else: update_projection(entry,false)
+	var visible:=is_visible_in_tree()
+	if visible:
+		for entry in detailed_sky: update_projection(entry,entry.settled)
+	else:
+		for entry in flights: update_projection(entry,false)
+		for entry in auto_flights: update_projection(entry,false)
 	navigation_tick+=dt
 	if navigation_tick>.3:
 		navigation_tick=0.
+		if not visible:
+			for entry in detailed_sky: update_projection(entry,false)
 		refresh_navigation_metadata()
 		navigation_revision+=1
 
@@ -794,7 +896,7 @@ func apply_stellar_phase(entry:Dictionary,animate:=false):
 		if not entry.get("faint",false): add_faint(entry)
 		faint_dirty=true
 		return
-	if entry.body.get_child_count()>0:
+	if is_instance_valid(entry.body) and entry.body.get_child_count()>0:
 		var surface=entry.body.get_child(0).material_override
 		if surface is ShaderMaterial:
 			if animate:
@@ -809,9 +911,10 @@ func update_stars(dt:float):
 	var step:=stellar_tick
 	stellar_tick=0.
 	for entry in stellar_entries:
-		if not entry.body.visible or entry.phase>=3: continue
+		if not entry_visible(entry) or entry.phase>=3: continue
 		var previous:int=entry.phase
 		entry.stellar_age+=step
+		cache_layout_record(entry)
 		entry.phase=Stellar.stage(entry.kind,entry.stellar_age)
 		if previous!=entry.phase:
 			stellar_revision+=1
@@ -831,11 +934,13 @@ func _process(dt):
 			# Settled bodies are permanent, and require no trajectory updates.
 			if not obj.body.position.is_equal_approx(obj.direction*obj.render_depth):
 				obj.body.position=obj.direction*obj.render_depth
-			if obj.scale*obj.size_factor/obj.render_depth<.012 and not obj.get("faint",false): add_faint(obj)
 			obj.settled=true
+			catalogue_revision+=1
 			update_projection(obj,true)
+			if not merge_if_full(obj):
+				if obj.scale*obj.size_factor/obj.render_depth<.012 and not obj.get("faint",false): add_faint(obj)
+				if not obj.population_sample and not obj.expanded: queue_population(obj)
 			settled.append(obj)
-			if not obj.population_sample and not obj.expanded: queue_population(obj)
 			continue
 		if t<FIRE_TIME: continue
 		if obj.direct:
@@ -865,8 +970,15 @@ func _process(dt):
 		if t>=FLIGHT_END+.75 and (is_instance_valid(obj.payload) or is_instance_valid(obj.trail) or is_instance_valid(obj.portal)):
 			free_effects(obj)
 	for obj in settled: flights.erase(obj)
-	expand_populations()
-	update_faint()
+	expand_populations(48)
+	detail_tick+=dt
+	if detail_tick>=.75 and navigation_active and is_visible_in_tree():
+		detail_tick=0.
+		rebalance_details()
+	faint_tick+=dt
+	if faint_tick>=.18 and is_visible_in_tree():
+		faint_tick=0.
+		update_faint()
 
 func inspect_at(point:Vector2,camera:Camera3D) -> Dictionary:
 	refresh_navigation_metadata()
@@ -874,7 +986,7 @@ func inspect_at(point:Vector2,camera:Camera3D) -> Dictionary:
 	var best := INF
 	var focal := 440./tan(deg_to_rad(camera.fov*.5))
 	for obj in objects:
-		if not obj.body.visible: continue
+		if not entry_visible(obj): continue
 		var location:Vector3=obj.direction*obj.render_depth if obj.get("faint",false) else obj.body.global_position
 		var relative:Vector3 = camera.global_basis.inverse()*(location-camera.global_position)
 		if relative.z>=-.05: continue

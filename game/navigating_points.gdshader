@@ -1,15 +1,18 @@
 shader_type spatial;
-render_mode unshaded, shadows_disabled;
+render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_opaque;
 uniform vec3 ship_offset=vec3(0.);
 uniform float ship_heading=0.;
 varying vec3 tint;
+varying flat float body_kind;
+varying flat float seed;
+
 float depth_for(float physical_distance){
 	return physical_distance<=30.?physical_distance:30.+log(physical_distance/30.)/log(10.)*3.5;
 }
 void vertex(){
-	// The instance transform encodes its original projected center. Recover
-	// physical distance, subtract the ship origin, and project again.
-	vec3 anchor=MODEL_MATRIX[3].xyz;
+	// One GPU vertex per unresolved celestial body. Physical coordinates are
+	// encoded by the original projected center, avoiding precision loss.
+	vec3 anchor=VERTEX;
 	float old_depth=max(.001,length(anchor));
 	float physical=old_depth<=30.?old_depth:30.*pow(10.,(old_depth-30.)/3.5);
 	vec3 center=anchor;
@@ -23,8 +26,29 @@ void vertex(){
 	}
 	float c=cos(ship_heading),s=sin(ship_heading);
 	center=vec3(center.x*c-center.z*s,center.y,center.x*s+center.z*c);
-	vec3 offset=(MODEL_MATRIX*vec4(VERTEX,0.)).xyz*scale_ratio;
-	POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(center+offset,1.);
+	vec4 view_center=VIEW_MATRIX*vec4(center,1.);
+	POSITION=PROJECTION_MATRIX*view_center;
+	float diameter_px=UV.x*scale_ratio*VIEWPORT_SIZE.y*PROJECTION_MATRIX[1][1]/max(.1,-view_center.z);
+	POINT_SIZE=clamp(diameter_px,1.,64.);
 	tint=COLOR.rgb;
+	body_kind=UV.y;
+	seed=fract(sin(dot(anchor,vec3(1.37,7.31,13.13)))*43758.5);
 }
-void fragment(){ALBEDO=tint;}
+void fragment(){
+	vec2 p=(POINT_COORD-.5)*2.;
+	float r=length(p);
+	float angle=atan(p.y,p.x);
+	if(body_kind<=3.){
+		float outline=.91+.06*sin(angle*5.+seed*21.)+.035*cos(angle*9.+seed*40.);
+		if(r>outline) discard;
+		float relief=sqrt(max(0.,1.-r*r));
+		float lit=max(.12,dot(normalize(vec3(p,relief)),normalize(vec3(-.6,.7,.5))));
+		float speck=.78+.22*sin(p.x*39.+p.y*23.+seed*91.)*cos(p.y*37.-seed*31.);
+		ALBEDO=tint*(.27+.73*lit)*speck;
+	}else{
+		if(r>1.) discard;
+		float limb=sqrt(max(0.,1.-r*r));
+		ALBEDO=tint*(.63+.37*limb);
+		if(body_kind>=7.) ALBEDO=tint*mix(.78,1.,limb);
+	}
+}

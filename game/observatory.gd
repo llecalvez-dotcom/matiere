@@ -18,6 +18,11 @@ var ruler:Control
 var previous:Button
 var following:Button
 var catalogue:Array=[]
+var catalogue_index:Dictionary={}
+var distance_bins:=PackedInt32Array()
+var ruler_span:=Vector2(0.,1.)
+var last_catalogue_revision:=-1
+var last_catalogue_time:=-10000
 var close_view:SubViewportContainer
 var close_button:Button
 var instructions:Label
@@ -60,14 +65,33 @@ func build(view:Node3D,leave:Callable):
 	instructions=label(self,"Molette  ·  Zoom     Glisser  ·  Pivoter     Clic  ·  Cibler",25,598,1390,32,15,PALE,false,1)
 	update()
 
-func update():
+func rebuild_catalogue():
+	var now:=Time.get_ticks_msec()
+	if last_catalogue_revision==space.rocks.catalogue_revision and now-last_catalogue_time<1500: return
+	if now-last_catalogue_time<700: return
+	last_catalogue_revision=space.rocks.catalogue_revision
+	last_catalogue_time=now
 	catalogue=[]
+	catalogue_index.clear()
 	for entry in space.rocks.objects:
-		if entry.body.visible and entry.age>=space.rocks.FLIGHT_END+.1:
-			catalogue.append(entry)
+		if entry.settled: catalogue.append(entry)
 	catalogue.sort_custom(func(a,b): return a.distance_m<b.distance_m)
-	if not selected.is_empty() and not catalogue.has(selected): selected={}
+	for i in catalogue.size(): catalogue_index[catalogue[i].render_id]=i
+	ruler_span=Vector2(0.,1.)
+	if not catalogue.is_empty():
+		var low:=floorf(log(catalogue[0].distance_m)/log(10.))
+		ruler_span=Vector2(low,maxf(low+1.,ceilf(log(catalogue[-1].distance_m)/log(10.))))
+	distance_bins.resize(512)
+	distance_bins.fill(0)
+	for entry in catalogue:
+		distance_bins[clampi(roundi(fraction(entry.distance_m,ruler_span)*511.),0,511)]+=1
+	ruler.queue_redraw()
+
+func update():
+	rebuild_catalogue()
+	if not selected.is_empty() and not space.rocks.entry_visible(selected): selected={}
 	if not selected.is_empty() and not is_instance_valid(close_view): space.focus_observation(selected.direction)
+	if not selected.is_empty(): ruler.queue_redraw()
 	if is_instance_valid(close_view) and not selected.is_empty() and int(selected.get("phase",0))!=shown_phase:
 		exit_close()
 		enter_close()
@@ -82,7 +106,7 @@ func update():
 		focus_name.text="Univers  ·  %d corps visibles" % catalogue.size()
 		details.text="Sélectionne un corps dans la baie ou parcours les distances." if not catalogue.is_empty() else "Aucun corps lancé. Les premiers objets apparaîtront ici."
 	else:
-		focus_name.text="%s  ·  %d / %d" % [C.NAMES[selected.kind],catalogue.find(selected)+1,catalogue.size()]
+		focus_name.text="%s  ·  %d / %d" % [C.NAMES[selected.kind],int(catalogue_index.get(selected.render_id,0))+1,catalogue.size()]
 		details.text="Ø %s     •     Distance %s     •     %s objet(s) dans cette salve" % [Astro.length_text(selected.diameter_m),Astro.length_text(selected.distance_m),C.compact(selected.quantity)]
 		if Stellar.is_star(selected.kind):
 			evolution_label.text=Stellar.stage_name(selected.kind,selected.phase)
@@ -102,7 +126,7 @@ func select(entry:Dictionary):
 func cycle(step:int):
 	update()
 	if catalogue.is_empty(): return
-	var index:=catalogue.find(selected)
+	var index:int=catalogue_index.get(selected.get("render_id",-1),-1)
 	if index<0: index=-1 if step>0 else 0
 	select(catalogue[posmod(index+step,catalogue.size())])
 
@@ -114,7 +138,7 @@ func zoom_by(factor:float):
 	if not selected.is_empty() and space.observation_zoom*factor>=8.:
 		enter_close()
 		return
-	if not selected.is_empty() and catalogue.has(selected):
+	if not selected.is_empty() and space.rocks.entry_visible(selected):
 		space.focus_observation(selected.direction)
 	space.zoom_observation(factor)
 	update()
@@ -149,9 +173,7 @@ func overview():
 	update()
 
 func log_range()->Vector2:
-	if catalogue.is_empty(): return Vector2(0.,1.)
-	var low:=floorf(log(catalogue[0].distance_m)/log(10.))
-	return Vector2(low,maxf(low+1.,ceilf(log(catalogue[-1].distance_m)/log(10.))))
+	return ruler_span
 
 func fraction(distance:float,span:Vector2)->float:
 	return clampf((log(distance)/log(10.)-span.x)/(span.y-span.x),0.,1.)
@@ -183,7 +205,10 @@ func draw_ruler():
 		var text:=Astro.length_text(pow(10.,lerpf(span.x,span.y,unit)))
 		var label_width:=regular.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
 		ruler.draw_string(regular,Vector2(clampf(x-label_width*.5,0.,width-label_width),36),text,HORIZONTAL_ALIGNMENT_LEFT,-1,12,SOFT)
-	for entry in catalogue:
-		var x:=lerpf(5.,width-5.,fraction(entry.distance_m,span))
-		var is_selected:bool=entry==selected
-		ruler.draw_line(Vector2(x,2 if is_selected else 7),Vector2(x,24 if is_selected else 17),Color("ffc88a") if is_selected else Color("94e6e5"),3. if is_selected else 1.5,true)
+	for i in distance_bins.size():
+		if distance_bins[i]==0: continue
+		var x:=lerpf(5.,width-5.,float(i)/511.)
+		ruler.draw_line(Vector2(x,7),Vector2(x,17),Color("94e6e5"),1.5,true)
+	if not selected.is_empty():
+		var x:=lerpf(5.,width-5.,fraction(selected.distance_m,span))
+		ruler.draw_line(Vector2(x,2),Vector2(x,24),Color("ffc88a"),3.,true)

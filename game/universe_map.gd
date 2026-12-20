@@ -29,6 +29,8 @@ var last_count:=""
 var last_size:=-1
 var last_stellar_revision:=-1
 var last_navigation_revision:=-1
+var point_batch:=MultiMesh.new()
+var point_texture:ImageTexture
 var show_families:Array[bool]=[true,true,true,true,true]
 
 func build(source:Node3D,economy,leave:Callable,observe:Callable):
@@ -42,6 +44,17 @@ func build(source:Node3D,economy,leave:Callable,observe:Callable):
 	action(top,"+",921,14,55,47,func(): change_zoom(1.35),false,22)
 	action(top,"Recentrer",987,14,145,47,reset_view)
 	action(top,"Retour   M",1160,14,206,47,leave,true)
+	point_batch.transform_format=MultiMesh.TRANSFORM_2D
+	point_batch.use_colors=true
+	var quad:=QuadMesh.new()
+	quad.size=Vector2.ONE*2.
+	point_batch.mesh=quad
+	var dot_image:=Image.create(16,16,false,Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 16:
+			var radius:=Vector2(x-7.5,y-7.5).length()/7.5
+			dot_image.set_pixel(x,y,Color(1.,1.,1.,1.-smoothstep(.76,1.,radius)))
+	point_texture=ImageTexture.create_from_image(dot_image)
 	chart=Control.new()
 	put(self,chart,24,110,1016,696)
 	chart.mouse_filter=MOUSE_FILTER_STOP
@@ -127,6 +140,9 @@ func draw_chart():
 		chart.draw_line(center,center+line*radius,Color("20333f"),1.,true)
 	var rotation:=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.UP,yaw)
 	projected_positions.clear()
+	var transforms:=PackedFloat32Array()
+	transforms.resize(entries.size()*12)
+	var selected_point:=Vector2.INF
 	for entry in entries:
 		if not show_families[entry_family(entry)]: continue
 		var distance:=log(1.+entry.distance_m)/log(10.)/range_max
@@ -136,9 +152,24 @@ func draw_chart():
 		var color:Color=Stellar.phase_color(entry.kind,entry.phase) if Stellar.is_star(entry.kind) else rocks.point_color(entry.kind)
 		color.a=.48 if direction.z>0 else .9
 		var size:=clampf((.7 if entries.size()>3000 else 1.2)+log(1.+float(entry.quantity))*.12,.85,4.)
-		chart.draw_circle(p,size,color,true,-1,true)
-		if entry==selected: chart.draw_arc(p,9.,0.,TAU,32,Color("ffc88a"),2.,true)
+		# MultiMesh 2D transform (two padded rows) + RGBA per instance.
+		var offset:=projected_positions.size()*12
+		transforms[offset]=size
+		transforms[offset+3]=p.x
+		transforms[offset+5]=size
+		transforms[offset+7]=p.y
+		transforms[offset+8]=color.r
+		transforms[offset+9]=color.g
+		transforms[offset+10]=color.b
+		transforms[offset+11]=color.a
+		if entry==selected: selected_point=p
 		projected_positions.append([p,entry])
+	point_batch.instance_count=projected_positions.size()
+	if point_batch.instance_count>0:
+		transforms.resize(point_batch.instance_count*12)
+		point_batch.buffer=transforms
+		chart.draw_multimesh(point_batch,point_texture)
+	if selected_point!=Vector2.INF: chart.draw_arc(selected_point,9.,0.,TAU,32,Color("ffc88a"),2.,true)
 	for i in 5:
 		var r:=radius*(i+1)/5.*zoom
 		if r>chart.size.y*.5: continue

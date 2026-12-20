@@ -76,7 +76,7 @@ func run():
 	game.space.rocks.clear_all()
 	for i in 180:
 		var entry:Dictionary=game.space.rocks.launch(i%18,false)
-		assert(is_equal_approx(entry.body.scale.x/entry.render_depth/entry.size_factor,entry.diameter_m/entry.distance_m))
+		assert(is_equal_approx(entry.scale/entry.render_depth,entry.diameter_m/entry.distance_m))
 		for other in game.space.rocks.objects:
 			if other==entry: continue
 			assert(entry.origin_direction.angle_to(other.origin_direction)+.0001>=entry.origin_radius+other.origin_radius)

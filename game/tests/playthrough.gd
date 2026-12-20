@@ -301,7 +301,7 @@ func run():
 		game.space.assembly.clear()
 		game.space.rocks.launch(i,false)
 		var entry = game.space.rocks.objects[-1]
-		assert(is_equal_approx(entry.body.scale.x/entry.render_depth/entry.size_factor,astro.diameter(i)/entry.distance_m))
+		assert(is_equal_approx(entry.scale/entry.render_depth,astro.diameter(i)/entry.distance_m))
 	await process_frame
 	await process_frame
 	assert(game.space.rocks.objects.size()==18)
