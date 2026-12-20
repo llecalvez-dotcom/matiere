@@ -243,4 +243,5 @@ func refresh_selection():
 		var parent:Dictionary=selected.orbit_parent
 		var parent_name:String=parent.landmark if parent.landmark!="" else C.NAMES[parent.kind]
 		detail.text+="\nOrbite autour de "+parent_name
+	if selected.get("gravity_tracked",false): detail.text+="\nPerturbations gravitationnelles actives"
 	observe_button.disabled=false

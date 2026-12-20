@@ -8,7 +8,7 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4,4,5,5,6,6,7,7,8,8,10]
-const PATH = "user://arche-14.json"
+const PATH = "user://arche-15.json"
 const CLICK_REWARDS = [0,1,0,2,0,3,0,0,4,0,5,0,6,0,7,0,8,0]
 const AUTO_REWARDS = [5,0,15,0,15,0,25,30,0,25,0,30,0,35,0,40,0,50]
 const FIRST_INVITATION = 480.0
@@ -402,7 +402,7 @@ func encode_layout(layout:Array)->Array:
 		if entry.get("sky",false): flags|=8
 		var direction:Array=entry.direction
 		compact[i]=[entry.kind,entry.quantity,entry.get("slot",0),entry.distance,direction[0],direction[1],direction[2],
-			entry.get("visual_factor",2.35 if int(entry.kind)==13 else 1.),flags,entry.get("stellar_age",0.),entry.get("motion_start",0.),entry.get("orbital",{})]
+			entry.get("visual_factor",2.35 if int(entry.kind)==13 else 1.),flags,entry.get("stellar_age",0.),entry.get("motion_start",0.),entry.get("orbital",{}),entry.get("interaction",{})]
 	return compact
 
 func decode_layout(layout:Array)->Array:
@@ -413,7 +413,7 @@ func decode_layout(layout:Array)->Array:
 		var flags:=int(row[8])
 		records[i]={"kind":int(row[0]),"quantity":str(row[1]),"slot":int(row[2]),"distance":float(row[3]),
 			"direction":[row[4],row[5],row[6]],"visual_factor":float(row[7]),"factory":bool(flags&1),
-			"population_sample":bool(flags&2),"expanded":bool(flags&4),"sky":bool(flags&8),"stellar_age":float(row[9]),"motion_start":float(row[10]) if row.size()>10 else 0.,"orbital":row[11] if row.size()>11 else {}}
+			"population_sample":bool(flags&2),"expanded":bool(flags&4),"sky":bool(flags&8),"stellar_age":float(row[9]),"motion_start":float(row[10]) if row.size()>10 else 0.,"orbital":row[11] if row.size()>11 else {},"interaction":row[12] if row.size()>12 else {}}
 	return records
 
 func persist_snapshot(snapshot:Dictionary,path:String)->bool:
@@ -434,7 +434,7 @@ func save_game(path:=PATH)->bool:
 func load_game(path := PATH):
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
-		for previous in ["user://arche-13.json","user://arche-12.json","user://arche-11.json","user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
+		for previous in ["user://arche-14.json","user://arche-13.json","user://arche-12.json","user://arche-11.json","user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
 			if FileAccess.file_exists(previous):
 				path=previous
 				break

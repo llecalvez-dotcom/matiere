@@ -1,8 +1,8 @@
-# MATIÈRE · Arche 0.14.0
+# MATIÈRE · Arche 0.15.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-14.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
+Ouvre `Matiere-Arche-15.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
@@ -147,3 +147,16 @@ La carte inclut une liste des objets historiques. Lorsqu'une famille est lancée
 Chaque quota terminé accorde deux minutes de production et +5 % sur la base de collecte, puis désactive ses constructions. Le registre (L) affiche le cumul exact, les fabrications manuelles, automatiques, l'ancien historique non ventilé, et le cycle actuel. Les sauvegardes 0.13+ stockent des tableaux compacts et les nouvelles sauvegardes sont écrites en arrière-plan avec remplacement atomique. Un mode graphique Fluide limite les modèles de proximité à 400 (hors objets en mouvement et orbites conservées) et un mode Détaillé monte à 700. Le rendu des points distants utilise un lot GPU et la carte un MultiMesh 2D.
 
 Simulation indicative de la campagne (3 clics/s, expériences au calendrier, plans et construction des collecteurs/fonderie, 8 Big Bangs, automates au dernier cycle): environ 31,4 h avec investissement des points et amplifications, 49,7 h sans investissement. Le temps réel dépend des choix, des énigmes, des pauses et de l'économie de chaque cycle.
+
+
+## Gravitation à plusieurs corps et bureau (0.15)
+
+Le calcul des perturbations gravitationnelles utilise un octree de Barnes–Hut, avec un angle d’ouverture de 0,55 et des feuilles de six sources au maximum. Les sources proches sont traitées avec la gravité d’une sphère de densité uniforme (force newtonienne à l’extérieur, champ linéaire à l’intérieur). Les groupes non résolus utilisent un champ de Plummer étendu, avec une taille déduite des positions échantillonnées et d’une hypothèse de dilution conservative. Les populations agrégées sont incluses une seule fois dans le champ local. Les halos de galaxies et amas sont évalués dans un arbre séparé afin de distinguer les échelles et limiter les doubles comptes des populations stellaires. Les systèmes stellaires peuvent servir de traceurs à grande échelle. La population cosmique non résolue est représentée par un halo diffus de l’échelle la plus vaste effectivement construite (amas, sinon galaxies). Les positions sont en mètres, les masses en kilogrammes et les calculs de distance utilisent des produits scalaires en double précision.
+
+Jusqu’à 192 représentants sont intégrés dynamiquement : des corps libres soumis au champ total et des orbiteurs soumis à la perturbation différentielle des autres sources. Le mouvement de référence de Kepler est conservé, la perte de masse stellaire modifie le champ central lors de l’évolution, et les corrections suivent une intégration de type kick–drift–kick. Le pas est borné pour les orbites courtes. L’horloge est accélérée à l’échelle spatiale correspondante (jusqu’à 10¹² secondes physiques par seconde de jeu pour les structures cosmiques). Les positions et vitesses de correction sont sauvegardées. Il s’agit d’une approximation à résolution variable, sans résolution individuelle de toutes les collisions, captures dissipatives ou sous-structures des galaxies.
+
+Le champ est reconstruit toutes les 0,35 secondes de jeu. Douze représentants sont traités au maximum par image et la mise à jour des métadonnées des points lointains se fait par tranches de 1 800. Les quantités exactes continuent d’être comptabilisées indépendamment de la résolution graphique. Le test numérique `tests/gravity_field.gd` vérifie l’accélération solaire à la distance terrestre, la force d’un troisième corps, les distances cosmiques et compare un arbre de 1 000 masses au calcul direct.
+
+Le laboratoire est un bureau physique à l’arrière, avec plans et feuilles de physique sur un panneau, des feuilles posées sur le bureau, un microscope affichant les échantillons des familles découvertes et une lampe à interrupteur. Chaque feuille de recherche comporte un schéma, un coût et un bouton de validation. Les gestes de recherche et construction gardent les mêmes prérequis que la version précédente.
+
+Références : [Barnes & Hut, Nature 324, 446–449 (1986)](https://doi.org/10.1038/324446a0), [Dehnen & Read, N-body simulations of gravitational dynamics (2011)](https://arxiv.org/abs/1105.1082), [Trajectoires des particules autour de Bennu](https://doi.org/10.1029/2019JE006363).

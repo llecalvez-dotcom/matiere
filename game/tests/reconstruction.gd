@@ -29,6 +29,21 @@ func run():
 	assert(game.space.machines[6].base.visible and not game.space.machines[1].base.visible)
 	game.space.turn(180.-game.space.yaw,0.)
 	assert(game.space.hit(Vector2(720,440))==6)
+	var desk:Node3D=game.space.machines[6].base
+	assert(game.space.lab_hit(desk.to_global(Vector3(-.43,-.13,-.04)))==60)
+	assert(game.space.lab_hit(desk.to_global(Vector3(.43,-.40,.22)))==61)
+	assert(game.space.lab_hit(desk.to_global(Vector3(-.65,-.65,.29)))==62)
+	game.use_machine(62)
+	assert(not game.space.lab_lamp_on)
+	game.use_machine(62)
+	assert(game.space.lab_lamp_on)
+	game.use_machine(60)
+	assert(game.dialog=="research" and game.research_category=="physics")
+	game.close_dialog()
+	game.use_machine(61)
+	assert(game.dialog=="samples")
+	game.close_dialog()
+	await snapshot("arche15-bureau")
 	for pressed in [true,false]:
 		var click=InputEventMouseButton.new()
 		click.button_index=MOUSE_BUTTON_LEFT
@@ -36,7 +51,7 @@ func run():
 		click.pressed=pressed
 		root.push_input(click,true)
 	assert(game.dialog=="research")
-	await snapshot("arche14-laboratoire")
+	await snapshot("arche15-feuille")
 	game.study_technology("collector:0",7.5)
 	game.close_dialog()
 	game.refresh()
@@ -90,6 +105,21 @@ func run():
 	state.researched["gravity"]=true
 	game.refresh()
 	assert(grain.get("orbit",false))
+	for i in 30: game.space.rocks.advance_navigation(.05)
+	assert(game.space.rocks.gravity_tree.source_count>=2 and game.space.rocks.gravity_updates>0)
+	var changed:=false
+	for body in game.space.rocks.gravity_targets:
+		assert(body.gravity_offset.is_finite() and body.gravity_velocity.is_finite())
+		if body.gravity_velocity.length()>0.: changed=true
+	assert(changed)
+	var galaxy:Dictionary=game.space.rocks.launch(16,false,"1",0.,{"sky":true,"distance":1e23,"direction":[0.,0.,-1.]})
+	game.space.rocks.launch(17,false,"1",0.,{"sky":true,"distance":2e23,"direction":[.5,0.,-.8660254]})
+	state.record_launch(16,"1")
+	state.record_launch(17,"1")
+	game.refresh()
+	for i in 30: game.space.rocks.advance_navigation(.05)
+	assert(game.space.rocks.cosmic_tree.source_count>=2 and galaxy.get("gravity_tracked",false))
+	assert(galaxy.gravity_offset.is_finite() and galaxy.gravity_offset.length_squared()>0. and is_finite(galaxy.distance_m))
 	assert(asteroid.landmark=="(1) Cérès")
 	assert(game.space.rocks.named_salvo(6,"1000")[0]=="1" and game.space.rocks.named_salvo(6,"1000")[1]=="1")
 	state.bangs=1
@@ -113,6 +143,10 @@ func run():
 	for record in copy.visual_layout:
 		if not record.orbital.is_empty(): orbit_records+=1
 	assert(orbit_records>0)
+	var interaction_records:=0
+	for record in copy.visual_layout:
+		if not record.interaction.is_empty(): interaction_records+=1
+	assert(interaction_records>0)
 	var quota=E.new()
 	quota.level=1
 
@@ -120,6 +154,18 @@ func run():
 	quota.record_launch(0,"1")
 	assert(quota.missing(0)=="0" and quota.milestones.has(0) and quota.milestone_events.has(0) and quota.stock>0.)
 	game.queue_free()
+	await process_frame
+	var restored=load("res://main.tscn").instantiate()
+	restored.skip_menu=true
+	restored.save_path=SAVE
+	root.add_child(restored)
+	await process_frame
+	assert(restored.space.rocks.gravity_targets.size()>=interaction_records)
+	var restored_galaxy:Dictionary={}
+	for body in restored.space.rocks.objects:
+		if body.kind==16: restored_galaxy=body
+	assert(not restored_galaxy.is_empty() and restored_galaxy.gravity_offset.is_finite())
+	restored.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(SAVE)
 	print("Reconstruction: laboratoire, plans, automatisation, inertie, prestige et sauvegarde validés.")

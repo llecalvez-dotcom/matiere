@@ -1,7 +1,7 @@
 extends Node3D
 const C = preload("campaign.gd")
 const STATION_IDS = [0,1,2,3,4,5,6]
-const ANGLES = [51.,102.,154.,-154.,-102.,-51.,180.]
+const ANGLES = [51.,102.,145.,-145.,-102.,-51.,180.]
 const NAMES = ["MATIÈRE","COLLECTEUR","AUTOMATES","BIG BANG","ARCHIVES","FONDERIE","LABORATOIRE"]
 const PAPER = "e9e9e5"
 const SHELL = "d6d9d9"
@@ -18,6 +18,11 @@ var station_ghosts:Dictionary={}
 var ghost_originals:Dictionary={}
 var ghost_material:StandardMaterial3D
 var station_animations:Dictionary={}
+var lab_lamp:OmniLight3D
+var lab_lamp_on:=true
+var lab_papers:Array=[]
+var lab_glass:MeshInstance3D
+var lab_switch:MeshInstance3D
 var camera := Camera3D.new()
 var rocks := preload("rocks.gd").new()
 var assembly := preload("assembly.gd").new()
@@ -232,11 +237,14 @@ func hull():
 		box(post,Vector3(0,.05,0),Vector3(.12,3.25,.18),PAPER,.04)
 
 func station(i:int):
+	if i==6:
+		build_laboratory()
+		return
 	var base = pivot(self,ANGLES[i],2.22)
 	var accent := CYAN
 	if i==3:
 		accent="#d24c40"
-	var reach:=.35 if i in [3,6] else 1.
+	var reach:=.35 if i==3 else 1.
 	base.scale=Vector3(reach,1.,reach)
 	drum(base,-1.38,.53,.44,PAPER,.48)
 	drum(base,-.84,.47,.68,PAPER,.48)
@@ -315,9 +323,95 @@ func station(i:int):
 			hoop(base,-.25,.43,.018,STEEL)
 			motor.add_child(assembly)
 
-		6:
-			box(motor,Vector3.ZERO,Vector3(.9,.48,.7),STEEL,.045)
-			ball(motor,Vector3(0,.27,0),.2,CYAN)
+func blueprint(parent:Node3D,center:Vector3,angle:float,title:String,kind:int)->Node3D:
+	var sheet:=Node3D.new()
+	parent.add_child(sheet)
+	sheet.position=center
+	sheet.rotation.z=angle
+	box(sheet,Vector3.ZERO,Vector3(.34,.45,.014),"fdf9ea",.006)
+	print_on(sheet,Vector3(0,.162,.012),title,.032,"334b51")
+	for i in 4:
+		box(sheet,Vector3(-.055,-.075-i*.032,.011),Vector3(.18-i*.013,.005,.002),"91a3a2",.001)
+	if kind==0:
+		for j in 3:
+			box(sheet,Vector3(0,.06-j*.036,.011),Vector3(.13-j*.025,.026,.004),"6f9196",.002)
+		box(sheet,Vector3(.08,.02,.012),Vector3(.004,.13,.004),"69858b",.001)
+	else:
+		for j in 3:
+			var orbit=hoop(sheet,.043,.028+j*.022,.002,"#6f9196")
+			orbit.rotation.x=PI*.5
+	lab_papers.append(sheet)
+	return sheet
+
+func build_laboratory():
+	var base=pivot(self,ANGLES[6],2.42)
+	# Worktop with steel legs and integral drawers, angled to face the pilot.
+	box(base,Vector3(0,-.76,.10),Vector3(1.48,.10,.73),PAPER,.035)
+	for x in [-.60,.60]:
+		box(base,Vector3(x,-1.16,.11),Vector3(.095,.75,.49),STEEL,.015)
+	box(base,Vector3(-.47,-1.02,.16),Vector3(.35,.39,.45),SHELL,.025)
+	for i in 2:
+		box(base,Vector3(-.47,-.91-i*.16,.396),Vector3(.30,.13,.026),PAPER,.012)
+		box(base,Vector3(-.47,-.91-i*.16,.42),Vector3(.12,.018,.02),STEEL,.004)
+	box(base,Vector3(0,-.21,-.12),Vector3(1.42,.82,.055),SHELL,.035)
+	box(base,Vector3(0,-.17,-.078),Vector3(1.30,.72,.035),"dce5e4",.017)
+	print_on(base,Vector3(0,.165,-.044),"LABORATOIRE",.065,"334b51")
+	var caption=print_on(base,Vector3(0,-.57,.12),"PLANS ET RECHERCHES",.033,"167983")
+	blueprint(base,Vector3(0,-.11,-.04),-.035,"PLANS",0)
+	blueprint(base,Vector3(-.43,-.13,-.04),.07,"PHYSIQUE",1)
+	# Loose sheets, a pen, and sealed sample vials on the actual worktop.
+	for i in 3:
+		var loose=box(base,Vector3(-.07+i*.015,-.698+i*.006,.19-i*.014),Vector3(.31,.006,.42),"fdf9ea",.002)
+		loose.rotation.y=-.12+i*.07
+	for i in 4:
+		box(base,Vector3(-.10,-.674,.12+i*.045),Vector3(.16,.002,.006),"8aa0a0",.001)
+	var pen=box(base,Vector3(.16,-.682,.22),Vector3(.025,.025,.23),"526774",.008)
+	pen.rotation.y=.35
+	for i in 2:
+		var vial=drum(base,-.62,.035,.15,"#c6e2df")
+		vial.position.x=.60-i*.09
+		vial.position.z=-.10
+		var cap=drum(base,-.53,.038,.03,STEEL)
+		cap.position.x=vial.position.x
+		cap.position.z=vial.position.z
+	# Microscope: a real articulated optical instrument and its specimen slide.
+	var scope=Node3D.new()
+	base.add_child(scope)
+	scope.position=Vector3(.43,-.68,.22)
+	box(scope,Vector3(0,.02,0),Vector3(.32,.055,.34),"aebec1",.025)
+	box(scope,Vector3(.07,.20,-.06),Vector3(.10,.33,.13),STEEL,.02)
+	var tube=drum(scope,.35,.052,.23,"435a60")
+	tube.rotation.x=.38
+	ball(scope,Vector3(0,.24,.055),.047,"#a2d4d8")
+	box(scope,Vector3(0,.12,.02),Vector3(.20,.025,.17),DARK,.01)
+	lab_glass=box(scope,Vector3(0,.14,.035),Vector3(.15,.009,.08),"#83c8c8",.003)
+	print_on(base,Vector3(.46,-.45,.29),"ÉCHANTILLONS",.032,"34464c")
+	# Small articulated lamp, switchable independently of the cockpit lights.
+	box(base,Vector3(-.65,-.676,.29),Vector3(.14,.035,.15),"435a60",.018)
+	lab_switch=box(base,Vector3(-.65,-.65,.29),Vector3(.055,.014,.055),"#8ad7d8",.006)
+	box(base,Vector3(-.70,-.34,.19),Vector3(.035,.66,.035),STEEL,.008)
+	box(base,Vector3(-.62,.02,.19),Vector3(.18,.045,.045),STEEL,.008)
+	var light_shape=box(base,Vector3(-.55,.06,.19),Vector3(.23,.06,.12),"#e2ffff",.02)
+	lab_lamp=lamp(base,Vector3(-.55,-.03,.20),"fffae5",.34,1.35)
+	var rotor=Node3D.new()
+	base.add_child(rotor)
+	machines[6]={"caption":caption,"lit":light_shape,"rotor":rotor,"lamp":lab_lamp,"color":CYAN,"active":true,"base":base}
+
+func toggle_lab_lamp():
+	lab_lamp_on=not lab_lamp_on
+	lab_lamp.light_energy=.34 if lab_lamp_on else 0.
+
+func lab_hit(ray:Vector3)->int:
+	var local:=ray.rotated(Vector3.UP,deg_to_rad(ANGLES[6]))
+	if local.z>=0.: return -1
+	var point:=local*(-2.42/local.z)
+	if absf(point.x)<.22 and point.y>-.45 and point.y<.14: return 6
+	if point.x>-.68 and point.x<-.22 and point.y>-.44 and point.y<.12: return 60
+	var near:=local*(-2.12/local.z)
+	if near.x>.22 and near.x<.75 and near.y>-.78 and near.y<-.32: return 61
+	if near.x<-.48 and near.x>-.77 and near.y>-.86 and near.y<-.50: return 62
+	if absf(near.x)<.73 and near.y>=-.86 and near.y<-.42: return 6
+	return -1
 
 func animate_station(id:int):
 	var base:Node3D=machines[id].base
@@ -467,8 +561,10 @@ func hit(point:Vector2) -> int:
 	# Projection through a fixed logical canvas. Intersect each console's local volume.
 	var xy := (point-Vector2(720,440))*tan(deg_to_rad(camera.fov*.5))/440.
 	var ray := camera.basis*Vector3(xy.x,-xy.y,-1.)
+	var lab_id:=lab_hit(ray)
+	if lab_id>=0: return lab_id
 	for i in STATION_IDS:
-		if not machines[i].base.visible: continue
+		if i==6 or not machines[i].base.visible: continue
 		var local := ray.rotated(Vector3.UP,deg_to_rad(ANGLES[i]))
 		if local.z>=0: continue
 		var p := local*(-2.22/local.z)
@@ -522,6 +618,14 @@ func _process(dt):
 			camera.rotation_degrees += Vector3(recoil*1.32,recoil*.13,recoil*.20)
 	for i in STATION_IDS:
 		var m = machines[i]
+		if i==6:
+			lab_lamp.light_energy=.34 if lab_lamp_on else 0.
+			lab_switch.material_override=material("#8ad7d8" if lab_lamp_on else "#526774")
+			lab_glass.material_override=material("#e8ffff" if focus==61 else "#83c8c8")
+			for paper_index in lab_papers.size():
+				var selected:bool=focus==(6 if paper_index==0 else 60)
+				lab_papers[paper_index].scale=lab_papers[paper_index].scale.lerp(Vector3.ONE*(1.025 if selected else 1.),minf(1.,dt*8.))
+			continue
 		var energy := 1. if m.active else .21
 		if i not in [2,3]: m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
 		m.rotor.position.y = .155+sin(clock*1.6+i)*.027

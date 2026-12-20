@@ -16,7 +16,7 @@ const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
 const Atlas = preload("atlas_data.gd")
 const AtlasArt = preload("atlas_art.gd")
-const SAVE_PATH="user://arche-14.json"
+const SAVE_PATH="user://arche-15.json"
 var save_path := SAVE_PATH
 var skip_menu:=false
 var menu:Control
@@ -35,6 +35,8 @@ var forge_notes := []
 var forge_footer:Label
 var factory_rows:Array=[]
 var research_buttons:Array=[]
+var research_sheet:=0
+var research_category:="all"
 var factory_footer:Label
 var state := preload("res://economy.gd").new()
 var space := preload("res://space.gd").new()
@@ -328,9 +330,7 @@ func note(key:String) -> String:
 		return "Collecteur  ·  Niveau %d\nProduction de base  %s / s\nCapacité par lot  10%s" % [lv,number(C.RATE[lv]),C.exponent(lv-1)]
 	return Research.NOTES[Research.NAMES.find(key)]
 
-func laboratory():
-	var card=modal("research","Laboratoire de l’Arche")
-	paragraph(card,"Découvre les plans, construis les machines et observe les lois de l’univers.",40,103,790,55,18)
+func laboratory_options()->Array:
 	var options:Array=[]
 	if state.known_collector<C.MODULE.size() and state.known_collector==state.level:
 		options.append(["collector:"+str(state.level),"Plan du collecteur · Niv. %d" % (state.level+1),state.collector_total_price()*.15])
@@ -354,20 +354,78 @@ func laboratory():
 			var key:="auto:%d:%d" % [i,rank]
 			if rank<5 and i<=state.foundry_rank and state.automation_eligible(i) and state.missing(i)!="0" and not state.researched.has(key):
 				options.append([key,"Plan automate %s · Niv. %d" % [C.NAMES[i],rank+1],state.factory_price(i)*.1])
-	var scroll=ScrollContainer.new()
-	put(card,scroll,40,164,790,445)
-	scroll.mouse_filter=MOUSE_FILTER_STOP
-	var list=VBoxContainer.new()
-	scroll.add_child(list)
-	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation",10)
+	return options
+
+func open_lab(category:String="all"):
+	if research_category!=category: research_sheet=0
+	research_category=category
+	laboratory()
+
+func laboratory():
+	var card=modal("research","Bureau de recherche")
+	action(card,"Plans de machines",40,100,244,45,open_lab.bind("machines"),research_category=="machines")
+	action(card,"Lois physiques",292,100,244,45,open_lab.bind("physics"),research_category=="physics")
+	action(card,"Toutes les feuilles",544,100,284,45,open_lab.bind("all"),research_category=="all")
+	var options:Array=[]
+	for item in laboratory_options():
+		var physical:bool=item[0] in ["inertia","gravity","angular","kepler","fusion","radiation","relativity"]
+		if research_category=="all" or (research_category=="physics" and physical) or (research_category=="machines" and not physical): options.append(item)
 	research_buttons.clear()
-	for item in options:
-		var button=action(list,"%s   ·   %s matière" % [item[1],number(state.laboratory_cost(item[2]))],0,0,760,62,study_technology.bind(item[0],item[2]),false,18)
-		button.custom_minimum_size=Vector2(760,62)
-		button.disabled=state.stock<state.laboratory_cost(item[2])
-		research_buttons.append([button,item[2]])
-	if options.is_empty(): label(card,"Poursuis la fabrication pour découvrir de nouveaux plans.",40,205,790,60,19,MUTED)
+	if options.is_empty():
+		paragraph(card,"Aucune nouvelle feuille disponible. Poursuis la fabrication pour découvrir d’autres recherches.",70,208,730,180,22)
+		return
+	research_sheet=clampi(research_sheet,0,options.size()-1)
+	var item:Array=options[research_sheet]
+	# A single technical sheet on the desk, with paper edges and a schematic.
+	panel(card,62,162,746,432,Color("d4d9d3"),CLEAR,6)
+	var page=panel(card,57,155,746,432,Color("fcf9ef"),Color("d6d2c4"),6)
+	label(page,"ARCHE   /   DOSSIER DE RECHERCHE",25,19,690,25,14,Color("657e80"),true)
+	label(page,item[1],25,55,695,54,24,Color("293e42"),true)
+	panel(page,26,112,690,1,Color("b8c5c1"),CLEAR,0)
+	var drawing=preload("lab_schematic.gd").new()
+	drawing.configure(item[0])
+	put(page,drawing,28,125,350,235)
+	paragraph(page,research_description(item[0]),405,135,310,195,18,Color("465e61"))
+	var cost:float=state.laboratory_cost(item[2])
+	var cost_text: String=("%.1f" % cost).replace(".",",").rstrip("0").rstrip(",") if cost<100. else number(cost)
+	label(page,"Coût de recherche   "+cost_text+" matière",29,361,688,36,19,Color("235f65"),true)
+	var confirm=action(page,"Étudier cette feuille",405,395,310,34,study_technology.bind(item[0],item[2]),true,16)
+	confirm.disabled=state.stock<state.laboratory_cost(item[2])
+	research_buttons.append([confirm,item[2]])
+	action(card,"‹ Feuille précédente",57,606,240,34,flip_lab.bind(-1),false,15).disabled=research_sheet==0
+	label(card,"%d / %d" % [research_sheet+1,options.size()],321,606,230,34,17,WHITE,true,1)
+	action(card,"Feuille suivante ›",563,606,240,34,flip_lab.bind(1),false,15).disabled=research_sheet>=options.size()-1
+
+func flip_lab(step:int):
+	research_sheet+=step
+	laboratory()
+
+func research_description(key:String)->String:
+	match key:
+		"inertia": return "Étudier la conservation du mouvement d’un corps libre dans le vide."
+		"gravity": return "Mesurer l’attraction entre des masses et prévoir les trajectoires liées ou libres."
+		"angular": return "Étudier la rotation et la conservation du moment cinétique."
+		"kepler": return "Calculer la période, le périastre et l’excentricité des orbites."
+		"fusion": return "Déterminer les conditions de fusion au cœur des étoiles."
+		"radiation": return "Étudier le transfert de quantité de mouvement par la lumière."
+		"relativity": return "Étudier la courbure de l’espace-temps près des corps compacts."
+		_: return "Valide ce plan pour rendre sa construction accessible à l’emplacement correspondant dans l’Arche."
+
+func laboratory_samples():
+	var card=modal("samples","Microscope · échantillons")
+	var kind:=-1
+	for i in range(0,state.credited.size()):
+		if state.credited[i]!="0": kind=i
+	if kind<0:
+		paragraph(card,"La platine est vide. Envoie ton premier objet pour analyser un échantillon.",75,172,740,130,22)
+		return
+	label(card,C.NAMES[kind],40,116,790,46,26,WHITE,true)
+	var picture=AtlasArt.new()
+	picture.configure(Atlas.entry(C.NAMES[kind]),space.rocks)
+	put(card,picture,40,170,380,320)
+	paragraph(card,Atlas.entry(C.NAMES[kind]).body,445,185,360,260,20)
+	if state.built.has("archives"):
+		action(card,"Lire la fiche dans l’atlas",445,486,350,56,read_entry.bind(C.NAMES[kind]),true)
 
 func physics_for_forge(kind:int)->bool:
 	if kind==7: return state.researched.has("fusion") or state.known_foundry>=7
@@ -462,6 +520,7 @@ func refresh():
 	var ready := [true,not maxed and not locked and state.stock>=state.collector_build_price(),state.level>0,state.can_reset(),true,state.level>0,true]
 	space.update_research_icons(state.research_rank(true)+state.click_rank,state.research_rank(false)+state.click_rank)
 	space.update_unlocks(state)
+	space.rocks.set_gravity_population(state.bodies)
 	space.rocks.enable_physics(state.researched.has("inertia"),state.researched.has("gravity"),state.researched.has("kepler"),state.researched.has("angular"),state.researched.has("radiation"))
 	space.update_factories(state.factory_ranks,state.factory_enabled)
 	for i in space.STATION_IDS:
@@ -500,7 +559,10 @@ func refresh():
 				3: text = "Big Bang    ·    Examiner le prochain cycle"
 				4: text = "Archives    ·    Relire les découvertes"
 				5: text = "Fonderie    ·    Fabriquer et lancer" if state.level>0 else "Fonderie verrouillée    ·    Active le collecteur"
-				6: text = "Laboratoire    ·    Découvrir plans et lois physiques"
+				6: text = "Bureau    ·    Consulter les plans"
+				60: text = "Feuilles de physique    ·    Étudier les lois"
+				61: text = "Microscope    ·    Examiner un échantillon"
+				62: text = "Lampe de bureau    ·    Interrupteur"
 				_:
 					if state.level==0 and state.stock>=50: text = "Construis le collecteur à droite de Matière" if state.known_collector>0 else "Découvre le collecteur au laboratoire, à l’arrière de l’Arche"
 					elif state.level==0 and state.stock<50 and helper>0: text = "Maintiens le clic sur Matière pour collecter 50 unités"
@@ -527,7 +589,7 @@ func use_machine(id:int):
 		1:
 			if state.known_click_rank>state.click_rank: install_click_amplifier()
 			elif state.known_collector>state.level: upgrade()
-			else: laboratory()
+			else: open_lab("machines")
 		2:
 			if build_station("automates",2,150.): factory_panel()
 			else: announce("Automates verrouillés","Active le premier collecteur pour installer une machine.")
@@ -535,7 +597,10 @@ func use_machine(id:int):
 			if state.big_bang_discovered: big_bang()
 		4:
 			if build_station("archives",4,25.): atlas()
-		6: laboratory()
+		6: open_lab("machines")
+		60: open_lab("physics")
+		61: laboratory_samples()
+		62: space.toggle_lab_lamp()
 		5:
 			if not build_station("foundry",5,20.): return
 			if state.known_foundry>state.foundry_rank:

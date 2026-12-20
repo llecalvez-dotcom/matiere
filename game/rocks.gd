@@ -283,6 +283,20 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 	entry.anchor=direction*distance_m
 	entry.motion_start=float(saved.get("motion_start",navigation.time))
 	entry.velocity=Physics.velocity(kind,slot)
+	entry.gravity_offset=Vector3.ZERO
+	entry.gravity_velocity=Vector3.ZERO
+	var interaction:Dictionary=saved.get("interaction",{})
+	if not interaction.is_empty():
+		var offset:Array=interaction.get("offset",[0.,0.,0.])
+		var velocity:Array=interaction.get("velocity",[0.,0.,0.])
+		entry.gravity_offset=Vector3(offset[0],offset[1],offset[2])
+		entry.gravity_velocity=Vector3(velocity[0],velocity[1],velocity[2])
+		entry.gravity_tracked=true
+		entry.gravity_last_time=navigation.time
+		gravity_targets.append(entry)
+	if kind!=14 and int(gravity_sample_counts.get(kind,0))<24:
+		gravity_samples.append(entry)
+		gravity_sample_counts[kind]=int(gravity_sample_counts.get(kind,0))+1
 	if kind>=1 and kind<=10 and int(gravity_parent_counts.get(kind,0))<32:
 		gravity_parents.append(entry)
 		gravity_parent_counts[kind]=int(gravity_parent_counts.get(kind,0))+1
@@ -306,7 +320,10 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 		entry.factory=true
 		factory_regions[kind]=entry
 	index_entry(entry)
-	if faint: add_faint(entry)
+	if faint and not entry.get("gravity_tracked",false): add_faint(entry)
+	elif faint:
+		entry.faint=true
+		promote_detail(entry)
 	if animate:
 		item.hide()
 		if automatic:
@@ -373,6 +390,24 @@ var radiation_active:=false
 var comet_tail_mesh: CylinderMesh
 var comet_tail_material: ShaderMaterial
 var motion_epoch:=0.
+const GravityTree=preload("gravity_tree.gd")
+const INTERACTION_LIMIT=192
+const FIELD_INTERVAL=.35
+var gravity_tree=GravityTree.new()
+var cosmic_tree=GravityTree.new()
+var gravity_samples:Array=[]
+var gravity_sample_counts:Dictionary={}
+var gravity_population:Array=[]
+var gravity_targets:Array=[]
+var gravity_cursor:=0
+var gravity_tick:=0.
+var gravity_updates:=0
+var gravity_field_time:=0.
+var parent_field_cache:Dictionary={}
+var metadata_cursor:=0
+var nearby_collisions:Array=[]
+var collision_tick:=0.
+const INTERACTIONS_PER_FRAME=12
 var gravity_parents:Array=[]
 var gravity_parent_counts:Dictionary={}
 var orbit_counts:Dictionary={}
@@ -446,7 +481,7 @@ func entry_visible(entry:Dictionary)->bool:
 	return entry.settled or (is_instance_valid(entry.body) and entry.body.visible)
 
 func add_faint(entry:Dictionary):
-	if entry.get("faint",false) or entry.get("orbit",false): return
+	if entry.get("faint",false) or entry.get("orbit",false) or entry.get("gravity_tracked",false): return
 	if is_instance_valid(entry.get("comet_tail")): entry.comet_tail.queue_free()
 	entry.comet_tail=null
 	entry.faint=true
@@ -475,6 +510,7 @@ func rebalance_details():
 	if get_parent().has_method("update_camera"):
 		forward=-get_parent().camera.basis.z
 	var candidates:Array=[]
+	var limit:=mini(detail_limit,300) if detail_limit<=400 and objects.size()>30000 else detail_limit
 	for entry in objects:
 		if not entry.settled or (Stellar.is_star(entry.kind) and entry.phase==3): continue
 		var angle:float=entry.scale*entry.size_factor/entry.render_depth
@@ -486,11 +522,11 @@ func rebalance_details():
 		candidates.append([score,entry])
 	candidates.sort_custom(func(a,b): return a[0]>b[0])
 	var desired:Dictionary={}
-	for i in mini(detail_limit,candidates.size()):
+	for i in mini(limit,candidates.size()):
 		desired[candidates[i][1].render_id]=true
 	var removed:=0
 	for entry in detailed_sky.duplicate():
-		if entry.settled and not entry.get("orbit",false) and not desired.has(entry.render_id):
+		if entry.settled and not entry.get("orbit",false) and not entry.get("gravity_tracked",false) and not desired.has(entry.render_id):
 			add_faint(entry)
 			removed+=1
 			if removed>=24: break
@@ -498,9 +534,9 @@ func rebalance_details():
 	for entry in detailed_sky:
 		if entry.settled: current+=1
 	var promoted:=0
-	for i in mini(detail_limit,candidates.size()):
+	for i in mini(limit,candidates.size()):
 		var entry:Dictionary=candidates[i][1]
-		if current>=detail_limit or promoted>=24: break
+		if current>=limit or promoted>=24: break
 		if entry.get("faint",false):
 			promote_detail(entry)
 			promoted+=1
@@ -620,7 +656,7 @@ func free_effects(obj:Dictionary):
 
 func merge_if_full(entry:Dictionary)->bool:
 	if objects.size()<=MAX_POSITIONS or entry.landmark!="" or entry.get("has_orbiters",false): return false
-	if entry.get("orbit",false): return false
+	if entry.get("orbit",false) or entry.get("gravity_tracked",false): return false
 	var region:Dictionary=factory_regions.get(entry.kind,{})
 	if region.is_empty() or region==entry or not region.settled:
 		for candidate in objects:
@@ -637,6 +673,9 @@ func merge_if_full(entry:Dictionary)->bool:
 	detailed_sky.erase(entry)
 	collision_entries.erase(entry)
 	stellar_entries.erase(entry)
+	if gravity_samples.has(entry):
+		gravity_samples.erase(entry)
+		gravity_sample_counts[entry.kind]=maxi(0,int(gravity_sample_counts.get(entry.kind,0))-1)
 	if gravity_parents.has(entry):
 		gravity_parents.erase(entry)
 		gravity_parent_counts[entry.kind]=maxi(0,int(gravity_parent_counts.get(entry.kind,0))-1)
@@ -694,7 +733,12 @@ func cache_layout_record(entry:Dictionary):
 		var initial:Vector3=entry.orbit_initial
 		var axis:Vector3=entry.orbit_axis
 		orbital={"parent_kind":entry.orbit_parent.kind,"parent_slot":entry.orbit_parent.slot,"initial":[initial.x,initial.y,initial.z],"axis":[axis.x,axis.y,axis.z],"mu":entry.orbit_mu,"start":entry.orbit_start,"eccentricity":entry.get("orbit_eccentricity",0.)}
-	entry.layout_record={"kind":entry.kind,"quantity":entry.quantity,"slot":entry.slot,
+	var interaction:Dictionary={}
+	if entry.get("gravity_tracked",false):
+		var displacement:Vector3=entry.gravity_offset
+		var velocity:Vector3=entry.gravity_velocity
+		interaction={"offset":[displacement.x,displacement.y,displacement.z],"velocity":[velocity.x,velocity.y,velocity.z]}
+	entry.layout_record={"interaction":interaction,"kind":entry.kind,"quantity":entry.quantity,"slot":entry.slot,
 		"sky":true,"visual_factor":entry.size_factor,"factory":entry.get("factory",false),
 		"population_sample":entry.get("population_sample",false),"expanded":entry.get("expanded",false),
 		"motion_start":entry.motion_start,"orbital":orbital,"stellar_age":entry.get("stellar_age",0.),"distance":entry.origin_distance,
@@ -885,6 +929,17 @@ func update_auto_traffic(dt:float):
 	for packet in finished_packets: auto_packets.erase(packet)
 
 func clear_all():
+	gravity_tree.rebuild([])
+	cosmic_tree.rebuild([])
+	gravity_samples.clear()
+	gravity_sample_counts.clear()
+	gravity_targets.clear()
+	gravity_cursor=0
+	metadata_cursor=0
+	nearby_collisions.clear()
+	collision_tick=0.
+	gravity_tick=0.
+	gravity_updates=0
 	gravity_parents.clear()
 	gravity_parent_counts.clear()
 	orbit_counts.clear()
@@ -938,13 +993,13 @@ func free_position(entry:Dictionary)->Vector3:
 	return base+entry.velocity*maxf(0.,navigation.time-maxf(motion_epoch,entry.motion_start))
 
 func attempt_orbit(entry:Dictionary):
-	if not gravity_active or orbits.size()>=168 or entry.kind>6 or int(orbit_counts.get(entry.kind,0))>=24 or entry.get("orbit",false) or entry.get("escaping",false): return
+	if not gravity_active or orbits.size()>=168 or entry.kind>6 or int(orbit_counts.get(entry.kind,0))>=24 or entry.get("orbit",false) or entry.get("escaping",false) or entry.get("gravity_tracked",false): return
 	for parent in gravity_parents:
 		if not parent.settled or parent.kind<=entry.kind: continue
 		if entry.kind==3 and parent.kind not in [4,5,6]: continue
 		if entry.kind in [4,5,6] and parent.kind not in [7,8,9,10]: continue
 		if entry.kind<=2 and parent.kind in [3]: continue
-		var mass:float=Physics.mass(parent.kind,parent.diameter_m)
+		var mass:float=representative_mass(parent)
 		if mass<Physics.mass(entry.kind,entry.diameter_m)*10.: continue
 		var relative:Vector3=free_position(entry)-physical_position(parent)
 		var radius:=relative.length()
@@ -974,11 +1029,180 @@ func attempt_orbit(entry:Dictionary):
 		return
 
 func physical_position(entry:Dictionary)->Vector3:
+	return reference_position(entry)+entry.get("gravity_offset",Vector3.ZERO)
+
+func reference_position(entry:Dictionary)->Vector3:
 	if entry.get("orbit",false):
 		# Use an accelerated astronomical clock for planetary periods so motion remains observable.
 		var time_scale:=86400. if entry.orbit_parent.kind>=4 else 30.
 		return Physics.elliptical_position(physical_position(entry.orbit_parent),entry.orbit_initial,entry.orbit_axis,entry.orbit_mu,(navigation.time-entry.orbit_start)*time_scale,entry.get("orbit_eccentricity",0.))
 	return free_position(entry)
+
+func set_gravity_population(counts:Array):
+	gravity_population=counts.duplicate()
+
+func representative_mass(entry:Dictionary)->float:
+	var kind:int=entry.kind
+	if Stellar.is_star(kind):
+		var initial:=Physics.mass(kind,entry.diameter_m)
+		var phase:int=entry.get("phase",0)
+		if phase==3:
+			if kind==10: return (10. if Stellar.remnant_kind(kind,entry.get("slot",0))==13 else 1.4)*1.98847e30
+			return minf(initial,.6*1.98847e30)
+		if phase==2: return initial*.75
+		if phase==1: return initial*.95
+		return initial
+	if kind==11: return .6*1.98847e30
+	if kind==12: return 1.4*1.98847e30
+	if kind==13: return 10.*1.98847e30
+	if kind==15: return 1.5*1.98847e30
+	if kind==16: return 1e12*1.98847e30
+	if kind==17: return 1e15*1.98847e30
+	return Physics.mass(kind,entry.diameter_m)
+
+func rebuild_gravity_field():
+	var sources:Array=[]
+	var cosmic_sources:Array=[]
+	var cosmic_families:Dictionary={}
+	var included:Dictionary={}
+	var families:Dictionary={}
+	for entry in gravity_samples+gravity_targets+gravity_parents:
+		if not entry.settled or included.has(entry.render_id) or entry.kind==14: continue
+		included[entry.render_id]=true
+		var position:=physical_position(entry)
+		var mass:=representative_mass(entry)
+		if entry.kind>=15:
+			# Composite systems are tracers at this scale. Galaxy/cluster halos
+			# have their own field, separate from the local stellar population.
+			if entry.kind>=16:
+				cosmic_sources.append({"id":entry.render_id,"position":position,"mass":mass,"softening":entry.diameter_m*.5,"diffuse":true})
+				if not cosmic_families.has(entry.kind): cosmic_families[entry.kind]=[]
+				cosmic_families[entry.kind].append(position)
+			continue
+		sources.append({"id":entry.render_id,"position":position,"mass":mass,"softening":maxf(.05,entry.diameter_m*.5),"diffuse":false})
+		if not families.has(entry.kind): families[entry.kind]=[]
+		families[entry.kind].append(position)
+	# Unresolved populations exert a diffuse field. Their mass is included once,
+	# spread across a conservative volume rather than concentrated at a point.
+	for kind in families:
+		if kind>=gravity_population.size(): continue
+		var positions:Array=families[kind]
+		var count:=maxf(0.,float(gravity_population[kind])-positions.size())
+		if count<1.: continue
+		var center:=Vector3.ZERO
+		for i in positions.size(): center=center.lerp(positions[i],1./float(i+1))
+		var spread:=0.
+		for position in positions: spread=maxf(spread,center.distance_to(position))
+		var radius:float=maxf(spread,Astro.diameter(kind)*pow(count,1./3.)*1000.)
+		var mass:=representative_mass({"kind":kind,"diameter_m":Astro.diameter(kind)})*count
+		sources.append({"id":-100-kind,"position":center,"mass":mass,"softening":maxf(radius,1.),"diffuse":true})
+	# Use one unresolved large-scale population (clusters if present, else
+	# galaxies). A cluster already contains galaxies, so do not sum both inventories.
+	var cosmic_kind:=17 if cosmic_families.has(17) else 16
+	if cosmic_families.has(cosmic_kind) and cosmic_kind<gravity_population.size():
+		var points:Array=cosmic_families[cosmic_kind]
+		var count:=maxf(0.,float(gravity_population[cosmic_kind])-points.size())
+		if count>=1.:
+			var center:=Vector3.ZERO
+			for i in points.size(): center=center.lerp(points[i],1./float(i+1))
+			var spread:=0.
+			for point in points: spread=maxf(spread,GravityTree.distance(center,point))
+			var radius:=maxf(spread,Astro.diameter(cosmic_kind)*pow(count,1./3.)*10.)
+			cosmic_sources.append({"id":-100-cosmic_kind,"position":center,"mass":representative_mass({"kind":cosmic_kind,"diameter_m":Astro.diameter(cosmic_kind)})*count,"softening":radius,"diffuse":true})
+	gravity_tree.rebuild(sources)
+	cosmic_tree.rebuild(cosmic_sources)
+	parent_field_cache.clear()
+
+func select_gravity_targets():
+	# The roster prioritises existing tracked bodies, then bound paths and
+	# visible free bodies. A bounded rotating scan includes distant samples.
+	if gravity_targets.size()>=INTERACTION_LIMIT: return
+	var candidates:Array=orbits.duplicate()
+	for entry in detailed_sky: candidates.append(entry)
+	for entry in gravity_samples:
+		if entry.kind>=15: candidates.append(entry)
+	var added:=0
+	# Reserve half the budget for freely travelling representatives.
+	var orbit_total:=0
+	var cosmic_total:=0
+	for entry in gravity_targets:
+		if entry.get("orbit",false): orbit_total+=1
+		if entry.kind>=15: cosmic_total+=1
+	for entry in candidates:
+		if added>=12 or gravity_targets.size()>=INTERACTION_LIMIT: break
+		if not entry.settled or entry.kind==14 or entry.get("gravity_tracked",false): continue
+		if entry.kind<15 and gravity_targets.size()-cosmic_total>=INTERACTION_LIMIT-16: continue
+		if entry.kind>=15 and cosmic_total>=16: continue
+		if entry.get("orbit",false) and orbit_total>=INTERACTION_LIMIT/2: continue
+		if entry.get("orbit",false): orbit_total+=1
+		if entry.kind>=15:
+			cosmic_total+=1
+			entry.gravity_velocity=entry.velocity.normalized()*(30000. if entry.kind==15 else 200000.)
+		entry.gravity_tracked=true
+		entry.gravity_last_time=navigation.time
+		gravity_targets.append(entry)
+		if entry.get("faint",false): promote_detail(entry)
+		cache_layout_record(entry)
+		added+=1
+
+func perturbation_acceleration(entry:Dictionary,base:Vector3,offset:Vector3)->Vector3:
+	var position:=base+offset
+	if entry.kind>=15: return cosmic_tree.acceleration(position,entry.render_id)
+	if not entry.get("orbit",false): return gravity_tree.acceleration(position,entry.render_id)
+	var parent:Dictionary=entry.orbit_parent
+	var center:=physical_position(parent)
+	# Parent field is shared by all small orbiters; subtract its acceleration
+	# to obtain the tidal field in the parent's frame. The orbiters' own
+	# acceleration of the parent is negligible in the test-particle approximation.
+	if not parent_field_cache.has(parent.render_id):
+		parent_field_cache[parent.render_id]=gravity_tree.acceleration(center,parent.render_id)
+	var outside:=gravity_tree.acceleration(position,entry.render_id,parent.render_id)-Vector3(parent_field_cache[parent.render_id])
+	# Add the change in the central acceleration caused by the displacement.
+	var initial_mass:float=entry.orbit_mu/Physics.G
+	var current_mass:=representative_mass(parent)
+	var radius:float=parent.diameter_m*.5
+	var actual_radius:=radius
+	if Stellar.is_star(parent.kind) and parent.get("phase",0)==3: actual_radius=Astro.diameter(Stellar.remnant_kind(parent.kind,parent.slot))*.5
+	return outside+GravityTree.sphere_field(position,center,current_mass,actual_radius)-GravityTree.sphere_field(base,center,initial_mass,radius)
+
+func advance_gravity(dt:float):
+	if not gravity_active: return
+	gravity_tick+=dt
+	if gravity_tick>=FIELD_INTERVAL or gravity_tree.source_count==0:
+		gravity_field_time+=gravity_tick
+		gravity_tick=0.
+		select_gravity_targets()
+		rebuild_gravity_field()
+	if gravity_targets.is_empty(): return
+	# Spread integration over render frames instead of a single periodic spike.
+	for i in mini(INTERACTIONS_PER_FRAME,gravity_targets.size()):
+		gravity_cursor=posmod(gravity_cursor,gravity_targets.size())
+		var entry:Dictionary=gravity_targets[gravity_cursor]
+		gravity_cursor+=1
+		if not entry.settled: continue
+		var elapsed:=clampf(navigation.time-float(entry.get("gravity_last_time",navigation.time)),0.,.5)
+		entry.gravity_last_time=navigation.time
+		if elapsed<=0.: continue
+		var base:=reference_position(entry)
+		var step:=elapsed*(1e12 if entry.kind>=15 else 1.)
+		if entry.get("orbit",false):
+			var scale:=86400. if entry.orbit_parent.kind>=4 else 30.
+			step*=scale
+			var radius:float=entry.orbit_initial.length()
+			var period:=TAU*sqrt(pow(radius,3.)/float(entry.orbit_mu))
+			step=minf(step,period/180.)
+		# Kick-drift-kick integration of the perturbation around the analytic orbit.
+		var offset:Vector3=entry.gravity_offset
+		var velocity:Vector3=entry.gravity_velocity
+		var acceleration:=perturbation_acceleration(entry,base,offset)
+		velocity+=acceleration*step*.5
+		offset+=velocity*step
+		velocity+=perturbation_acceleration(entry,base,offset)*step*.5
+		if offset.is_finite() and velocity.is_finite():
+			entry.gravity_offset=offset
+			entry.gravity_velocity=velocity
+			cache_layout_record(entry)
+		gravity_updates+=1
 
 func update_comet_tail(entry:Dictionary):
 	if not radiation_active or entry.kind!=2 or not entry.settled: return
@@ -1020,11 +1244,12 @@ func update_comet_tail(entry:Dictionary):
 func update_projection(entry:Dictionary,move_body:bool):
 	var direction:Vector3=entry.origin_direction
 	var distance:float=entry.origin_distance
-	if distance<100000. or entry.get("orbit",false) or (inertia_active and entry.kind<=2):
-		var relative:Vector3=physical_position(entry)-navigation.position
-		entry.anchor=relative+navigation.position
-		distance=maxf(.25,relative.length())
-		direction=relative.normalized()
+	if distance<100000. or entry.get("orbit",false) or entry.get("gravity_tracked",false) or (inertia_active and entry.kind<=2):
+		var world_position:=physical_position(entry)
+		var relative:Vector3=world_position-navigation.position
+		entry.anchor=world_position
+		distance=maxf(.25,GravityTree.distance(relative,Vector3.ZERO))
+		direction=relative/distance
 		if direction==Vector3.ZERO: direction=entry.origin_direction
 		entry.distance_m=distance
 		entry.render_depth=Astro.render_distance(distance)
@@ -1035,7 +1260,11 @@ func update_projection(entry:Dictionary,move_body:bool):
 		entry.body.position=entry.direction*entry.render_depth
 		entry.body.quaternion=Quaternion(Vector3.UP,-navigation.heading())*entry.origin_orientation
 		if angular_active and entry.kind<=6 and entry.settled: entry.body.quaternion*=Quaternion(Vector3(.4,.8,.2).normalized(),navigation.time*(.13 if entry.kind==0 else .035))
-		entry.body.scale=Vector3.ONE*entry.scale*entry.size_factor
+		var visual_size:float=entry.scale*entry.size_factor
+		if entry.get("residual_visual",false):
+			var remnant_diameter:=Astro.diameter(Stellar.remnant_kind(entry.kind,entry.slot))
+			visual_size=maxf(entry.render_depth*.001,remnant_diameter/entry.distance_m*entry.render_depth)
+		entry.body.scale=Vector3.ONE*visual_size
 		update_comet_tail(entry)
 
 func apply_navigation_offset():
@@ -1052,9 +1281,34 @@ func refresh_navigation_metadata():
 	for entry in faint_entries:
 		if entry.settled: update_projection(entry,false)
 
+func advance_metadata():
+	if faint_entries.is_empty(): return
+	# GPU points are exact every frame; CPU positions are needed for map picking
+	# and detail selection. Update a bounded slice each frame.
+	var count:=mini(1800,faint_entries.size())
+	for i in count:
+		metadata_cursor=posmod(metadata_cursor,faint_entries.size())
+		var entry:Dictionary=faint_entries[metadata_cursor]
+		if entry.settled: update_projection(entry,false)
+		metadata_cursor+=1
+
+func refresh_collision_neighborhood():
+	nearby_collisions.clear()
+	for entry in collision_entries:
+		if not entry.settled: continue
+		var radius:float=entry.diameter_m*.5+40.
+		if navigation.position.distance_squared_to(entry.anchor)<radius*radius: nearby_collisions.append(entry)
+
+
 func advance_navigation(dt:float):
 	if not navigation_active: return
-	navigation.advance(dt,collision_entries)
+	collision_tick+=dt
+	if collision_tick>=.4 or navigation.time==0.:
+		collision_tick=0.
+		refresh_collision_neighborhood()
+	navigation.advance(dt,nearby_collisions)
+	advance_gravity(dt)
+	advance_metadata()
 	point_material.set_shader_parameter("ship_offset",navigation.position)
 	point_material.set_shader_parameter("ship_heading",navigation.heading())
 	point_material.set_shader_parameter("motion_time",navigation.time if inertia_active else 0.)
@@ -1070,12 +1324,18 @@ func advance_navigation(dt:float):
 		navigation_tick=0.
 		if not visible:
 			for entry in detailed_sky: update_projection(entry,false)
-		refresh_navigation_metadata()
 		navigation_revision+=1
 
 func apply_stellar_phase(entry:Dictionary,animate:=false):
 	if entry.phase==3:
-		if not entry.get("faint",false): add_faint(entry)
+		if entry.get("gravity_tracked",false) and is_instance_valid(entry.body):
+			if not entry.get("residual_visual",false):
+				entry.body.queue_free()
+				entry.body=create_model(Stellar.remnant_kind(entry.kind,entry.slot))
+				entry.residual_visual=true
+				add_child(entry.body)
+				update_projection(entry,true)
+		elif not entry.get("faint",false): add_faint(entry)
 		faint_dirty=true
 		return
 	if is_instance_valid(entry.body) and entry.body.get_child_count()>0:
