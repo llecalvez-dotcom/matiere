@@ -1,8 +1,8 @@
 extends Node3D
 const C = preload("campaign.gd")
-const STATION_IDS = [0,1,2,3,4,5]
-const ANGLES = [51.,102.,154.,-154.,-102.,-51.]
-const NAMES = ["MATIÈRE","COLLECTEUR","AUTOMATES","BIG BANG","ARCHIVES","FONDERIE"]
+const STATION_IDS = [0,1,2,3,4,5,6]
+const ANGLES = [51.,102.,154.,-154.,-102.,-51.,180.]
+const NAMES = ["MATIÈRE","COLLECTEUR","AUTOMATES","BIG BANG","ARCHIVES","FONDERIE","LABORATOIRE"]
 const PAPER = "e9e9e5"
 const SHELL = "d6d9d9"
 const STEEL = "a2aab0"
@@ -14,6 +14,10 @@ const GOLD = "#ffb05a"
 var mats := {}
 var boxes := {}
 var machines := {}
+var station_ghosts:Dictionary={}
+var ghost_originals:Dictionary={}
+var ghost_material:StandardMaterial3D
+var station_animations:Dictionary={}
 var camera := Camera3D.new()
 var rocks := preload("rocks.gd").new()
 var assembly := preload("assembly.gd").new()
@@ -230,6 +234,10 @@ func hull():
 func station(i:int):
 	var base = pivot(self,ANGLES[i],2.22)
 	var accent := CYAN
+	if i==3:
+		accent="#d24c40"
+	var reach:=.35 if i in [3,6] else 1.
+	base.scale=Vector3(reach,1.,reach)
 	drum(base,-1.38,.53,.44,PAPER,.48)
 	drum(base,-.84,.47,.68,PAPER,.48)
 	drum(base,-.43,.57,.18,PAPER,.57)
@@ -246,7 +254,7 @@ func station(i:int):
 	base.add_child(motor)
 	motor.position.y = .155
 	var reflector = lamp(base,Vector3(0,.13,.24),"f5fbff",.17,1.43)
-	machines[i]={"caption":caption,"lit":ring,"rotor":motor,"lamp":reflector,"color":accent,"active":true}
+	machines[i]={"caption":caption,"lit":ring,"rotor":motor,"lamp":reflector,"color":accent,"active":true,"base":base}
 	match i:
 		0:
 			core = motor
@@ -285,9 +293,8 @@ func station(i:int):
 				factory_active.append(false)
 		3:
 			box(motor,Vector3(0,-.27,0),Vector3(1.02,.075,.52),"526774",.04)
-			var loom:=preload("temporal_loom.gd").new()
-			loom.scale=Vector3.ONE*.56
-			motor.add_child(loom)
+			drum(motor,0.,.26,.32,"#ba211c")
+			ball(motor,Vector3(0,.15,0),.28,"#ff3029")
 		4:
 			# Physical open book on the pedestal.
 			var covers:=Node3D.new()
@@ -307,6 +314,79 @@ func station(i:int):
 		5:
 			hoop(base,-.25,.43,.018,STEEL)
 			motor.add_child(assembly)
+
+		6:
+			box(motor,Vector3.ZERO,Vector3(.9,.48,.7),STEEL,.045)
+			ball(motor,Vector3(0,.27,0),.2,CYAN)
+
+func animate_station(id:int):
+	var base:Node3D=machines[id].base
+	if station_animations.has(id):
+		station_animations[id].effect.queue_free()
+		station_animations.erase(id)
+		base.show()
+	var copy:=Node3D.new()
+	for child in base.find_children("*","MeshInstance3D",true,false):
+		if not child.visible or assembly.is_ancestor_of(child) or child.mesh==null: continue
+		var part_copy:=MeshInstance3D.new()
+		part_copy.mesh=child.mesh
+		var original:Material=ghost_originals.get(child.get_instance_id(),child.material_override)
+		if original!=null: part_copy.material_override=original.duplicate()
+		part_copy.transform=base.global_transform.affine_inverse()*child.global_transform
+		copy.add_child(part_copy)
+	var bounds:=rocks.mesh_bounds(copy)
+	var extent:=maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
+	if extent<=.01:
+		copy.free()
+		return
+	for piece in copy.get_children():
+		piece.position=(piece.position-bounds.get_center())/extent
+		piece.scale/=extent
+	var effect=preload("assembly.gd").new()
+	effect.surface_count=3200
+	effect.flux_count=280
+	add_child(effect)
+	effect.transform=base.transform*Transform3D(Basis.from_scale(Vector3.ONE*extent/effect.LAB_DIAMETER),bounds.get_center())
+	effect.begin(32+id,copy,rocks)
+	cabin_layer(effect)
+	base.hide()
+	station_animations[id]={"effect":effect,"remaining":3.2}
+
+func advance_station_animations(dt:float):
+	var completed:Array=[]
+	for id in station_animations:
+		var item:Dictionary=station_animations[id]
+		item.remaining=maxf(0.,float(item.remaining)-dt)
+		item.effect.step(dt,item.remaining,3.2)
+		if item.remaining<=0.:
+			item.effect.queue_free()
+			machines[id].base.show()
+			completed.append(id)
+	for id in completed: station_animations.erase(id)
+
+func update_unlocks(state):
+	if ghost_material==null:
+		ghost_material=StandardMaterial3D.new()
+		ghost_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		ghost_material.albedo_color=Color(.63,.86,.87,.28)
+		ghost_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	for pair in [[1,"collector"],[2,"automates"],[4,"archives"],[5,"foundry"]]:
+		var id:int=pair[0]
+		var known:bool=state.known_collector>0 if id==1 else state.researched.has(pair[1])
+		var base:Node3D=machines[id].base
+		base.visible=known and not station_animations.has(id)
+		var ghost:bool=known and not state.built.has(pair[1])
+		if station_ghosts.get(id,null)!=ghost:
+			station_ghosts[id]=ghost
+			for child in base.find_children("*","MeshInstance3D",true,false):
+				var node_id:int=child.get_instance_id()
+				if ghost:
+					ghost_originals[node_id]=child.material_override
+					child.material_override=ghost_material
+				elif ghost_originals.has(node_id):
+					child.material_override=ghost_originals[node_id]
+					ghost_originals.erase(node_id)
+	machines[3].base.visible=state.big_bang_discovered
 
 func update_research_icons(click_rank:int,auto_rank:int):
 	for i in click_icons.size(): click_icons[i].visible=i<click_rank
@@ -335,7 +415,7 @@ func update_factories(ranks:Array,enabled:Array):
 		factory_cells[i].material_override=material(color)
 
 func launch_body(kind:int,sound_enabled:bool,quantity:String="1")->Dictionary:
-	var plan:=C.salvo_quantities(quantity)
+	var plan:=rocks.named_salvo(kind,quantity)
 	var delay:=launcher.delay_for_next_batch()
 	var interval:=clampf(5.5/maxf(1.,plan.size()-1.),.065,launcher.SHOT_INTERVAL)
 	var entries:Array=[]
@@ -388,6 +468,7 @@ func hit(point:Vector2) -> int:
 	var xy := (point-Vector2(720,440))*tan(deg_to_rad(camera.fov*.5))/440.
 	var ray := camera.basis*Vector3(xy.x,-xy.y,-1.)
 	for i in STATION_IDS:
+		if not machines[i].base.visible: continue
 		var local := ray.rotated(Vector3.UP,deg_to_rad(ANGLES[i]))
 		if local.z>=0: continue
 		var p := local*(-2.22/local.z)
@@ -420,6 +501,7 @@ func explode():
 	face_station(-1)
 
 func _process(dt):
+	advance_station_animations(dt)
 	clock += dt
 	var fabrication_in_view := assembly.kind>=0 and absf(wrapf(yaw-ANGLES[5],-180.,180.))<20.
 	var field_of_view := 51.5 if fabrication_in_view else 66.
@@ -443,7 +525,7 @@ func _process(dt):
 		var energy := 1. if m.active else .21
 		if i not in [2,3]: m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
 		m.rotor.position.y = .155+sin(clock*1.6+i)*.027
-		m.lit.material_override = material("#ffffff" if focus==i else (m.color if m.active else STEEL))
+		if not station_ghosts.get(i,false): m.lit.material_override = material("#ffffff" if focus==i else (m.color if m.active else STEEL))
 		m.lamp.light_energy = (.13+.04*sin(clock*2.7))*energy+(.16 if i==focus else .0)
 	for i in auto_port_lights.size():
 		var intensity:float=rocks.port_activity[i]

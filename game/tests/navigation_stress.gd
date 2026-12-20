@@ -24,6 +24,9 @@ func run():
 	game.state.sealed=0.
 	if game.intro: game.enter_ship()
 	game.close_dialog()
+	if args.has("--physics"):
+		for law in ["inertia","gravity","kepler","angular","radiation"]: game.state.researched[law]=true
+		game.refresh()
 	game.space.rocks.expand_populations(24000)
 	await process_frame
 	var initial:Vector3=game.space.rocks.navigation.position
@@ -34,9 +37,22 @@ func run():
 	var elapsed:=float(Time.get_ticks_msec()-started)/1000.
 	var fps:=float(Engine.get_frames_drawn()-first_frame)/elapsed
 	assert(game.space.rocks.navigation.position.distance_to(initial)>1.)
-	print("Rendu réel : ",game.space.rocks.objects.size()," positions, moyenne ",roundf(fps)," images/s sur ",elapsed," s")
+	print("Rendu réel : ",game.space.rocks.objects.size()," positions, moyenne ",roundf(fps)," images/s sur ",elapsed," s, orbites ",game.space.rocks.orbits.size())
+	for i in game.state.credited.size():
+		assert(game.state.credited[i]==preload("res://campaign.gd").plus(preload("res://campaign.gd").plus(game.state.manual_sent[i],game.state.automatic_sent[i]),game.state.legacy_sent[i]))
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche12-real-save.png"))
+	game.show_ledger()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche14-registre.png"))
+	game.close_dialog()
+	game.show_universe_map()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche14-carte.png"))
+	game.close_dialog()
+	game.save(true)
 	game.queue_free()
 	await process_frame
 	if FileAccess.file_exists(COPY): DirAccess.remove_absolute(COPY)

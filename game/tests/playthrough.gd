@@ -84,22 +84,21 @@ func run():
 	press.pressed=false
 	root.push_input(press,true)
 	assert(s.stock>5 and game.hold==0)
-	for id in game.space.STATION_IDS:
+	for id in [0,6]:
 		game.space.turn(game.space.ANGLES[id]-game.space.yaw,0)
 		assert(game.space.hit(origin)==id and game.space.camera.global_position==Vector3.ZERO)
-		if id!=0:
+		if id==6:
 			click_at(origin)
-			if id==4: assert(game.dialog=="atlas")
-			elif id==3: assert(game.dialog=="bang")
+			assert(game.dialog=="research")
 			game.close_dialog()
-	game.space.turn(154.-game.space.yaw,0)
-	assert(game.space.hit(origin)==2 and game.space.machines.has(2))
-	click_at(origin)
-	assert(game.dialog=="")
+	assert(not game.space.machines[1].base.visible and not game.space.machines[3].base.visible)
 	while s.stock<50: game.harvest_click()
+	game.study_technology("collector:0",7.5)
+	game.refresh()
 	game.space.turn(102.-game.space.yaw,0)
 	click_at(origin)
 	assert(s.level==1)
+	game.space.advance_station_animations(4.)
 	s.advance(1000.)
 	assert(s.stock>=1000 and s.puzzle_wait>0)
 	s.puzzle_wait=0.
@@ -107,6 +106,15 @@ func run():
 	await process_frame
 	assert(game.dialog=="")
 	game.bulk=false
+	game.study_technology("foundry",20.)
+	game.refresh()
+	game.use_machine(5)
+	game.space.advance_station_animations(4.)
+	game.study_technology("forge:0",s.C.COST[0]*.05)
+	game.use_machine(5)
+	game.close_dialog()
+	game.space.advance_station_animations(4.)
+	game.refresh()
 	game.space.turn(-51.-game.space.yaw,0)
 	click_at(origin)
 	assert(game.dialog=="forge")
@@ -163,8 +171,10 @@ func run():
 	assert(game.dialog=="")
 	for i in range(1,8):
 		while s.level<Research.LEVELS[i]:
-			s.advance(ceil(s.PRICES[s.level]/s.rate()/s.speed())+1)
+			s.advance(ceil(s.collector_total_price()/s.rate()/s.speed())+1)
+			game.study_technology("collector:"+str(s.level),s.collector_total_price()*.15)
 			game.upgrade()
+			game.space.advance_station_animations(4.)
 		game.open_puzzle(i)
 		for j in Research.SOLUTIONS[i].size():
 			if i==4: game.adjust(Research.SOLUTIONS[i][j],1)
@@ -188,6 +198,10 @@ func run():
 		s.advance(s.remaining+1.)
 		assert(s.launch()==0)
 	assert(s.category_unlocked(1))
+	game.study_technology("forge:1",s.C.COST[1]*.05)
+	game.use_machine(5)
+	game.close_dialog()
+	game.space.advance_station_animations(4.)
 	game.build_or_launch(1)
 	assert(is_equal_approx(s.remaining,62.*.45))
 	s.advance(s.remaining*.70)
@@ -210,8 +224,10 @@ func run():
 	game.space.rocks._process(0.)
 	assert(not asteroid_entry.payload.visible and asteroid_entry.body.visible and asteroid_entry.portal.visible)
 	assert(is_equal_approx(asteroid_entry.body.scale.x/asteroid_entry.render_depth/asteroid_entry.size_factor,asteroid_entry.diameter_m/asteroid_entry.distance_m))
-	s.advance(ceil(s.PRICES[s.level]/s.rate()/s.speed())+1)
+	s.advance(ceil(s.collector_total_price()/s.rate()/s.speed())+1)
+	game.study_technology("collector:"+str(s.level),s.collector_total_price()*.15)
 	game.upgrade()
+	game.space.advance_station_animations(4.)
 	assert(s.level==4)
 	game.space.turn(-game.space.yaw,0)
 	game.space.rocks.objects[1].age=3.0
@@ -236,6 +252,14 @@ func run():
 		s.advance(s.remaining+1.)
 		s.launch()
 	assert(s.gain()>=5)
+	while s.level<6:
+		s.advance(ceil(s.collector_total_price()/s.rate())+1)
+		game.study_technology("collector:"+str(s.level),s.collector_total_price()*.15)
+		game.upgrade()
+		game.space.advance_station_animations(4.)
+	game.in_flight=0.
+	await process_frame
+	assert(s.big_bang_discovered)
 	var before:String=s.sent
 	var before_progress:String=s.progress_text
 	game.big_bang()
@@ -280,7 +304,7 @@ func run():
 	game.skip_menu = true
 	game.save_path = SAVE
 	root.add_child(game)
-	assert(game.dialog=="offline" and not game.intro and game.space.machines.size()==6)
+	assert(game.dialog=="offline" and not game.intro and game.space.machines.size()==7)
 	game.state.challenge.deadline = 0
 	await process_frame
 	await process_frame
@@ -306,7 +330,7 @@ func run():
 	await process_frame
 	assert(game.space.rocks.objects.size()==18)
 	await snapshot("populations")
-	print("OK : prologue, rotation, 6 machines, 8 énigmes, 2 lancements, renaissance, défi et sauvegarde")
+	print("OK : prologue, rotation, 7 emplacements, 8 énigmes, 2 lancements, renaissance, défi et sauvegarde")
 	quit()
 
 func test_no_reset():
@@ -315,7 +339,7 @@ func test_no_reset():
 	s.solved=[0]
 	while s.level<s.MODULES.size():
 		if s.level==0: s.earn(50)
-		else: s.advance(ceil(s.PRICES[s.level]/(s.rate()*s.speed()))+1)
+		else: s.advance(ceil(s.collector_build_price()/(s.rate()*s.speed()))+1)
 		assert(s.upgrade())
 	assert(s.bangs==0 and s.sent=="0" and s.gain()==0)
 	for i in s.BODIES.size():
@@ -378,7 +402,7 @@ func test_early_pacing():
 			s.advance(s.remaining)
 			assert(s.launch()==family-1)
 		while s.level<s.C.UNLOCK[family]:
-			seconds+=wait_budget(s,s.PRICES[s.level])
+			seconds+=wait_budget(s,s.collector_build_price())
 			assert(s.upgrade())
 		seconds+=wait_budget(s,s.COSTS[family])
 		assert(s.build(family))

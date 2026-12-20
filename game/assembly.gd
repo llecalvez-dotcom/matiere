@@ -5,6 +5,8 @@ const COUNT := 22000
 const FLUX_COUNT := 1800
 const LAB_DIAMETER := .76
 const REVEAL_SECONDS := 1.45
+var surface_count:=COUNT
+var flux_count:=FLUX_COUNT
 var renderer := MultiMeshInstance3D.new()
 var mesh := MultiMesh.new()
 var bead_material := ShaderMaterial.new()
@@ -23,21 +25,21 @@ func _ready():
 	var bead := QuadMesh.new()
 	bead.size=Vector2(2.,2.)
 	bead_material.shader=preload("bead.gdshader")
-	bead_material.set_shader_parameter("surface_count",COUNT)
+	bead_material.set_shader_parameter("surface_count",surface_count)
 	bead.material=bead_material
 	mesh.transform_format=MultiMesh.TRANSFORM_3D
 	mesh.use_colors=true
 	mesh.use_custom_data=true
 	mesh.mesh=bead
-	mesh.instance_count=COUNT+FLUX_COUNT
+	mesh.instance_count=surface_count+flux_count
 	mesh.visible_instance_count=0
 	renderer.multimesh=mesh
 	renderer.custom_aabb=AABB(Vector3(-.72,-.65,-.72),Vector3(1.44,1.30,1.44))
 	renderer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(renderer)
-	targets.resize(COUNT)
-	normals.resize(COUNT)
-	ranks.resize(COUNT)
+	targets.resize(surface_count)
+	normals.resize(surface_count)
+	ranks.resize(surface_count)
 
 func clear():
 	if is_instance_valid(model):
@@ -94,11 +96,11 @@ func begin(id:int,new_model:Node3D,geometry):
 			triangles.append([a,b,c,cross_vector.normalized()])
 	# Stratified sampling distributes tiny grains evenly across the actual relief.
 	var indices: Array[int] = []
-	for i in COUNT:
+	for i in surface_count:
 		var point := Vector3.ZERO
 		var normal := Vector3.UP
 		if id in [16,17]:
-			var radius:=sqrt((i+rng.randf())/COUNT)*.48
+			var radius:=sqrt((i+rng.randf())/surface_count)*.48
 			var arm:=TAU*(i%3)/3.
 			var angle:=arm+radius*8.+rng.randfn()*(.23+radius*.38)
 			if i%13==0: angle=rng.randf()*TAU
@@ -112,7 +114,7 @@ func begin(id:int,new_model:Node3D,geometry):
 			point=Vector3(cos(angle)*radius,sin(angle)*radius,rng.randfn()*.08)
 			normal=point.normalized()
 		elif area>0.:
-			var pick := (i+rng.randf())/COUNT*area
+			var pick := (i+rng.randf())/surface_count*area
 			var j:=clampi(cumulative.bsearch(pick),0,triangles.size()-1)
 			var triangle:Array=triangles[j]
 			var a:=sqrt(rng.randf())
@@ -126,14 +128,14 @@ func begin(id:int,new_model:Node3D,geometry):
 		ranks[i]=point.y+.055*sin(atan2(point.z,point.x)*3.+point.y*9.)+rng.randf_range(-.032,.032)
 		indices.append(i)
 	indices.sort_custom(func(a:int,b:int): return ranks[a]<ranks[b])
-	for j in COUNT:
+	for j in surface_count:
 		var i:=indices[j]
 		var point:=targets[i]
 		var normal:=normals[i]*.5+Vector3.ONE*.5
 		mesh.set_instance_transform(j,Transform3D(Basis.IDENTITY,point))
 		mesh.set_instance_color(j,Color(normal.x,normal.y,normal.z,1.))
 		mesh.set_instance_custom_data(j,Color(point.x+.5,point.y+.5,point.z+.5,rng.randf()))
-	for j in range(COUNT,COUNT+FLUX_COUNT):
+	for j in range(surface_count,surface_count+flux_count):
 		mesh.set_instance_transform(j,Transform3D.IDENTITY)
 		mesh.set_instance_color(j,Color(.5,1.,.5,1.))
 		mesh.set_instance_custom_data(j,Color(.5,.5,.5,rng.randf()))
@@ -166,7 +168,7 @@ func step(dt:float,remaining:float,total:float):
 	var transition:=smoothstep(0.,reveal_time,maxf(0.,reveal_time-remaining))
 	phase="materializing" if transition>0. else "assembling"
 	model.visible=transition>0.
-	mesh.visible_instance_count=COUNT+FLUX_COUNT
+	mesh.visible_instance_count=surface_count+flux_count
 	bead_material.set_shader_parameter("clock",clock)
 	bead_material.set_shader_parameter("elapsed",elapsed)
 	bead_material.set_shader_parameter("formation_seconds",formation_seconds)

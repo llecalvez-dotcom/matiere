@@ -1,5 +1,6 @@
 extends "res://interface.gd"
 
+const Landmarks=preload("landmarks.gd")
 const Research = preload("res://research.gd")
 const INFO = {
 	"Particule initiale":"La matière ordinaire est constituée d’atomes et d’ions. Dans cet atelier, une unité de matière sert à mesurer ton budget de fabrication.",
@@ -15,7 +16,7 @@ const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
 const Atlas = preload("atlas_data.gd")
 const AtlasArt = preload("atlas_art.gd")
-const SAVE_PATH="user://arche-13.json"
+const SAVE_PATH="user://arche-14.json"
 var save_path := SAVE_PATH
 var skip_menu:=false
 var menu:Control
@@ -33,6 +34,7 @@ var archive_page := 0
 var forge_notes := []
 var forge_footer:Label
 var factory_rows:Array=[]
+var research_buttons:Array=[]
 var factory_footer:Label
 var state := preload("res://economy.gd").new()
 var space := preload("res://space.gd").new()
@@ -217,6 +219,7 @@ func enter_ship():
 func snapshot_layout():
 	state.visual_layout=space.rocks.save_layout()
 	state.navigation_state=space.rocks.navigation.encode()
+	state.navigation_state["motion_epoch"]=space.rocks.motion_epoch
 
 func save(force_sync:=false):
 	if is_instance_valid(menu): return
@@ -325,6 +328,110 @@ func note(key:String) -> String:
 		return "Collecteur  ·  Niveau %d\nProduction de base  %s / s\nCapacité par lot  10%s" % [lv,number(C.RATE[lv]),C.exponent(lv-1)]
 	return Research.NOTES[Research.NAMES.find(key)]
 
+func laboratory():
+	var card=modal("research","Laboratoire de l’Arche")
+	paragraph(card,"Découvre les plans, construis les machines et observe les lois de l’univers.",40,103,790,55,18)
+	var options:Array=[]
+	if state.known_collector<C.MODULE.size() and state.known_collector==state.level:
+		options.append(["collector:"+str(state.level),"Plan du collecteur · Niv. %d" % (state.level+1),state.collector_total_price()*.15])
+	if state.level>=1 and not state.researched.has("foundry"): options.append(["foundry","Plan de la fonderie",20.])
+	if state.credited[0]!="0" and not state.researched.has("archives"): options.append(["archives","Plan des archives",25.])
+	if state.level>=2 and not C.less(state.credited[0],"10") and not state.researched.has("automates"): options.append(["automates","Plan des automates",150.])
+	if state.built.has("foundry") and state.known_foundry==state.foundry_rank and state.known_foundry+1<C.NAMES.size() and state.level>=C.UNLOCK[state.known_foundry+1] and physics_for_forge(state.known_foundry+1):
+		var next:int=state.known_foundry+1
+		options.append(["forge:"+str(next),"Fonderie · "+C.NAMES[next],C.COST[next]*.05])
+	if state.level>=1 and not state.researched.has("inertia"): options.append(["inertia","Loi d’inertie",30.])
+	if state.credited[1]!="0" and state.researched.has("inertia") and not state.researched.has("gravity"): options.append(["gravity","Gravitation universelle",300.])
+	if state.credited[1]!="0" and state.researched.has("inertia") and not state.researched.has("angular"): options.append(["angular","Conservation du moment cinétique",180.])
+	if state.credited[2]!="0" and state.researched.has("gravity") and not state.researched.has("kepler"): options.append(["kepler","Lois de Kepler",1000.])
+	if state.level>=10 and not state.researched.has("fusion"): options.append(["fusion","Fusion nucléaire stellaire",C.COST[7]*.02])
+	if state.credited[7]!="0" and not state.researched.has("radiation"): options.append(["radiation","Rayonnement et pression de radiation",C.COST[7]*.03])
+	if state.level>=18 and not state.researched.has("relativity"): options.append(["relativity","Relativité générale",C.COST[13]*.02])
+	if state.level>=2+state.click_rank*3 and state.click_rank<10 and state.known_click_rank==state.click_rank: options.append(["click","Plan amplificateur · Niv. %d" % (state.click_rank+1),state.click_upgrade_price(state.click_rank)*.5])
+	if state.built.has("automates"):
+		for i in state.factory_ranks.size():
+			var rank:int=state.factory_ranks[i]
+			var key:="auto:%d:%d" % [i,rank]
+			if rank<5 and i<=state.foundry_rank and state.automation_eligible(i) and state.missing(i)!="0" and not state.researched.has(key):
+				options.append([key,"Plan automate %s · Niv. %d" % [C.NAMES[i],rank+1],state.factory_price(i)*.1])
+	var scroll=ScrollContainer.new()
+	put(card,scroll,40,164,790,445)
+	scroll.mouse_filter=MOUSE_FILTER_STOP
+	var list=VBoxContainer.new()
+	scroll.add_child(list)
+	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation",10)
+	research_buttons.clear()
+	for item in options:
+		var button=action(list,"%s   ·   %s matière" % [item[1],number(state.laboratory_cost(item[2]))],0,0,760,62,study_technology.bind(item[0],item[2]),false,18)
+		button.custom_minimum_size=Vector2(760,62)
+		button.disabled=state.stock<state.laboratory_cost(item[2])
+		research_buttons.append([button,item[2]])
+	if options.is_empty(): label(card,"Poursuis la fabrication pour découvrir de nouveaux plans.",40,205,790,60,19,MUTED)
+
+func physics_for_forge(kind:int)->bool:
+	if kind==7: return state.researched.has("fusion") or state.known_foundry>=7
+	if kind==13: return state.researched.has("relativity") or state.known_foundry>=13
+	return true
+
+func study_technology(key:String,cost:float):
+	if key=="click":
+		if state.click_rank>=10 or state.known_click_rank!=state.click_rank: return
+		if not state.study("click:"+str(state.click_rank),cost): return
+		state.known_click_rank+=1
+	elif state.study(key,cost):
+		if key.begins_with("collector:"): state.known_collector=state.level+1
+		elif key.begins_with("forge:"): state.known_foundry=int(key.get_slice(":",1))
+		elif key=="inertia":
+			state.atlas.append("Loi d’inertie")
+			space.rocks.motion_epoch=space.rocks.navigation.time
+			notify_science("Loi d’inertie","Les corps peuvent désormais poursuivre une trajectoire libre.")
+		elif key=="angular":
+			state.atlas.append("Conservation du moment cinétique")
+			notify_science("Conservation du moment cinétique","Les corps tournent sur eux-mêmes et conservent leur rotation en l’absence de couple extérieur.")
+		elif key=="kepler":
+			state.atlas.append("Lois de Kepler")
+			notify_science("Lois de Kepler","Les trajectoires liées peuvent former des ellipses, dont la vitesse augmente près du corps central.")
+		elif key in ["fusion","radiation","relativity"]:
+			var names:Dictionary={"fusion":"Fusion nucléaire stellaire","radiation":"Pression de radiation","relativity":"Relativité générale"}
+			state.atlas.append(names[key])
+			notify_science(names[key],Atlas.entry(names[key]).body)
+		elif key=="gravity":
+			state.atlas.append("Gravitation universelle")
+			notify_science("Gravitation universelle","Les corps massifs attirent les corps proches. Une orbite requiert une vitesse compatible avec la gravité.")
+	else: return
+	play(660)
+	if key.begins_with("collector:") or key=="click":
+		close_dialog()
+		announce("Plan découvert","Tourne-toi vers le Collecteur pour construire cette amélioration.")
+	elif key.begins_with("forge:") or key in ["foundry","archives","automates"] or key.begins_with("auto:"):
+		close_dialog()
+		var target:="Fonderie" if key.begins_with("forge:") or key=="foundry" else ("Archives" if key=="archives" else "Automates")
+		announce("Plan découvert","La machine "+target+" peut être construite à son emplacement.")
+	else: laboratory()
+	save()
+
+func install_click_amplifier():
+	var cost:float=state.click_upgrade_price(state.click_rank)*.5
+	if state.stock<cost:
+		announce("Amplificateur", "Construire pour %s matière." % number(cost))
+		return
+	state.stock-=cost
+	state.factory_wallet=minf(state.factory_wallet,state.stock)
+	state.click_rank+=1
+	space.animate_station(1)
+	refresh()
+	save()
+
+func build_station(key:String,id:int,cost:float)->bool:
+	if state.built.has(key): return true
+	if state.build_technology(key,cost):
+		space.animate_station(id)
+		play(660)
+		save()
+	else: announce("Plan de construction","Construire pour %s matière." % number(cost))
+	return false
+
 func refresh():
 	if intro or is_instance_valid(menu): return
 	watch_button.visible=dialog==""
@@ -340,7 +447,8 @@ func refresh():
 	var maxed := state.level>=C.PRICE.size()
 	var locked := not state.solved.has(0)
 	if not maxed:
-		collect = "ATOME REQUIS" if locked else number(ceil(C.PRICE[state.level]))
+		collect = "ATOME REQUIS" if locked else number(ceil(state.collector_build_price()))
+	if state.known_click_rank>state.click_rank: collect="AMPLIFICATEUR"
 	var forge_caption := "FABRIQUER"
 	if state.construction>=0:
 		forge_caption = "ENVOYER" if state.remaining<=0. else "%d %%" % floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))
@@ -350,13 +458,18 @@ func refresh():
 	var texts := ["+"+number(state.click_amount())+" / CLIC",collect,"%d ACTIFS" % running,
 		"PRÊT" if state.can_reset() else "OPTIONNEL","%d PAGES" % archive_entries().size(),
 		"NIVEAU 1" if state.level==0 else forge_caption]
-	var ready := [true,not maxed and not locked and state.stock>=C.PRICE[state.level],state.level>0,state.can_reset(),true,state.level>0]
-	space.update_research_icons(state.research_rank(true),state.research_rank(false))
+	texts.append("RECHERCHE")
+	var ready := [true,not maxed and not locked and state.stock>=state.collector_build_price(),state.level>0,state.can_reset(),true,state.level>0,true]
+	space.update_research_icons(state.research_rank(true)+state.click_rank,state.research_rank(false)+state.click_rank)
+	space.update_unlocks(state)
+	space.rocks.enable_physics(state.researched.has("inertia"),state.researched.has("gravity"),state.researched.has("kepler"),state.researched.has("angular"),state.researched.has("radiation"))
 	space.update_factories(state.factory_ranks,state.factory_enabled)
 	for i in space.STATION_IDS:
 		var machine = space.machines[i]
 		machine.active = ready[i]
 		if machine.caption.text!=texts[i]: machine.caption.text = texts[i]
+	if dialog=="research":
+		for row in research_buttons: row[0].disabled=state.stock<state.laboratory_cost(row[1])
 	if dialog=="forge": refresh_forge()
 	if dialog=="factory": refresh_factories()
 	var text := ""
@@ -382,24 +495,25 @@ func refresh():
 				1:
 					if state.level==C.MODULE.size(): text = "Collecteur    ·    Niveau maximal"
 					elif not state.solved.has(0): text = "Crée ton premier atome"
-					else: text = "Acheter    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.PRICES[state.level]))+" matière"
+					else: text = "Acheter    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.collector_build_price()))+" matière"
 				2: text = "Automates    ·    Installer et gérer la production continue"
 				3: text = "Big Bang    ·    Examiner le prochain cycle"
 				4: text = "Archives    ·    Relire les découvertes"
 				5: text = "Fonderie    ·    Fabriquer et lancer" if state.level>0 else "Fonderie verrouillée    ·    Active le collecteur"
+				6: text = "Laboratoire    ·    Découvrir plans et lois physiques"
 				_:
-					if state.level==0 and state.stock>=50: text = "Collecteur disponible    ·    À droite de la machine Matière"
+					if state.level==0 and state.stock>=50: text = "Construis le collecteur à droite de Matière" if state.known_collector>0 else "Découvre le collecteur au laboratoire, à l’arrière de l’Arche"
 					elif state.level==0 and state.stock<50 and helper>0: text = "Maintiens le clic sur Matière pour collecter 50 unités"
 					elif not state.solved.has(0) and helper>0: text = "Crée ton premier atome"
 					elif state.level==C.MODULE.size() and helper>0: text = "Fonderie    ·    Complète les objectifs de lancement"
 		if text=="" and looking and state.produced==0 and state.solved.has(0) and space.focus<0:
 			text = "Glisse vers la gauche ou appuie sur → pour voir la machine Matière"
 		elif text=="" and state.level==0 and state.stock>=50 and space.focus!=1:
-			text = "Collecteur disponible    ·    À droite de la machine Matière"
+			text = "Construis le collecteur à droite de Matière" if state.known_collector>0 else "Découvre le collecteur au laboratoire, à l’arrière de l’Arche"
 		elif text=="" and state.level==0 and absf(space.yaw-51.)<18 and state.stock<50:
 			text = "Maintiens le clic sur Matière pour collecter 50 unités"
 		elif text=="" and state.level==1 and state.bodies[0]=="0" and helper>0 and space.focus!=5:
-			text = "La Fonderie est active, à gauche de la baie. B pour revenir à la baie."
+			text = "Découvre la Fonderie au laboratoire. B pour revenir à la baie."
 		elif not state.solved.has(0) and helper>0:
 			text = "Crée ton premier atome"
 	hint.visible = text!="" and (in_flight>0. or state.construction>=0 or helper>0 or space.focus>=0 or state.produced==0) and (notice.get_child_count()==0 or in_flight>0.)
@@ -410,13 +524,28 @@ func use_machine(id:int):
 	looking = false
 	match id:
 		0: harvest_click()
-		1: upgrade()
+		1:
+			if state.known_click_rank>state.click_rank: install_click_amplifier()
+			elif state.known_collector>state.level: upgrade()
+			else: laboratory()
 		2:
-			if state.level>0: factory_panel()
+			if build_station("automates",2,150.): factory_panel()
 			else: announce("Automates verrouillés","Active le premier collecteur pour installer une machine.")
-		3: big_bang()
-		4: atlas()
+		3:
+			if state.big_bang_discovered: big_bang()
+		4:
+			if build_station("archives",4,25.): atlas()
+		6: laboratory()
 		5:
+			if not build_station("foundry",5,20.): return
+			if state.known_foundry>state.foundry_rank:
+				var rank:int=state.foundry_rank+1
+				if state.stock<C.COST[rank]*.05: return
+				state.stock-=C.COST[rank]*.05
+				state.factory_wallet=minf(state.factory_wallet,state.stock)
+				state.foundry_rank=rank
+				space.animate_station(5)
+				save()
 			if state.construction>=0:
 				if state.remaining<=0.: build_or_launch(state.construction)
 				else: space.face_station(5)
@@ -437,7 +566,7 @@ func forge():
 	label(card,"%d / 6" % (forge_page+1),103,108,82,44,18,WHITE,true,1)
 	action(card,"›",196,108,52,44,flip_forge.bind(1),false,26)
 	action(card,"Lot maximal" if bulk else "À l’unité",607,108,222,44,toggle_bulk)
-	action(card,"Automatisation",300,108,268,44,factory_panel,false,17)
+	action(card,"Automatisation",300,108,268,44,factory_panel,false,17).disabled=not state.built.has("automates")
 	forge_notes.clear()
 	for j in 3:
 		var i := 3*forge_page+j
@@ -467,7 +596,8 @@ func refresh_forge():
 		else:
 			var done := state.missing(i)=="0"
 			btn.text = "Terminé" if done else ("Fabriquer" if state.category_unlocked(i) else ("Niveau "+str(C.UNLOCK[i]) if state.level<C.UNLOCK[i] else "Prérequis"))
-			btn.disabled = done or state.construction>=0 or state.available(i)=="0"
+			btn.disabled = done or state.construction>=0 or state.available(i)=="0" or i>state.foundry_rank
+			if i>state.foundry_rank and not done: btn.text="Plan requis"
 	forge_footer.text = "Campagne    %s / %s objets    ·    %s" % [C.compact(state.sent),C.compact(state.total),state.progress_text]
 	if state.construction>=0 and floori(state.construction/3.)!=forge_page:
 		forge_footer.text = "Commande en cours    ·    "+C.NAMES[state.construction]+"    ·    Page "+str(1+floori(state.construction/3.))
@@ -519,7 +649,9 @@ func refresh_factories():
 			row[1].text="Niveau %d requis" % C.UNLOCK[i] if state.level<C.UNLOCK[i] else "Lancer d’abord %s × %s" % [C.PREVIOUS_REQUIRED[i],C.NAMES[i-1]]
 		if not order.is_empty(): row[1].text="%s en fabrication   ·   %.1f s" % [C.compact(order.quantity),order.remaining]
 		row[2].text="Niveau maximal" if rank>=5 else ("%s  ·  %s matière" % ["Installer" if rank==0 else "Améliorer",number(state.factory_price(i))])
-		row[2].disabled=rank>=5 or not state.category_unlocked(i) or state.stock<state.factory_price(i) or state.missing(i)=="0"
+		if not state.automation_eligible(i): row[1].text="Créer d’abord %d objets manuellement" % state.AUTO_REQUIRED[i]
+		if rank<5 and not state.researched.has("auto:%d:%d" % [i,rank]): row[2].text="Plan requis au laboratoire"
+		row[2].disabled=not state.researched.has("auto:%d:%d" % [i,rank]) or not state.automation_eligible(i) or rank>=5 or not state.category_unlocked(i) or state.stock<state.factory_price(i) or state.missing(i)=="0" or i>state.foundry_rank or not state.built.has("automates")
 		row[3].text="Mettre en pause" if enabled else "Démarrer"
 		row[3].disabled=rank==0 or state.missing(i)=="0"
 	var active:=0
@@ -528,8 +660,9 @@ func refresh_factories():
 	factory_footer.text="%d active(s)   ·   Budget disponible %s matière   ·   Lancement automatique" % [active,number(minf(state.stock,state.factory_wallet))]
 
 func buy_factory(i:int):
-	if state.buy_factory(i):
+	if state.built.has("automates") and i<=state.foundry_rank and state.researched.has("auto:%d:%d" % [i,state.factory_ranks[i]]) and state.buy_factory(i):
 		play(540)
+		space.animate_station(2)
 		save()
 	refresh_factories()
 
@@ -588,17 +721,20 @@ func upgrade():
 		open_puzzle(0)
 		return
 	if state.upgrade():
+		state.built["collector"]=true
+		space.animate_station(1)
 		play(660)
 		discover(state.MODULES[state.level-1])
 		helper = 8.
 		refresh()
 		save()
 	else:
-		announce(state.MODULES[state.level],"Il te manque "+number(ceil(state.PRICES[state.level]-state.stock))+" unités de matière.")
+		announce(state.MODULES[state.level],"Il te manque "+number(ceil(state.collector_build_price()-state.stock))+" unités de matière.")
 
 func build_or_launch(i):
 	if state.construction==i:
 		var launched_quantity:String=state.batch
+		var previous_count:String=state.credited[i]
 		if state.launch()==i:
 			close_dialog()
 			space.face_station(-1)
@@ -611,6 +747,11 @@ func build_or_launch(i):
 			if not state.atlas.has(name_of_body):
 				state.atlas.append(name_of_body)
 				notify_science("Premier lancement · "+name_of_body,note(name_of_body))
+			if previous_count=="0":
+				var historic:String=Landmarks.NAMES[i]
+				notify_science(historic,Landmarks.history(historic))
+			if i==6 and C.less(previous_count,"2") and not C.less(state.credited[i],"2"):
+				notify_science(Landmarks.SECOND_GIANT,Landmarks.history(Landmarks.SECOND_GIANT))
 			if state.finished(): victory()
 	elif state.build(i,bulk):
 		play(440)
@@ -778,13 +919,18 @@ func validate_puzzle():
 	var body := paragraph(card,Research.NOTES[puzzle],92,340,686,132,20)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label(card,reward_text(puzzle) if prize>0 else "Expérience déjà réussie",40,479,790,41,20,MINT,true,1)
-	space.update_research_icons(state.research_rank(true),state.research_rank(false))
+	space.update_research_icons(state.research_rank(true)+state.click_rank,state.research_rank(false)+state.click_rank)
+	space.update_unlocks(state)
+	space.rocks.enable_physics(state.researched.has("inertia"),state.researched.has("gravity"),state.researched.has("kepler"),state.researched.has("angular"),state.researched.has("radiation"))
 	action(card,"Continuer",325,554,220,55,close_dialog,true)
 	state.puzzle_wait = state.FIRST_INVITATION if puzzle==0 else maxf(state.puzzle_wait,state.INVITATION_INTERVAL)
 	save()
 
 func archive_entries()->Array:
 	var names:=state.atlas.duplicate()
+	for i in state.credited.size():
+		if state.credited[i]!="0": names.append(Landmarks.NAMES[i])
+	if not C.less(state.credited[6],"2"): names.append(Landmarks.SECOND_GIANT)
 	for i in state.solved:
 		if not names.has(Research.NAMES[int(i)]): names.append(Research.NAMES[int(i)])
 	return names
@@ -854,46 +1000,29 @@ func read_entry(key):
 	atlas()
 
 func big_bang():
+	if not state.big_bang_discovered: return
 	var card = modal("bang","Big Bang")
-	panel(card,39,103,790,174,Color("122531"),Color("72949b"),14)
-	var container:=SubViewportContainer.new()
-	put(card,container,46,109,776,162)
-	var view:=SubViewport.new()
-	view.size=Vector2i(776,162)
-	view.transparent_bg=true
-	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-	view.own_world_3d=true
-	container.add_child(view)
-	var camera:=Camera3D.new()
-	view.add_child(camera)
-	camera.position=Vector3(.18,.13,2.1)
-	camera.look_at(Vector3.ZERO)
-	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-	camera.size=.94
-	camera.current=true
-	var environment:=Environment.new()
-	environment.background_mode=Environment.BG_COLOR
-	environment.background_color=Color("142b38")
-	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color=Color("cedad6")
-	environment.ambient_light_energy=.8
-	camera.environment=environment
-	var loom:=preload("temporal_loom.gd").new()
-	view.add_child(loom)
-	loom.scale.x=1.38
-	label(card,"Univers %02d    →    Univers %02d" % [state.bangs+1,state.bangs+2],39,273,790,47,27,WHITE,true,1)
-	status = paragraph(card,"",64,326,743,120,18,WHITE)
-	paragraph(card,"Le Big Bang est facultatif. Il remet les machines et le stock à zéro. Les lancements comptabilisés, les découvertes et les bonus restent acquis.",64,452,748,81,17)
-	action(card,"Raffinage +5 %   ·   1 pt",63,550,283,54,refine).disabled = state.points<1
-	var btn := action(card,"Déclencher   ·   5 pts",475,550,331,54,reset_universe,true)
-	btn.name = "Reset"
-	card.name = "Bang"
+	status=paragraph(card,"",40,105,790,130,17,WHITE)
+	paragraph(card,"Un nouveau Big Bang triple la production de base. Les points gagnés se dépensent dans les branches permanentes.",40,238,790,65,17)
+	for i in state.PRESTIGE_NAMES.size():
+		var rank:int=state.prestige_ranks[i]
+		var y:=310+i*46
+		label(card,"%s   ·   %d / 5" % [state.PRESTIGE_NAMES[i],rank],42,y,340,42,18,WHITE,true)
+		var text:="MAX" if rank>=5 else "%d pts · %d cycles · %d pts gagnés" % [state.prestige_price(i),rank+1,(rank+1)*5]
+		action(card,text,390,y,435,40,purchase_prestige.bind(i),false,16).disabled=not state.can_prestige(i)
+	var btn=action(card,"Déclencher le Big Bang",475,550,331,54,reset_universe,true)
+	btn.name="Reset"
+	card.name="Bang"
 	update_bang()
+
+func purchase_prestige(i:int):
+	if state.buy_prestige(i): save()
+	big_bang()
 
 func update_bang():
 	var text := "Objets lancés    %s    ·    Valeur    %s\nGain    +%d pts    ·    Solde    %d pts\n" % [C.compact(state.cycle_count),C.compact(state.cycle_value),state.gain(),state.points]
 	text += "Multiplicateur permanent    ×%d  →  ×%d\n" % [state.multiplier(),state.multiplier()*3]
-	if state.bangs>=8: text += "Fin des huit cycles de démonstration."
+	if state.bangs>=8: text += "Huit renaissances accomplies."
 	elif state.finished(): text += "Campagne terminée."
 	elif state.sealed>0: text += "Règle le stock hors ligne dans les réglages."
 	elif state.construction!=-1: text += "Lance d’abord le corps en fabrication."
@@ -1170,6 +1299,7 @@ func _input(event):
 			var best := 361.
 			var goal_id := 0
 			for i in space.STATION_IDS:
+				if not space.machines[i].base.visible: continue
 				var difference:float = fposmod((space.ANGLES[i]-space.yaw)*(-1 if event.shift_pressed else 1),360.)
 				if difference>2. and difference<best:
 					best = difference
@@ -1211,7 +1341,7 @@ func observe_body(point:Vector2):
 	if object.is_empty(): return
 	var ratio:float=object.diameter_m/Astro.SHIP_M
 	var relative_size := ("%.3f" % ratio).rstrip("0").rstrip(".").replace(".",",") if ratio<1000. else number(ratio)
-	announce(C.NAMES[object.kind],"Diamètre : "+Astro.length_text(object.diameter_m)+"\nDistance : "+Astro.length_text(object.distance_m)+"\n"+relative_size+" × la longueur d’Arche (24 m).")
+	announce(object.landmark if object.get("landmark","")!="" else C.NAMES[object.kind],"Diamètre : "+Astro.length_text(object.diameter_m)+"\nDistance : "+Astro.length_text(object.distance_m)+"\n"+relative_size+" × la longueur d’Arche (24 m).")
 	toast_time=9.
 
 func cockpit_input(dt):
@@ -1257,6 +1387,18 @@ func _process(dt):
 	in_flight -= dt
 	cockpit_input(dt)
 	state.advance(dt)
+	if not state.big_bang_discovered and state.level>=6 and state.can_reset() and dialog=="" and in_flight<=0:
+		state.big_bang_discovered=true
+		announce("Transmission de l’Arche","Regarde à l’arrière du vaisseau. Un bouton rouge vient d’être activé : le Big Bang.")
+	if not state.milestone_events.is_empty() and dialog=="" and in_flight<=0:
+		var kind:int=state.milestone_events.pop_front()
+		var card=modal("milestone","Population reconstruite")
+		label(card,C.NAMES[kind],40,140,790,80,40,WHITE,true,1)
+		label(card,C.compact(C.TARGETS[kind])+" objets",40,235,790,90,35,MINT,true,1)
+		paragraph(card,"Objectif estimé atteint. Récompense : deux minutes de production et +5 % sur la collecte de base. Cette famille est complète.",70,370,730,95,21)
+		action(card,"Continuer",260,520,350,68,close_dialog,true)
+		card.modulate.a=0.
+		create_tween().tween_property(card,"modulate:a",1.,.6)
 	process_factory_launches()
 	process_stellar_events()
 	space.update_fabrication(state.construction,state.remaining,state.construction_total,dt)

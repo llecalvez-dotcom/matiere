@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_opaque;
 uniform vec3 ship_offset=vec3(0.);
 uniform float ship_heading=0.;
+uniform float motion_time=0.;
+uniform float motion_epoch=0.;
 varying vec3 tint;
 varying flat float body_kind;
 varying flat float seed;
@@ -17,8 +19,14 @@ void vertex(){
 	float physical=old_depth<=30.?old_depth:30.*pow(10.,(old_depth-30.)/3.5);
 	vec3 center=anchor;
 	float scale_ratio=1.;
-	if(physical<=100000.){
+	if(physical<=100000. || (UV.y<=2. && motion_time>0.)){
 		vec3 relative=anchor/old_depth*physical-ship_offset;
+		if(UV.y<=2.){
+			float angle=UV2.x*2.399963+UV.y*.71;
+			float speed=UV.y==0.? .10+mod(UV2.x,7.)*.035 : .7+mod(UV2.x,11.)*.25;
+			vec3 velocity=normalize(vec3(cos(angle),sin(angle*.73)*.35,sin(angle)))*speed;
+			relative+=velocity*max(0.,motion_time-max(motion_epoch,UV2.y));
+		}
 		float distance=max(.25,length(relative));
 		float depth=depth_for(distance);
 		center=relative/distance*depth;

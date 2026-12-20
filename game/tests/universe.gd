@@ -35,8 +35,12 @@ func run():
 	game.state.solved=[0]
 	game.close_dialog()
 	game.state.level=3
+	game.state.foundry_rank=1
+	game.state.built={"foundry":true,"automates":true}
+	game.state.researched={"foundry":true,"automates":true,"auto:0:0":true,"auto:1:0":true}
 	game.state.stock=1e7
 	game.state.record_launch(0,"10")
+	game.state.record_launch(1,"5")
 	game.space.rocks.launch(0,false,"10")
 	game.forge()
 	click_at(Vector2(719,242))
@@ -68,6 +72,7 @@ func run():
 	edge.level=1
 	edge.stock=1e5
 	edge.credited[0]=C.plus(C.TARGETS[0],"2",-1)
+	edge.manual_sent[0]="10"
 	assert(edge.buy_factory(0))
 	edge.advance(1.)
 	assert(edge.factory_orders[0].quantity=="1")

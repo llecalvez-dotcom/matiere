@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Landmarks=preload("landmarks.gd")
 const C = preload("campaign.gd")
 const R = preload("research.gd")
 const Stellar=preload("stellar.gd")
@@ -85,6 +86,23 @@ const PHOTOS = {
 }
 
 static func entry(key:String)->Dictionary:
+	if key=="Fusion nucléaire stellaire":
+		return {"title":key,"type":"LOI PHYSIQUE","body":"Dans une étoile de la séquence principale, les réactions nucléaires transforment l’hydrogène en hélium. L’écart de masse est converti en énergie selon E = mc². La fusion exige une température et une densité élevées.","art":"celestial","kind":9,"caption":"Énergie interne d’une étoile","source":"NASA · Stars"}
+	if key=="Pression de radiation":
+		return {"title":key,"type":"LOI PHYSIQUE","body":"La lumière transporte une quantité de mouvement. Autour d’une étoile, le rayonnement peut repousser les particules de poussière et contribuer à former la queue d’une comète avec le vent stellaire.","art":"celestial","kind":2,"caption":"La poussière d’une comète","source":"NASA · Comets"}
+	if key=="Relativité générale":
+		return {"title":key,"type":"LOI PHYSIQUE","body":"La relativité générale décrit la gravitation comme une courbure de l’espace-temps. Elle explique notamment la déviation de la lumière autour d’un objet compact et l’horizon des événements d’un trou noir.","art":"celestial","kind":13,"caption":"Courbure de la lumière autour d’un trou noir","source":"NASA · Black Holes"}
+	if key=="Lois de Kepler":
+		return {"title":key,"type":"LOI PHYSIQUE","body":"Les orbites liées de deux corps peuvent être elliptiques. Le corps central se trouve à un foyer et la vitesse orbitale varie, avec un maximum au périastre. La période dépend de la taille de l’orbite et de la masse du système.","art":"celestial","kind":2,"caption":"Comète et trajectoire elliptique","source":"NASA · Orbits and Kepler’s Laws"}
+	if key=="Conservation du moment cinétique":
+		return {"title":key,"type":"LOI PHYSIQUE","body":"En l’absence de couple extérieur, le moment cinétique d’un système se conserve. Un objet irrégulier peut tourner ou osciller autour de son axe de rotation. Un effondrement concentre le moment cinétique et peut accélérer cette rotation.","art":"celestial","kind":1,"caption":"Rotation d’un petit corps","source":"NASA · Gravity & Mechanics"}
+	if key=="Loi d’inertie":
+		return {"title":key,"type":"LOI PHYSIQUE","body":"La première loi de Newton décrit le mouvement rectiligne uniforme d’un corps lorsque la résultante des forces est nulle. Dans l’espace, un fragment conserve ainsi sa vitesse en l’absence de perturbation.","art":"celestial","kind":0,"caption":"Débris en mouvement libre","source":"NASA · Gravity & Mechanics"}
+	if key=="Gravitation universelle":
+		return {"title":key,"type":"LOI PHYSIQUE","body":"Deux masses s’attirent avec une force F = G m₁ m₂ / r². Autour de Bennu, OSIRIS-REx a observé des grains en orbite temporaire, en retombée et en fuite. La vitesse d’évasion sépare les trajectoires liées des trajectoires non liées.","art":"celestial","kind":1,"caption":"Géométrie des petits corps","source":"Lauretta et al. · Science 2019 · aay3544"}
+	var landmark_kind:=Landmarks.kind_of(key)
+	if landmark_kind>=0:
+		return {"title":key,"type":"HISTOIRE DE L’ASTRONOMIE","body":Landmarks.history(key),"art":"celestial","kind":landmark_kind,"caption":"Illustration de la famille céleste","source":"NASA · Histoire de l’astronomie"}
 	for k in range(7,11):
 		for phase in range(1,4):
 			if key==Stellar.discovery(k,phase):

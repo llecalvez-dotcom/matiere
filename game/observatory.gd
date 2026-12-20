@@ -106,7 +106,7 @@ func update():
 		focus_name.text="Univers  ·  %d corps visibles" % catalogue.size()
 		details.text="Sélectionne un corps dans la baie ou parcours les distances." if not catalogue.is_empty() else "Aucun corps lancé. Les premiers objets apparaîtront ici."
 	else:
-		focus_name.text="%s  ·  %d / %d" % [C.NAMES[selected.kind],int(catalogue_index.get(selected.render_id,0))+1,catalogue.size()]
+		focus_name.text="%s  ·  %d / %d" % [(selected.landmark if selected.get("landmark","")!="" else C.NAMES[selected.kind]),int(catalogue_index.get(selected.render_id,0))+1,catalogue.size()]
 		details.text="Ø %s     •     Distance %s     •     %s objet(s) dans cette salve" % [Astro.length_text(selected.diameter_m),Astro.length_text(selected.distance_m),C.compact(selected.quantity)]
 		if Stellar.is_star(selected.kind):
 			evolution_label.text=Stellar.stage_name(selected.kind,selected.phase)

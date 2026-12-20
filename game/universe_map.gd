@@ -29,6 +29,9 @@ var last_count:=""
 var last_size:=-1
 var last_stellar_revision:=-1
 var last_navigation_revision:=-1
+var landmark_picker:OptionButton
+var landmark_entries:Array=[]
+var landmark_revision:=-1
 var point_batch:=MultiMesh.new()
 var point_texture:ImageTexture
 var show_families:Array[bool]=[true,true,true,true,true]
@@ -73,7 +76,10 @@ func build(source:Node3D,economy,leave:Callable,observe:Callable):
 	detail=paragraph(side,"Clique sur une position pour lire sa distance et ouvrir le télescope.",24,425,312,130,17,SOFT)
 	observe_button=action(side,"Observer le corps",24,560,312,50,func(): observe.call(selected),true)
 	observe_button.disabled=true
-	label(side,"Distances en échelle logarithmique",24,635,320,34,13,SOFT)
+	landmark_picker=OptionButton.new()
+	put(side,landmark_picker,24,617,312,43)
+	landmark_picker.item_selected.connect(select_landmark)
+	label(side,"Distances en échelle logarithmique",24,663,320,23,13,SOFT)
 	label(self,"Glisser  ·  Orienter la carte      Molette  ·  Zoom      Clic  ·  Sélectionner",24,808,1378,25,14,SOFT,false,1)
 	production_status=label(self,"",38,839,650,34,18,PALE,true)
 	progress_status=label(self,"",707,839,694,34,18,PALE,true,2)
@@ -110,11 +116,27 @@ func update():
 	last_stellar_revision=rocks.stellar_revision
 	last_navigation_revision=rocks.navigation_revision
 	entries=rocks.objects
+	if landmark_revision!=rocks.catalogue_revision:
+		landmark_revision=rocks.catalogue_revision
+		landmark_entries.clear()
+		landmark_picker.clear()
+		landmark_picker.add_item("Trouver un objet historique…")
+		for entry in entries:
+			if entry.get("landmark","")!="":
+				landmark_entries.append(entry)
+				landmark_picker.add_item(entry.landmark)
 	range_max=1.
 	for entry in entries:
 		range_max=maxf(range_max,log(1.+entry.distance_m)/log(10.))
 	stats.text="%s objets  ·  %d positions  ·  Arche %.1f m/s" % [C.compact(state.cycle_count),entries.size(),rocks.navigation.velocity.length()]
 	if not selected.is_empty(): refresh_selection()
+	chart.queue_redraw()
+
+func select_landmark(index:int):
+	if index<=0 or index>landmark_entries.size(): return
+	selected=landmark_entries[index-1]
+	show_families[entry_family(selected)]=true
+	refresh_selection()
 	chart.queue_redraw()
 
 func change_zoom(factor:float):
@@ -215,6 +237,10 @@ func pick(point:Vector2):
 	chart.queue_redraw()
 
 func refresh_selection():
-	focus_name.text=C.NAMES[selected.kind]
+	focus_name.text=(selected.landmark if selected.get("landmark","")!="" else C.NAMES[selected.kind])
 	detail.text="Distance   %s\nDiamètre   %s\nPopulation représentée   %s" % [Astro.length_text(selected.distance_m), Astro.length_text(selected.diameter_m), C.compact(selected.quantity)]
+	if selected.get("orbit",false):
+		var parent:Dictionary=selected.orbit_parent
+		var parent_name:String=parent.landmark if parent.landmark!="" else C.NAMES[parent.kind]
+		detail.text+="\nOrbite autour de "+parent_name
 	observe_button.disabled=false

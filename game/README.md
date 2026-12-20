@@ -1,18 +1,18 @@
-# MATIÈRE · Arche 0.12.0
+# MATIÈRE · Arche 0.14.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-12.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
+Ouvre `Matiere-Arche-14.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
 Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner, Tab sélectionne la machine suivante, B revient à la baie et Échap ouvre les réglages ou ferme un panneau.
 
 - **Matière** collecte des unités par clic après la création du premier atome.
-- **Collecteur** achète les 35 technologies à mesure que le budget le permet.
+- **Laboratoire** permet de découvrir les plans et les lois physiques. Le collecteur et les améliorations de fonderie sont ensuite construits en matière à leur emplacement.
 - **Fonderie** fabrique et lance les 18 familles, à l’unité ou en lot maximal. Sélectionne une famille puis observe les billes s’assembler directement au-dessus de la machine. Une fois le modèle solide terminé, clique sur la machine pour l’envoyer. La vue se tourne vers la baie et le canon électromagnétique se déploie depuis le dessous du vaisseau.
 - **Archives** conserve les explications.
-- **Big Bang** permet une renaissance facultative.
+- **Big Bang** apparaît à l’arrière à partir du niveau 6 lorsque le premier seuil de lancement est atteint. Chaque nouvelle renaissance rapporte des points utilisables dans cinq branches permanentes.
 
 ## Déplacement d’Arche et déploiement automatique
 
@@ -22,7 +22,7 @@ Le canon est réservé à la Fonderie manuelle. Les automates utilisent douze ou
 
 ## Univers panoramique et carte
 
-Arche dispose d’une baie circulaire ouverte sur les six stations. Les corps sont disposés sur toute la sphère céleste. Une structure spatiale vérifie les séparations angulaires locales. Le télescope peut pivoter dans toutes les directions, jusqu’aux pôles.
+Arche dispose d’une baie circulaire ouverte sur les stations progressivement découvertes. Les corps sont disposés sur toute la sphère céleste. Une structure spatiale vérifie les séparations angulaires locales. Le télescope peut pivoter dans toutes les directions, jusqu’aux pôles.
 
 La carte (M) affiche les positions enregistrées dans le cycle courant, à distance logarithmique d’Arche. Elle est orientable à la souris, zoomable et filtrable par familles. Un clic sur une position sélectionne le corps et ouvre le télescope. Les anciennes sauvegardes sont redistribuées autour du vaisseau lors de leur migration.
 
@@ -30,7 +30,7 @@ Les lots modestes sont répartis sur des positions individuelles persistantes. L
 
 ## Automatisation
 
-La station Automates et la Fonderie donnent accès à 18 machines indépendantes. Chaque machine coûte quatre fois le coût unitaire de sa famille et peut atteindre le rang 5. Chaque rang supplémentaire multiplie le prix par trois et réduit les délais de fabrication. Les ordres et les machines sont sauvegardés. Les lots terminés sont déployés automatiquement par les sorties périphériques, même pendant une autre interaction. Les commandes payées réservent leur quota, évitant les doublons avec la Fonderie manuelle. Le joueur peut suspendre les machines et reprendre leur commande. Le budget partagé est réglable à 40, 70 ou 100 % des nouveaux revenus. Les Big Bang réinitialisent les machines de chaque cycle.
+La station Automates et la Fonderie donnent accès à 18 machines indépendantes. Chaque machine exige d’abord une fabrication manuelle (10 débris, 5 astéroïdes, 4 comètes ou 3 objets des autres familles), puis un plan du laboratoire. Chaque machine coûte quatre fois le coût unitaire de sa famille et peut atteindre le rang 5. Chaque rang supplémentaire multiplie le prix par trois et réduit les délais de fabrication. Les ordres et les machines sont sauvegardés. Les lots terminés sont déployés automatiquement par les sorties périphériques, même pendant une autre interaction. Les commandes payées réservent leur quota, évitant les doublons avec la Fonderie manuelle. Le joueur peut suspendre les machines et reprendre leur commande. Le budget partagé est réglable à 40, 70 ou 100 % des nouveaux revenus. Les Big Bang réinitialisent les machines de chaque cycle.
 
 ## Évolution stellaire et énigmes
 
@@ -129,3 +129,21 @@ Les 18 expériences, les phases stellaires et le final scientifique illustré so
 Le scénario de la faille relève de la fiction. Les roches sont générées en 3D avec relief, cratères et éclairage directionnel. La trajectoire et l’échelle sont ajustées pour la lisibilité depuis la baie. Chaque lancement est comptabilisé. La vue conserve les représentations lancées depuis le dernier Big Bang. Les lots jusqu’à 12 000 sont progressivement détaillés tant que le budget graphique le permet.
 
 La victoire déclenche un récit illustré en huit étapes scientifiques et permet ensuite d’explorer l’univers.
+
+## Recherche et physique (0.14)
+
+Le laboratoire apparaît dès le départ. On y découvre les plans du collecteur, de la fonderie, des archives et des automates. Les plans connus sont visibles sous forme de machines fantômes, puis deviennent solides après fabrication. Les rangs du collecteur et les familles de la fonderie ont leurs propres étapes de recherche et construction. L'amplification améliore les clics et le débit automatique de 4 % multiplicatifs par rang. Les plans appris sont conservés au Big Bang. Les machines et la matière sont reconstruits au cycle suivant.
+
+L'inertie anime les petits corps sur des trajectoires libres. La gravitation active un modèle analytique à deux corps avec une masse estimée par famille, constante G en SI et vitesse orbitale déduite de celle-ci. Une sélection plafonnée à 24 orbites par classe (168 au total) simplifie les grandes populations. Les trajectoires peuvent être liées ou libres ; les ellipses se débloquent avec les lois de Kepler. Le temps orbital est accéléré (30× autour des petits corps et 86 400× autour des planètes et étoiles) afin que les mouvements de longue période soient perceptibles. Le modèle ne simule pas les perturbations mutuelles complètes, dissipations, captures naturelles ou collisions entre toutes les particules. Les objets libérés sur une orbite reçoivent une vitesse initiale compatible. Les trajectoires sont enregistrées avec leurs paramètres. La rotation locale est débloquée avec la conservation du moment cinétique. La fusion et la relativité sont des prérequis aux premières étoiles et aux trous noirs. La pression de radiation révèle la partie intérieure des queues de comètes dirigées à l’opposé des étoiles proches.
+
+Références :
+- [Lauretta et al., Science 366 (2019), eaay3544](https://doi.org/10.1126/science.aay3544), particules éjectées, orbites transitoires et échappement autour de Bennu.
+- [NASA, Orbits and Kepler’s Laws](https://science.nasa.gov/solar-system/orbits-and-keplers-laws/).
+- [NASA, Gravity & Mechanics](https://science.nasa.gov/learn/basics-of-space-flight/chapter3-3/).
+- [NASA, Cérès](https://science.nasa.gov/dwarf-planets/ceres/facts/) et [51 Pegasi b](https://science.nasa.gov/universe/exoplanets/nobel-winners-changed-our-understanding-with-exoplanet-discovery/).
+
+La carte inclut une liste des objets historiques. Lorsqu'une famille est lancée, le premier représentant reçoit un nom historique et une fiche de l'atlas ; Jupiter et 51 Pegasi b sont les deux premiers noms de géantes gazeuses. Les objets connus depuis la préhistoire n'ont pas de date de découverte individuelle documentée. Les modèles restent ceux de leur famille céleste et représentent une reconstitution inspirée de l'objet nommé.
+
+Chaque quota terminé accorde deux minutes de production et +5 % sur la base de collecte, puis désactive ses constructions. Le registre (L) affiche le cumul exact, les fabrications manuelles, automatiques, l'ancien historique non ventilé, et le cycle actuel. Les sauvegardes 0.13+ stockent des tableaux compacts et les nouvelles sauvegardes sont écrites en arrière-plan avec remplacement atomique. Un mode graphique Fluide limite les modèles de proximité à 400 (hors objets en mouvement et orbites conservées) et un mode Détaillé monte à 700. Le rendu des points distants utilise un lot GPU et la carte un MultiMesh 2D.
+
+Simulation indicative de la campagne (3 clics/s, expériences au calendrier, plans et construction des collecteurs/fonderie, 8 Big Bangs, automates au dernier cycle): environ 31,4 h avec investissement des points et amplifications, 49,7 h sans investissement. Le temps réel dépend des choix, des énigmes, des pauses et de l'économie de chaque cycle.

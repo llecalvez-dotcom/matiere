@@ -8,11 +8,26 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4,4,5,5,6,6,7,7,8,8,10]
-const PATH = "user://arche-13.json"
+const PATH = "user://arche-14.json"
 const CLICK_REWARDS = [0,1,0,2,0,3,0,0,4,0,5,0,6,0,7,0,8,0]
 const AUTO_REWARDS = [5,0,15,0,15,0,25,30,0,25,0,30,0,35,0,40,0,50]
 const FIRST_INVITATION = 480.0
 const INVITATION_INTERVAL = 900.0
+
+const AUTO_REQUIRED=[10,5,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]
+const PRESTIGE_NAMES=["Collecte", "Clics", "Fabrication", "Automates", "Recherche"]
+var prestige_ranks=[0,0,0,0,0]
+var prestige_earned:=0
+var big_bang_discovered:=false
+var researched:Dictionary={}
+var built:Dictionary={}
+var click_rank:=0
+var known_click_rank:=0
+var known_collector:=0
+var foundry_rank:=-1
+var known_foundry:=-1
+var milestones:Array=[]
+var milestone_events:Array=[]
 
 var stock := 0.0
 var produced := 0.0
@@ -86,7 +101,7 @@ func bonus() -> float:
 func click_amount()->float:
 	var base:=1
 	for i in solved: base+=CLICK_REWARDS[int(i)]
-	return float(base)*multiplier()
+	return float(base)*multiplier()*pow(1.04,click_rank)*pow(1.12,prestige_ranks[1])
 
 func research_rank(clicks_upgrade:bool)->int:
 	var rank:=0
@@ -104,7 +119,7 @@ func power() -> float:
 	return 1.0 + 0.05 * refining
 
 func rate() -> float:
-	var base: float = RATES[level] * multiplier() * bonus() * 5.0
+	var base: float = RATES[level] * multiplier() * bonus() * 5.0 * pow(1.04,click_rank) * pow(1.05,prestige_ranks[0]) * (1.+.05*milestones.size())
 	var income := 0.0
 	var yields := [2.,250.,1500.,1e5,2e7,1e8,2e8,0.,0.,0.,0.,0.,0.,0.,1e11,0.,0.,0.]
 	for i in bodies.size(): income += float(bodies[i])*yields[i]*power()
@@ -148,10 +163,16 @@ func click():
 	earn(amount)
 	clicks.append([Time.get_ticks_msec(),amount])
 
+func collector_total_price()->float:
+	return PRICES[level]*(1.77 if level>=8 else 1.)
+
+func collector_build_price()->float:
+	return collector_total_price()*(.85 if known_collector>level else 1.)
+
 func upgrade() -> bool:
-	if level >= MODULES.size() or stock < PRICES[level] or not solved.has(0):
+	if level >= MODULES.size() or stock < collector_build_price() or not solved.has(0):
 		return false
-	stock -= PRICES[level]
+	stock -= collector_build_price()
 	factory_wallet=minf(factory_wallet,stock)
 	level += 1
 	return true
@@ -166,7 +187,7 @@ func construction_duration(i:int,quantity:String="1") -> float:
 	var extra_levels := maxi(0,level-C.UNLOCK[i])
 	var individual:float = DURATIONS[i]*maxf(.25,pow(1.25,-extra_levels))
 	var parallel_delay:=minf(4.0,1.+.45*log(maxf(1.,float(quantity)))/log(10.))
-	return individual*parallel_delay*.45
+	return individual*parallel_delay*.45/pow(1.10,prestige_ranks[2])
 
 func reserved(i:int)->String:
 	var result:="0"
@@ -233,6 +254,10 @@ func record_launch(index:int,quantity:String,automatic:=false):
 	weighted_sent = C.plus(weighted_sent,value)
 	cycle_value = C.plus(cycle_value,value)
 	update_progress()
+	if missing(index)=="0" and not milestones.has(index):
+		milestones.append(index)
+		milestone_events.append(index)
+		earn(rate()*120.)
 	launches.append(Time.get_ticks_msec())
 
 func launch() -> int:
@@ -244,11 +269,47 @@ func launch() -> int:
 	batch = "1"
 	return index
 
+func automation_eligible(index:int)->bool:
+	return factory_ranks[index]>0 or not C.less(C.plus(manual_sent[index],legacy_sent[index]),str(AUTO_REQUIRED[index]))
+
+func click_upgrade_price(rank:int)->float:
+	return maxf(100.,C.PRICE[mini(1+rank*3,C.PRICE.size()-1)]*.10)
+
+func laboratory_cost(amount:float)->float:
+	return amount/pow(1.15,prestige_ranks[4])
+
+func study(key:String,cost:float)->bool:
+	if researched.has(key) or stock<laboratory_cost(cost): return false
+	stock-=laboratory_cost(cost)
+	factory_wallet=minf(factory_wallet,stock)
+	researched[key]=true
+	return true
+
+func build_technology(key:String,cost:float)->bool:
+	if not researched.has(key) or built.has(key) or stock<cost: return false
+	stock-=cost
+	factory_wallet=minf(factory_wallet,stock)
+	built[key]=true
+	return true
+
+func prestige_price(index:int)->int:
+	return 2+2*int(prestige_ranks[index])
+
+func can_prestige(index:int)->bool:
+	var rank:int=prestige_ranks[index]
+	return rank<5 and bangs>=rank+1 and prestige_earned>=(rank+1)*5 and points>=prestige_price(index)
+
+func buy_prestige(index:int)->bool:
+	if not can_prestige(index): return false
+	points-=prestige_price(index)
+	prestige_ranks[index]+=1
+	return true
+
 func factory_price(index:int)->float:
 	return COSTS[index]*4.*pow(3.,factory_ranks[index])
 
 func buy_factory(index:int)->bool:
-	if index<0 or index>=BODIES.size() or not category_unlocked(index) or factory_ranks[index]>=5: return false
+	if index<0 or index>=BODIES.size() or not category_unlocked(index) or factory_ranks[index]>=5 or not automation_eligible(index): return false
 	var price:=factory_price(index)
 	if stock<price: return false
 	stock-=price
@@ -287,7 +348,7 @@ func advance_factories(dt:float):
 		var spending:float=float(qty)*COSTS[i]
 		stock=maxf(0.,stock-spending)
 		factory_wallet=maxf(0.,factory_wallet-spending)
-		var duration:float=construction_duration(i,qty)/(1.+.65*(factory_ranks[i]-1))
+		var duration:float=construction_duration(i,qty)/((1.+.65*(factory_ranks[i]-1))*pow(1.10,prestige_ranks[3]))
 		factory_orders[i]={"quantity":qty,"remaining":duration,"total":duration}
 
 func can_reset() -> bool:
@@ -295,9 +356,13 @@ func can_reset() -> bool:
 
 func reset_cycle() -> bool:
 	if not can_reset(): return false
-	points += gain()-5
+	prestige_earned += gain()
+	points += gain()
 	bangs += 1
 	level = 0
+	click_rank=0
+	built.clear()
+	foundry_rank=-1
 	stock = 0
 	produced = 0
 	bodies.fill("0")
@@ -316,7 +381,7 @@ func reset_cycle() -> bool:
 
 func snapshot_save()->Dictionary:
 	var state:={}
-	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet","prestige_ranks","prestige_earned","big_bang_discovered","researched","built","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry","milestones","milestone_events"]:
 		var value=get(key)
 		if key!="visual_layout" and (value is Array or value is Dictionary): value=value.duplicate(true)
 		state[key]=value
@@ -337,7 +402,7 @@ func encode_layout(layout:Array)->Array:
 		if entry.get("sky",false): flags|=8
 		var direction:Array=entry.direction
 		compact[i]=[entry.kind,entry.quantity,entry.get("slot",0),entry.distance,direction[0],direction[1],direction[2],
-			entry.get("visual_factor",2.35 if int(entry.kind)==13 else 1.),flags,entry.get("stellar_age",0.)]
+			entry.get("visual_factor",2.35 if int(entry.kind)==13 else 1.),flags,entry.get("stellar_age",0.),entry.get("motion_start",0.),entry.get("orbital",{})]
 	return compact
 
 func decode_layout(layout:Array)->Array:
@@ -348,7 +413,7 @@ func decode_layout(layout:Array)->Array:
 		var flags:=int(row[8])
 		records[i]={"kind":int(row[0]),"quantity":str(row[1]),"slot":int(row[2]),"distance":float(row[3]),
 			"direction":[row[4],row[5],row[6]],"visual_factor":float(row[7]),"factory":bool(flags&1),
-			"population_sample":bool(flags&2),"expanded":bool(flags&4),"sky":bool(flags&8),"stellar_age":float(row[9])}
+			"population_sample":bool(flags&2),"expanded":bool(flags&4),"sky":bool(flags&8),"stellar_age":float(row[9]),"motion_start":float(row[10]) if row.size()>10 else 0.,"orbital":row[11] if row.size()>11 else {}}
 	return records
 
 func persist_snapshot(snapshot:Dictionary,path:String)->bool:
@@ -369,7 +434,7 @@ func save_game(path:=PATH)->bool:
 func load_game(path := PATH):
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
-		for previous in ["user://arche-12.json","user://arche-11.json","user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
+		for previous in ["user://arche-13.json","user://arche-12.json","user://arche-11.json","user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
 			if FileAccess.file_exists(previous):
 				path=previous
 				break
@@ -400,6 +465,20 @@ func load_game(path := PATH):
 	factory_share=float(state.get("factory_share",.4))
 	factory_wallet=float(state.get("factory_wallet",stock*factory_share))
 	for i in factory_ranks.size(): factory_ranks[i]=int(factory_ranks[i])
+	for key in ["prestige_earned","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry"]:
+		if state.has(key): set(key,int(state[key]))
+	for key in ["prestige_ranks","big_bang_discovered","researched","built","milestones","milestone_events"]:
+		if state.has(key): set(key,state[key])
+	if not state.has("researched") and (level>0 or bangs>0):
+		known_collector=level
+		for key in ["collector","foundry","archives","automates"]:
+			researched[key]=true
+			built[key]=true
+		for i in C.UNLOCK.size():
+			if level>=C.UNLOCK[i]: foundry_rank=i
+		known_foundry=foundry_rank
+		big_bang_discovered=level>=6 or bangs>0
+		prestige_earned=points+bangs*5
 	# Older saves only recorded the current universe. Ignore their matter-based percentage.
 	for i in state.bodies.size():
 		var old = state.bodies[i]
@@ -422,6 +501,8 @@ func load_game(path := PATH):
 		sent = C.plus(sent,credited[i])
 		weighted_sent = C.plus(weighted_sent,C.launch_value(i,credited[i]))
 		cycle_value = C.plus(cycle_value,C.launch_value(i,bodies[i]))
+	for i in bodies.size():
+		if missing(i)=="0" and not milestones.has(i): milestones.append(i)
 	update_progress()
 	var now := Time.get_unix_time_from_system()
 	if not challenge.is_empty() and now >= challenge.deadline:
