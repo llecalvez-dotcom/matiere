@@ -1,0 +1,50 @@
+extends RefCounted
+
+# Representative lifetimes for the simulation, compressed independently of real time.
+# References: https://science.nasa.gov/universe/stars/ and /stars/types/
+const GAME_LIFETIME=[43200.,7200.,5400.,420.]
+const ACTUAL_LIFETIME=["Jusqu’à plusieurs milliers de milliards d’années","Plusieurs dizaines de milliards d’années","Environ 10 milliards d’années","Quelques millions d’années"]
+const COLORS=[Color("f48d68"),Color("ffb66c"),Color("fff1ba"),Color("b8daff"),Color("f3f5ff"),Color("9dd5ff")]
+
+static func is_star(kind:int)->bool:
+	return kind>=7 and kind<=10
+
+static func lifetime(kind:int)->float:
+	return GAME_LIFETIME[kind-7]
+
+static func stage(kind:int,age:float)->int:
+	var fraction:=age/lifetime(kind)
+	if fraction>=1.: return 3
+	if fraction>=.94: return 2
+	if fraction>=.78: return 1
+	return 0
+
+static func stage_name(kind:int,phase:int)->String:
+	if phase==0: return "Fusion de l’hydrogène"
+	if kind==7:
+		return ["","Étoile vieillissante","Épuisement du combustible","Résidu théorique"][phase]
+	if kind==10:
+		return ["","Supergéante","Effondrement et supernova","Résidu compact"][phase]
+	return ["","Géante rouge","Éjection de l’enveloppe","Naine blanche"][phase]
+
+static func discovery(kind:int,phase:int)->String:
+	return ["Naine rouge","Étoile orangée","Étoile solaire","Étoile massive"][kind-7]+" · "+stage_name(kind,phase)
+
+static func explanation(kind:int,phase:int)->String:
+	if phase==0: return "La fusion de l’hydrogène soutient l’étoile pendant la majeure partie de sa vie."
+	if kind==7:
+		return "Les naines rouges de faible masse consomment leur combustible très lentement. Leur fin de vie est une prédiction des modèles, l’Univers actuel étant trop jeune pour l’observer."
+	if kind==10:
+		return ["","Les couches externes peuvent se dilater en supergéante.","Le cœur de certaines étoiles massives s’effondre, déclenchant une explosion qui disperse des éléments.","Le cœur survivant forme une étoile à neutrons ou un trou noir selon sa masse et son évolution."][phase]
+	return ["","Lorsque l’hydrogène central est épuisé, une étoile de masse comparable au Soleil peut se dilater en géante rouge.","Elle peut expulser ses couches externes et éclairer le gaz environnant.","Le cœur compact restant devient une naine blanche qui se refroidit progressivement."][phase]
+
+static func phase_color(kind:int,phase:int)->Color:
+	if phase==1: return Color("ff8664")
+	if phase==2: return Color("fbd6a3")
+	if phase==3: return Color("b8d5fa")
+	return COLORS[kind-7]
+
+
+static func remnant_kind(kind:int,slot:int)->int:
+	if kind==10: return 13 if slot%3==0 else 12
+	return 11

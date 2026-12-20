@@ -1,7 +1,8 @@
 extends RefCounted
 
-const NAMES = ["L’atome minimal","Deux noyaux, même élément","Les pièces de l’eau","Neutralité","La chaîne de condensation","Bilan de réaction","Protocole des débris","Chaîne parallèle"]
-const LEVELS = [0,1,1,2,2,2,3,3]
+const NAMES = ["L’atome minimal","Deux noyaux, même élément","Les pièces de l’eau","Neutralité","La chaîne de condensation","Bilan de réaction","Protocole des débris","Chaîne parallèle","Les orbites","La lumière des étoiles","Un photon en voyage","Le destin du Soleil","Densité extrême","Fusion stellaire","L’effondrement massif","Horizon des événements","Décalage spectral","Cartographie cosmique"]
+const LEVELS = [0,1,1,2,2,2,3,3,5,8,11,13,16,18,21,24,28,32]
+const ORDER_PUZZLES=[4,11,14]
 const TASKS = [
 	"Construis un atome neutre d’hydrogène-1. Assemble le noyau et son nuage électronique à l’aide des trois types de particules.",
 	"Les noyaux d’hydrogène ont tous un proton. Associe chaque isotope à son nombre de neutrons.",
@@ -10,13 +11,25 @@ const TASKS = [
 	"Reconstitue la chaîne du flux de matière. Sélectionne les trois modules dans le sens du trajet, de la collecte au stockage.",
 	"Équilibre la réaction H₂ + O₂ → H₂O. Règle les trois coefficients pour utiliser les plus petits entiers positifs possibles.",
 	"Répartis les trois fragments entre deux bacs de capacité 5. Clique sur chaque fragment pour l’affecter au bac A ou B.",
-	"Budget de 17. Maximise le débit de quatre machines. Les deux premières peuvent être achetées en double. Les chiffres indiquent le coût puis le débit par seconde."
+	"Budget de 17. Maximise le débit de quatre machines. Les deux premières peuvent être achetées en double. Les chiffres indiquent le coût puis le débit par seconde.",
+	"Deux planètes orbitent autour de la même étoile. D’après la loi de Kepler, P² est proportionnel à a³. La seconde a une orbite 4 fois plus grande. Combien de fois sa période est-elle plus longue ?",
+	"À luminosité identique, la lumière reçue décroît comme l’inverse du carré de la distance. De combien faut-il diviser le flux quand la distance est multipliée par 2 puis par 3 ?",
+	"Un photon traverse trois régions successives de 2, 5 et 9 années-lumière. Combien d’années le trajet complet dure-t-il dans ce référentiel ?",
+	"Remets dans l’ordre les principales phases de l’évolution d’une étoile semblable au Soleil, après sa naissance.",
+	"Deux objets ont la même masse. Le rayon du premier est dix fois celui du second. Exprime la densité du second comme une puissance de 10 par rapport au premier.",
+	"Deux noyaux de deutérium et un noyau de tritium contiennent des nucléons. Compte séparément les protons et les neutrons de ces trois noyaux.",
+	"Classe les étapes d’une étoile massive dont l’effondrement produit un résidu compact.",
+	"Pour un trou noir non tournant, le rayon de Schwarzschild est proportionnel à la masse. Un trou noir de 3 masses solaires grossit jusqu’à 12. Par quel facteur son rayon est-il multiplié ?",
+	"Une raie émise à 400 nm est observée à 600 nm. Calcule z = (observée − émise) / émise et exprime le résultat en dixièmes.",
+	"Budget de 27 crédits. Choisis au maximum trois récepteurs A, trois B et deux C. Les coûts et débits sont indiqués. Maximise le nombre de régions cartographiées par seconde."
 ]
 const FIELDS = [
 	["Protons +","Neutrons","Électrons −"],["H-1","H-2","H-3"],["H restant","O restant"],["Noyau +3","Noyau +2"],
-	["Réservoir","Collecteur","Condenseur"],["H₂","O₂","H₂O"],["2","3","5"],["A    3  /  4","B    5  /  7","C    6  /  10","D    8  /  13"]
+	["Réservoir","Collecteur","Condenseur"],["H₂","O₂","H₂O"],["2","3","5"],["A    3  /  4","B    5  /  7","C    6  /  10","D    8  /  13"],
+	["Facteur période"],["Distance ×2","Distance ×3"],["Années"],["Naine blanche","Géante rouge","Séquence principale","Nébuleuse"],
+	["Exposant"],["Protons","Neutrons"],["Supernova","Séquence principale","Supergéante","Résidu compact"],["Facteur"],["Dixièmes"],["A  4 / 7","B  7 / 13","C  9 / 16"]
 ]
-const LIMITS = [[3,3,3],[2,2,2],[7,4],[5,5],[],[5,5,5],[],[2,2,1,1]]
+const LIMITS = [[3,3,3],[2,2,2],[7,4],[5,5],[],[5,5,5],[],[2,2,1,1],[12],[10,12],[24],[],[6],[8,8],[],[10],[10],[3,3,2]]
 const HINTS = [
 	"Le nombre de masse vaut protons + neutrons. Un proton suffit pour l’hydrogène. Chaque électron neutralise une charge positive.",
 	"Retranche le proton commun au nombre de masse de chaque isotope.",
@@ -25,7 +38,17 @@ const HINTS = [
 	"Le réservoir reçoit la matière déjà condensée.",
 	"Il faut autant d’atomes de chaque élément des deux côtés. Commence par les deux atomes d’oxygène de O₂.",
 	"Un fragment remplit un bac à lui seul. Les deux autres s’additionnent.",
-	"Essaie les deux machines les plus puissantes ensemble, puis utilise le budget restant."
+	"Essaie les deux machines les plus puissantes ensemble, puis utilise le budget restant.",
+	"4³ = 64. Quelle racine carrée donne la nouvelle période ?",
+	"Le carré de 2 vaut 4. Procède de même avec 3.",
+	"Une année-lumière est la distance parcourue par la lumière en une année.",
+	"La géante perd ses couches externes et laisse un noyau compact.",
+	"Le volume est proportionnel au cube du rayon ; la masse reste identique.",
+	"Le deutérium contient 1 proton et 1 neutron ; le tritium 1 proton et 2 neutrons.",
+	"La fusion stable précède l’expansion, puis l’effondrement.",
+	"Divise la masse finale par la masse initiale.",
+	"Soustrais 400 de 600, puis divise par 400 et multiplie par 10.",
+	"Compare les combinaisons remplissant le budget de 27. Deux B coûtent 14 ; que peut-on ajouter avec les 13 crédits restants ?"
 ]
 const NOTES = [
 	"Le protium est l’isotope le plus courant de l’hydrogène. Son noyau se résume à un proton. Un électron rend l’atome neutre.",
@@ -35,9 +58,19 @@ const NOTES = [
 	"Dans cet atelier, la matière passe du collecteur au condenseur puis au réservoir. Un goulot d’étranglement limite le débit de toute la chaîne.",
 	"Dans une réaction chimique ordinaire, les atomes sont réarrangés. Chaque côté de cette équation contient quatre H et deux O.",
 	"Le tri répartit la masse entre deux destinations. Les deux bacs reçoivent chacun cinq unités. Le réseau de collecteurs est maintenant accessible.",
-	"Le mélange A, C et D donne 27 unités par seconde pour 17 crédits. L’optimum dépend du budget et de la capacité de chaque machine."
+	"Le mélange A, C et D donne 27 unités par seconde pour 17 crédits. L’optimum dépend du budget et de la capacité de chaque machine.",
+	"La troisième loi de Kepler relie la période d’une orbite à la taille de son demi-grand axe.",
+	"Une source lumineuse isotrope répartit son énergie sur des sphères d’aire croissante.",
+	"La lumière nous révèle le passé : l’année-lumière mesure une distance.",
+	"Une étoile comparable au Soleil se dilate, expulse ses couches externes puis laisse une naine blanche.",
+	"La densité est la masse divisée par le volume. Une petite taille peut correspondre à une densité extrême.",
+	"Les isotopes d’hydrogène se distinguent par leurs neutrons. Les réactions nucléaires réarrangent leurs noyaux.",
+	"Certaines étoiles massives laissent une étoile à neutrons ou un trou noir après l’effondrement.",
+	"Le rayon de Schwarzschild est proportionnel à la masse dans le cas idéal sans rotation ni charge.",
+	"Le décalage spectral mesure le changement relatif de longueur d’onde.",
+	"La combinaison d’un récepteur A, deux B et un C donne 49 régions par seconde pour 27 crédits. Cette optimisation illustre la planification d’un relevé."
 ]
-const SOLUTIONS = [[1,0,1],[0,1,2],[1,1],[3,2],[1,2,0],[2,1,2],[1,1,2],[1,0,1,1]]
+const SOLUTIONS = [[1,0,1],[0,1,2],[1,1],[3,2],[1,2,0],[2,1,2],[1,1,2],[1,0,1,1],[8],[4,9],[16],[2,1,3,0],[3],[3,4],[1,2,0,3],[4],[5],[1,2,1]]
 
 static func valid(index: int,answer: Array) -> bool:
 	if index == 6: return answer == [1,1,2] or answer == [2,2,1]

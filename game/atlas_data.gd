@@ -2,6 +2,7 @@ extends RefCounted
 
 const C = preload("campaign.gd")
 const R = preload("research.gd")
+const Stellar=preload("stellar.gd")
 const BODY_TEXT = [
 	"Un débris spatial est un fragment de matériau. Dans un système planétaire, des collisions entre corps rocheux peuvent produire des fragments allant de la poussière aux blocs. Lorsqu’un petit fragment entre dans une atmosphère, sa traversée peut produire un météore.",
 	"Un astéroïde est un petit corps rocheux ou métallique en orbite autour du Soleil ou d’une autre étoile. Beaucoup proviennent de matériaux qui n’ont pas formé de planète. Bennu est un exemple d’astéroïde riche en carbone.",
@@ -84,6 +85,10 @@ const PHOTOS = {
 }
 
 static func entry(key:String)->Dictionary:
+	for k in range(7,11):
+		for phase in range(1,4):
+			if key==Stellar.discovery(k,phase):
+				return {"title":key,"type":"ÉVOLUTION STELLAIRE","body":Stellar.explanation(k,phase),"art":"celestial","kind":k,"caption":"Séquence accélérée · durée réelle "+Stellar.ACTUAL_LIFETIME[k-7],"source":"NASA · Cycle de vie des étoiles"}
 	var kind:=C.NAMES.find(key)
 	if kind>=0:
 		var source:="NASA · Système solaire" if kind<=6 else ("NASA · Étoiles" if kind<=15 else "NASA · Univers")
@@ -96,6 +101,9 @@ static func entry(key:String)->Dictionary:
 		return {"title":key,"type":"TECHNOLOGIE","body":MODULE_TEXT[module],"art":MODULE_ART[module],"kind":module,"caption":MODULE_CAPTIONS[module],"source":"Principe scientifique · application du jeu"}
 	var experiment:=R.NAMES.find(key)
 	if experiment>=0:
+		if experiment>=RESEARCH_TEXT.size():
+			var illustration:int=[15,9,16,11,12,9,10,13,16,17][experiment-8]
+			return {"title":key,"type":"DÉCOUVERTE SCIENTIFIQUE","body":R.NOTES[experiment],"art":"celestial","kind":illustration,"caption":"Illustration du phénomène étudié","source":"NASA · Étoiles et univers / physique"}
 		return {"title":key,"type":"DÉCOUVERTE SCIENTIFIQUE","body":RESEARCH_TEXT[experiment],"art":RESEARCH_ART[experiment],"kind":experiment,"caption":"Schéma du principe étudié","source":"Notion de physique ou de chimie"}
 	if key=="Big Bang":
 		return {"title":key,"type":"COSMOLOGIE","body":"Le modèle du Big Bang décrit l’expansion de l’univers à partir d’un état initial très chaud et dense. Il ne s’agit pas d’une explosion dans un espace préexistant. La renaissance de notre vaisseau est fictionnelle.","art":"scale","kind":0,"caption":"Évolution des structures au cours du temps","source":"NASA · Univers"}

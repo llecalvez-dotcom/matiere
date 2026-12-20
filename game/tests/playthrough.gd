@@ -93,7 +93,7 @@ func run():
 			elif id==3: assert(game.dialog=="bang")
 			game.close_dialog()
 	game.space.turn(154.-game.space.yaw,0)
-	assert(game.space.hit(origin)==-1 and not game.space.machines.has(2))
+	assert(game.space.hit(origin)==2 and game.space.machines.has(2))
 	click_at(origin)
 	assert(game.dialog=="")
 	while s.stock<50: game.harvest_click()
@@ -280,7 +280,7 @@ func run():
 	game.skip_menu = true
 	game.save_path = SAVE
 	root.add_child(game)
-	assert(game.dialog=="offline" and not game.intro and game.space.machines.size()==5)
+	assert(game.dialog=="offline" and not game.intro and game.space.machines.size()==6)
 	game.state.challenge.deadline = 0
 	await process_frame
 	await process_frame
@@ -306,7 +306,7 @@ func run():
 	await process_frame
 	assert(game.space.rocks.objects.size()==18)
 	await snapshot("populations")
-	print("OK : prologue, rotation, 5 machines, 8 énigmes, 2 lancements, renaissance, défi et sauvegarde")
+	print("OK : prologue, rotation, 6 machines, 8 énigmes, 2 lancements, renaissance, défi et sauvegarde")
 	quit()
 
 func test_no_reset():

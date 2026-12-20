@@ -2,6 +2,7 @@ extends "res://interface.gd"
 
 const Astro=preload("astronomy.gd")
 const C=preload("campaign.gd")
+const Stellar=preload("stellar.gd")
 const GLASS=Color("111c27e9")
 const EDGE=Color("52747b")
 const PALE=Color("e9f4f4")
@@ -21,6 +22,8 @@ var close_view:SubViewportContainer
 var close_button:Button
 var instructions:Label
 var reticle:Control
+var evolution_label:Label
+var shown_phase:=-1
 
 func build(view:Node3D,leave:Callable):
 	space=view
@@ -39,6 +42,7 @@ func build(view:Node3D,leave:Callable):
 	previous=action(bottom,"‹",1172,10,75,48,func(): cycle(-1),false,26)
 	following=action(bottom,"›",1291,10,75,48,func(): cycle(1),false,26)
 	label(bottom,"DISTANCES DEPUIS ARCHE  ·  ÉCHELLE LOGARITHMIQUE",22,76,860,24,12,SOFT,true)
+	evolution_label=label(bottom,"",710,8,454,34,14,Color("ffc88a"),true,2)
 	range_label=label(bottom,"",820,76,545,24,13,SOFT,false,2)
 	ruler=Control.new()
 	put(bottom,ruler,24,101,1340,39)
@@ -63,17 +67,25 @@ func update():
 			catalogue.append(entry)
 	catalogue.sort_custom(func(a,b): return a.distance_m<b.distance_m)
 	if not selected.is_empty() and not catalogue.has(selected): selected={}
+	if is_instance_valid(close_view) and not selected.is_empty() and int(selected.get("phase",0))!=shown_phase:
+		exit_close()
+		enter_close()
+		return
 	close_button.disabled=selected.is_empty()
 	close_button.text="Télescope" if is_instance_valid(close_view) else "Exploration 3D"
 	zoom_label.text="×"+("%.1f" % (1.75/close_view.distance if is_instance_valid(close_view) else space.observation_zoom)).trim_suffix(".0")
 	previous.disabled=catalogue.is_empty()
 	following.disabled=catalogue.is_empty()
+	evolution_label.text=""
 	if selected.is_empty():
 		focus_name.text="Univers  ·  %d corps visibles" % catalogue.size()
 		details.text="Sélectionne un corps dans la baie ou parcours les distances." if not catalogue.is_empty() else "Aucun corps lancé. Les premiers objets apparaîtront ici."
 	else:
 		focus_name.text="%s  ·  %d / %d" % [C.NAMES[selected.kind],catalogue.find(selected)+1,catalogue.size()]
 		details.text="Ø %s     •     Distance %s     •     %s objet(s) dans cette salve" % [Astro.length_text(selected.diameter_m),Astro.length_text(selected.distance_m),C.compact(selected.quantity)]
+		if Stellar.is_star(selected.kind):
+			evolution_label.text=Stellar.stage_name(selected.kind,selected.phase)
+			details.text="Ø initial %s · Distance %s · Phase %d / 4 · %s" % [Astro.length_text(selected.diameter_m),Astro.length_text(selected.distance_m),selected.phase+1,Stellar.ACTUAL_LIFETIME[selected.kind-7]]
 	range_label.text="" if catalogue.is_empty() else "%s  —  %s" % [Astro.length_text(catalogue[0].distance_m),Astro.length_text(catalogue[-1].distance_m)]
 	ruler.queue_redraw()
 
@@ -113,9 +125,10 @@ func toggle_close():
 
 func enter_close():
 	if selected.is_empty() or is_instance_valid(close_view): return
+	shown_phase=int(selected.get("phase",0))
 	close_view=preload("close_observation.gd").new()
 	put(self,close_view,25,105,1390,488)
-	close_view.build(space.rocks,selected.kind)
+	close_view.build(space.rocks,selected.kind,int(selected.get("phase",0)),int(selected.slot))
 	reticle.hide()
 	instructions.text="Reconstruction 3D   ·   Glisser pour tourner autour du corps   ·   Molette pour zoomer"
 	update()

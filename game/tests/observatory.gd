@@ -41,7 +41,7 @@ func run():
 	game.space.rocks.launch(9,false)
 	game.space.rocks.launch(16,false)
 	game.refresh()
-	click_at(Vector2(720,49))
+	click_at(Vector2(610,49))
 	assert(game.dialog=="observe" and game.space.observing)
 	game.observatory.cycle(1)
 	assert(game.observatory.selected.kind==0)

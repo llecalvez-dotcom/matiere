@@ -1,8 +1,8 @@
 extends Node3D
 const C = preload("campaign.gd")
-const STATION_IDS = [0,1,3,4,5]
+const STATION_IDS = [0,1,2,3,4,5]
 const ANGLES = [51.,102.,154.,-154.,-102.,-51.]
-const NAMES = ["MATIÈRE","COLLECTEUR","","BIG BANG","ARCHIVES","FONDERIE"]
+const NAMES = ["MATIÈRE","COLLECTEUR","AUTOMATES","BIG BANG","ARCHIVES","FONDERIE"]
 const PAPER = "e9e9e5"
 const SHELL = "d6d9d9"
 const STEEL = "a2aab0"
@@ -34,6 +34,8 @@ var atom: MeshInstance3D
 var core: Node3D
 var click_icons:Array[Node3D]=[]
 var auto_icons:Array[Node3D]=[]
+var factory_cells:Array[MeshInstance3D]=[]
+var factory_active:Array[bool]=[]
 var main_light: DirectionalLight3D
 
 func _ready():
@@ -75,7 +77,14 @@ func _ready():
 	hull()
 	add_child(launcher)
 	for i in STATION_IDS: station(i)
+	for child in get_children():
+		if child!=rocks and child!=prologue and child!=camera:
+			cabin_layer(child)
 	update_camera()
+
+func cabin_layer(node:Node):
+	if node is VisualInstance3D: node.layers=2
+	for child in node.get_children(): cabin_layer(child)
 
 func lamp(parent,pos,color,energy,radius):
 	var source := OmniLight3D.new()
@@ -187,9 +196,9 @@ func lip(r:float,y:float,h:float,depth:float,col:String,sign_y:float):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var prev := []
-	for i in 145:
-		var angle := deg_to_rad(-72.+i)
-		var dy := sign_y*(.32*pow(absf(angle)/1.257,2.)+.61*pow(absf(angle)/1.257,8.))
+	for i in 361:
+		var angle := deg_to_rad(-180.+i)
+		var dy := sign_y*.075*cos(angle*6.)
 		var direction := Vector3(sin(angle),0,-cos(angle))
 		var vs := [direction*r+Vector3.UP*(y+dy),direction*(r+depth)+Vector3.UP*(y+dy),
 			direction*(r+depth)+Vector3.UP*(y+dy+h),direction*r+Vector3.UP*(y+dy+h)]
@@ -205,20 +214,15 @@ func lip(r:float,y:float,h:float,depth:float,col:String,sign_y:float):
 func hull():
 	drum(self,-1.62,3.8,.22,"b6b9b8")
 	drum(self,1.9,3.8,.18,PAPER)
-	for i in 12:
-		var angle := i*30.
-		if i<3 or i>9: continue
-		var wall = pivot(self,angle,3.39)
-		box(wall,Vector3(0,.15,0),Vector3(1.81,3.5,.24),PAPER,.05)
 	# Two continuous white curves frame the opening.
 	lip(2.94,-1.38,.42,.67,PAPER,1.)
 	lip(3.05,-.954,.026,.29,STEEL,1.)
 	lip(3.0,1.15,.66,.55,PAPER,-1.)
 	lip(3.04,1.109,.032,.29,STEEL,-1.)
 	hoop(self,1.59,2.52,.045,"#f8fafc")
-	for side in [-1,1]:
-		var post = pivot(self,side*76.,3.12)
-		box(post,Vector3(0,.05,0),Vector3(.32,3.25,.36),PAPER,.1)
+	for i in 6:
+		var post = pivot(self,81.+i*60.,3.12)
+		box(post,Vector3(0,.05,0),Vector3(.12,3.25,.18),PAPER,.04)
 
 func station(i:int):
 	var base = pivot(self,ANGLES[i],2.22)
@@ -267,6 +271,15 @@ func station(i:int):
 					ball(tier,Vector3(cos(angle)*.329,0.,sin(angle)*.329),.022,"#e9ffff")
 				tier.hide()
 				auto_icons.append(tier)
+		2:
+			box(motor,Vector3(0,.01,0),Vector3(.85,.67,.40),STEEL,.045)
+			box(motor,Vector3(0,.01,.211),Vector3(.78,.60,.035),"526774",.024)
+			for index in 18:
+				var x:=float(index%6)*.112-.28
+				var y:=float(floori(index/6.))* .18-.17
+				box(motor,Vector3(x,y,.247),Vector3(.085,.135,.045),PAPER,.018)
+				factory_cells.append(ball(motor,Vector3(x,y,.28),.026,"#829399"))
+				factory_active.append(false)
 		3:
 			box(motor,Vector3(0,-.27,0),Vector3(1.02,.075,.52),"526774",.04)
 			var loom:=preload("temporal_loom.gd").new()
@@ -296,6 +309,12 @@ func update_research_icons(click_rank:int,auto_rank:int):
 	for i in click_icons.size(): click_icons[i].visible=i<click_rank
 	for i in auto_icons.size(): auto_icons[i].visible=i<auto_rank
 
+func update_factories(ranks:Array,enabled:Array):
+	for i in factory_cells.size():
+		factory_active[i]=enabled[i]
+		var color:=CYAN if enabled[i] else (GOLD if ranks[i]>0 else "#829399")
+		factory_cells[i].material_override=material(color)
+
 func launch_body(kind:int,sound_enabled:bool,quantity:String="1")->Dictionary:
 	var plan:=C.salvo_quantities(quantity)
 	var delay:=launcher.delay_for_next_batch()
@@ -313,18 +332,20 @@ func update_fabrication(kind:int,remaining:float,total:float,dt:float):
 	if assembly.kind!=kind:
 		assembly.begin(kind,rocks.create_model(kind,true),rocks)
 	assembly.step(dt,remaining,total)
+	if observing: cabin_layer(assembly)
 
 func update_camera():
 	camera.rotation_degrees = Vector3(pitch,-yaw,0)
 
 func turn(dx:float,dy:float):
 	target = null
-	yaw = clampf(yaw+dx,-38.,38.) if observing else wrapf(yaw+dx,-180.,180.)
-	pitch = clampf(pitch+dy,-23.,23.) if observing else clampf(pitch+dy,-35.,31.)
+	yaw = wrapf(yaw+dx,-180.,180.)
+	pitch = clampf(pitch+dy,-89.,89.) if observing else clampf(pitch+dy,-35.,31.)
 	update_camera()
 
 func set_observation(active:bool):
 	observing=active
+	camera.cull_mask=1 if active else 3
 	observation_zoom=1.
 	target=null
 	yaw=0.
@@ -392,7 +413,7 @@ func _process(dt):
 		if absf(diff)<.03 and absf(pitch+7.)<.03: target = null
 		update_camera()
 	update_camera()
-	if not launcher.current.is_empty():
+	if not observing and not launcher.current.is_empty():
 		var recoil_time:float=launcher.current.age-launcher.FIRE_TIME
 		if recoil_time>=0. and recoil_time<.55:
 			var recoil:=exp(-recoil_time*10.)*sin(recoil_time*29.)
@@ -400,10 +421,13 @@ func _process(dt):
 	for i in STATION_IDS:
 		var m = machines[i]
 		var energy := 1. if m.active else .21
-		if i!=3: m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
+		if i not in [2,3]: m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
 		m.rotor.position.y = .155+sin(clock*1.6+i)*.027
 		m.lit.material_override = material("#ffffff" if focus==i else (m.color if m.active else STEEL))
 		m.lamp.light_energy = (.13+.04*sin(clock*2.7))*energy+(.16 if i==focus else .0)
+	for i in factory_cells.size():
+		var energy:=1.+.22*sin(clock*5.+i*.65) if factory_active[i] else 1.
+		factory_cells[i].scale=Vector3.ONE*energy
 	pulse = maxf(0,pulse-dt*3.)
 	core.scale = Vector3.ONE*(1.+pulse*.12)
 	atom.scale = Vector3.ONE*(.93+.055*sin(clock*3.)+pulse*.26)

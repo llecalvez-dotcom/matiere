@@ -5,8 +5,11 @@ var camera:=Camera3D.new()
 var yaw:=0.35
 var pitch:=0.22
 var distance:=1.75
+var rotating_cloud:Node3D
+var expansion:=false
+var elapsed:=0.
 
-func build(rocks:Node3D,kind:int):
+func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 	stretch=true
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(view)
@@ -21,12 +24,33 @@ func build(rocks:Node3D,kind:int):
 	environment.background_color=Color("050910")
 	camera.environment=environment
 	var model:Node3D
-	if kind in [14,16,17]:
+	var stellar=preload("stellar.gd")
+	if stellar.is_star(kind) and phase==3:
+		model=rocks.create_model(stellar.remnant_kind(kind,slot),false,true)
+	elif stellar.is_star(kind) and phase==2:
+		model=volumetric(14)
+		rotating_cloud=model
+		expansion=true
+		var core:Node3D=rocks.create_model(kind,false,true)
+		core.scale=Vector3.ONE*.15
+		model.add_child(core)
+	elif kind in [14,16,17]:
 		model=volumetric(kind)
+		rotating_cloud=model
 	else:
 		model=rocks.create_model(kind,false,true)
 	view.add_child(model)
+	if kind>=7 and kind<=10 and phase<2 and model.get_child_count()>0:
+		var surface=model.get_child(0).material_override
+		if surface is ShaderMaterial: surface.set_shader_parameter("phase",float(phase))
 	aim()
+
+func _process(dt):
+	if is_instance_valid(rotating_cloud):
+		elapsed+=dt
+		rotating_cloud.rotate_y(dt*.13)
+		if expansion:
+			rotating_cloud.scale=Vector3.ONE*lerpf(.72,1.05,smoothstep(0.,6.,elapsed))
 
 func aim():
 	camera.position=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance

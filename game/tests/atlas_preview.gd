@@ -10,12 +10,15 @@ func run():
 	game.skip_menu = true
 	game.save_path=SAVE
 	root.add_child(game)
-	game.state.solved=[0,1,2,3,4,5,6,7]
+	game.state.solved=range(preload("res://research.gd").NAMES.size())
 	game.state.sound=false
 	game.state.atlas=game.C.NAMES+game.C.MODULE+["Particule initiale","Big Bang"]
+	var stellar=preload("res://stellar.gd")
+	for kind in range(7,11):
+		for phase in range(1,4): game.state.atlas.append(stellar.discovery(kind,phase))
 	game.enter_ship()
 	var entries:Array=game.archive_entries()
-	assert(entries.size()==63)
+	assert(entries.size()==85)
 	for i in range(0,entries.size(),2):
 		game.archive_page=i
 		game.atlas()
@@ -29,5 +32,5 @@ func run():
 		assert(game.dialog=="atlas")
 	game.close_dialog()
 	DirAccess.remove_absolute(SAVE)
-	print("OK : 63 pages, toutes les illustrations et les photos")
+	print("OK : 85 pages, toutes les illustrations et les photos")
 	quit()
