@@ -1,8 +1,8 @@
-# MATIÈRE · Arche 0.11.0
+# MATIÈRE · Arche 0.12.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-11.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
+Ouvre `Matiere-Arche-12.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
@@ -14,6 +14,12 @@ Glisse pour tourner sans te déplacer. Les flèches permettent aussi de tourner,
 - **Archives** conserve les explications.
 - **Big Bang** permet une renaissance facultative.
 
+## Déplacement d’Arche et déploiement automatique
+
+Arche se déplace en permanence après la traversée. La trajectoire est incurvée dans le nuage local, avec correction de proximité pour éviter les débris. La vitesse et le cap évoluent continuellement. Le joueur reste dans le poste de pilotage et peut tourner sur lui-même. Les distances physiques des corps proches sont recalculées depuis la position du vaisseau et projetées avec leur diamètre réel. Les objets astronomiquement éloignés changent de direction avec le cap d’Arche ; leur parallaxe de translation locale est négligeable. Les positions physiques d’origine, la position du vaisseau, son parcours et sa vitesse sont sauvegardés. Les points lointains se déplacent sur le GPU pour limiter les coûts de rendu.
+
+Le canon est réservé à la Fonderie manuelle. Les automates utilisent douze ouvertures distribuées sur le pourtour et près des extrémités verticales du vaisseau. Les lots automatiques partent de ces ouvertures de façon progressive, avec une traînée lumineuse courte. Les objets de grandes dimensions se matérialisent graduellement au cours de leur déploiement, puis atteignent leur échelle apparente à la distance attribuée. Les très grandes populations sont décrites par des représentants et des livraisons visuelles groupées ; les compteurs restent exacts. La circulation des automates se poursuit pendant une salve manuelle et n’utilise aucun élément du mécanisme du canon.
+
 ## Univers panoramique et carte
 
 Arche dispose d’une baie circulaire ouverte sur les six stations. Les corps sont disposés sur toute la sphère céleste. Une structure spatiale vérifie les séparations angulaires locales. Le télescope peut pivoter dans toutes les directions, jusqu’aux pôles.
@@ -24,7 +30,7 @@ Les lots modestes sont répartis sur des positions individuelles persistantes. L
 
 ## Automatisation
 
-La station Automates et la Fonderie donnent accès à 18 machines indépendantes. Chaque machine coûte quatre fois le coût unitaire de sa famille et peut atteindre le rang 5. Chaque rang supplémentaire multiplie le prix par trois et réduit les délais de fabrication. Les ordres et les machines sont sauvegardés. Les lots terminés sont lancés automatiquement, même pendant une autre interaction. Les commandes payées réservent leur quota, évitant les doublons avec la Fonderie manuelle. Le joueur peut suspendre les machines et reprendre leur commande. Le budget partagé est réglable à 40, 70 ou 100 % des nouveaux revenus. Les Big Bang réinitialisent les machines de chaque cycle.
+La station Automates et la Fonderie donnent accès à 18 machines indépendantes. Chaque machine coûte quatre fois le coût unitaire de sa famille et peut atteindre le rang 5. Chaque rang supplémentaire multiplie le prix par trois et réduit les délais de fabrication. Les ordres et les machines sont sauvegardés. Les lots terminés sont déployés automatiquement par les sorties périphériques, même pendant une autre interaction. Les commandes payées réservent leur quota, évitant les doublons avec la Fonderie manuelle. Le joueur peut suspendre les machines et reprendre leur commande. Le budget partagé est réglable à 40, 70 ou 100 % des nouveaux revenus. Les Big Bang réinitialisent les machines de chaque cycle.
 
 ## Évolution stellaire et énigmes
 
@@ -46,7 +52,7 @@ Source scientifique du principe de lentille et de l’asymétrie lumineuse : [NA
 
 La façade vitrée donne accès au bouton Observer l’univers (touche Z). La molette, le pincement du pavé tactile et les boutons − et + règlent le grossissement optique de ×1 à ×64. Glisse pour orienter le télescope. Clique sur un corps, sur sa position dans la règle logarithmique du bas ou parcours les objets par distance avec les flèches du panneau (Tab et Maj+Tab). Vue large recentre la baie et B revient dans le laboratoire. Le cadrage conserve le point de vue du vaisseau et le rapport entre le diamètre et la distance physique. Sélectionne un corps, puis Exploration 3D (E), ou augmente le zoom au-delà de ×8. La caméra orbitale permet d’observer le modèle rapproché sous tous les angles, avec davantage de relief et de détails. Les nébuleuses et galaxies sont reconstruites en volume.
 
-Chaque corps visible réserve un disque angulaire conservateur avec une marge de séparation. Les nouveaux corps sont répartis autour du vaisseau et, si nécessaire, déployés plus loin pour que les silhouettes restent distinctes. Les distances, orientations et quantités des représentations sont sauvegardées dans la version 0.8. Les représentations historiques restent présentes lors des nouvelles salves. Au chargement, les populations absentes des anciennes sauvegardes visuelles sont reconstruites par groupes. La sauvegarde 0.10 est reprise automatiquement. Les compteurs de campagne conservent leur précision indépendamment des représentations visuelles.
+Chaque corps visible réserve un disque angulaire conservateur avec une marge de séparation. Les nouveaux corps sont répartis autour du vaisseau et, si nécessaire, déployés plus loin pour que les silhouettes restent distinctes. Les distances, orientations et quantités des représentations sont sauvegardées dans la version 0.8. Les représentations historiques restent présentes lors des nouvelles salves. Au chargement, les populations absentes des anciennes sauvegardes visuelles sont reconstruites par groupes. La sauvegarde 0.11 est reprise automatiquement. Les compteurs de campagne conservent leur précision indépendamment des représentations visuelles.
 
 L’accueil reprend le ciel étoilé animé, les halos cyan et cuivre, le panneau translucide et l’astronaute fourni dans le prompt de design. Le bouton de reprise charge la sauvegarde locale. La station de Big Bang et sa fenêtre présentent le métier temporel, une animation 3D de filaments convergents, de cage et de tressage inspirée du premier prompt.
 
@@ -91,7 +97,7 @@ Les images NASA sont redimensionnées pour le livre selon les [conditions d’ut
 
 ## Sauvegarde et reprise
 
-Cette version dispose de sa propre sauvegarde, `~/Library/Application Support/Matiere-Arche-05/arche-11.json`. Au premier démarrage, elle reprend la sauvegarde précédente disponible (0.10 à 0.5). Les fichiers d’origine sont conservés. Le jeu enregistre automatiquement toute progression. Le stock en attente hors ligne correspond à 5 % de la production automatique à vitesse normale sur quatre heures maximum. Résoudre H01 dans les 30 secondes permet de récupérer le stock. Une erreur ou une expiration fait perdre uniquement ce stock.
+Cette version dispose de sa propre sauvegarde, `~/Library/Application Support/Matiere-Arche-05/arche-12.json`. Au premier démarrage, elle reprend la sauvegarde précédente disponible (0.11 à 0.5). Les fichiers d’origine sont conservés. Le jeu enregistre automatiquement toute progression (intervalle de 5 secondes, ou de 15 secondes pour les scènes de plus de 10 000 positions, avec sauvegarde à la fermeture). Le stock en attente hors ligne correspond à 5 % de la production automatique à vitesse normale sur quatre heures maximum. Résoudre H01 dans les 30 secondes permet de récupérer le stock. Une erreur ou une expiration fait perdre uniquement ce stock.
 
 ## Tester et exporter
 
@@ -102,11 +108,12 @@ godot --headless --path game --import
 godot --headless --path game --script res://tests/playthrough.gd --quit-after 600
 godot --headless --path game --script res://tests/universe.gd --quit-after 600
 godot --headless --path game --script res://tests/observatory.gd --quit-after 600
+godot --headless --path game --script res://tests/navigation.gd --quit-after 600
 godot --headless --path game --script res://tests/pacing_full.gd --quit-after 600
 godot --path game --script res://tests/cosmic_preview.gd --quit-after 600 -- --capture
-godot --headless --path game --export-release macOS ../Matiere-Arche-11.app
-codesign --verify --deep --strict --verbose=2 Matiere-Arche-11.app
-open Matiere-Arche-11.app
+godot --headless --path game --export-release macOS ../Matiere-Arche-12.app
+codesign --verify --deep --strict --verbose=2 Matiere-Arche-12.app
+open Matiere-Arche-12.app
 ```
 
 Le parcours automatisé vérifie la première création atomique, les clics, les invitations d'énigmes et les solutions, les lancements, la renaissance, la sauvegarde, le défi hors ligne et une victoire sans renaissance avec les 18 quotas. Il contrôle aussi l’assemblage, la transition solide, la reprise d’une fabrication, le tir du canon, le recul, la trajectoire, le transfert et les proportions de projection pour les 18 classes. L’export universel Apple Silicon et Intel utilise une signature locale ad hoc.

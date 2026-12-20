@@ -28,6 +28,7 @@ var range_max:=1.
 var last_count:=""
 var last_size:=-1
 var last_stellar_revision:=-1
+var last_navigation_revision:=-1
 var show_families:Array[bool]=[true,true,true,true,true]
 
 func build(source:Node3D,economy,leave:Callable,observe:Callable):
@@ -90,15 +91,17 @@ func filter_family(index:int):
 	chart.queue_redraw()
 
 func update():
-	if last_count==state.cycle_count and last_size==rocks.objects.size() and last_stellar_revision==rocks.stellar_revision: return
+	if last_count==state.cycle_count and last_size==rocks.objects.size() and last_stellar_revision==rocks.stellar_revision and last_navigation_revision==rocks.navigation_revision: return
 	last_count=state.cycle_count
 	last_size=rocks.objects.size()
 	last_stellar_revision=rocks.stellar_revision
+	last_navigation_revision=rocks.navigation_revision
 	entries=rocks.objects
 	range_max=1.
 	for entry in entries:
 		range_max=maxf(range_max,log(1.+entry.distance_m)/log(10.))
-	stats.text="%s objets dans ce cycle  ·  %d positions cartographiées" % [C.compact(state.cycle_count),entries.size()]
+	stats.text="%s objets  ·  %d positions  ·  Arche %.1f m/s" % [C.compact(state.cycle_count),entries.size(),rocks.navigation.velocity.length()]
+	if not selected.is_empty(): refresh_selection()
 	chart.queue_redraw()
 
 func change_zoom(factor:float):
@@ -177,7 +180,10 @@ func pick(point:Vector2):
 			selected=item[1]
 			closest=distance
 	if closest==18.: return
+	refresh_selection()
+	chart.queue_redraw()
+
+func refresh_selection():
 	focus_name.text=C.NAMES[selected.kind]
 	detail.text="Distance   %s\nDiamètre   %s\nPopulation représentée   %s" % [Astro.length_text(selected.distance_m), Astro.length_text(selected.diameter_m), C.compact(selected.quantity)]
 	observe_button.disabled=false
-	chart.queue_redraw()

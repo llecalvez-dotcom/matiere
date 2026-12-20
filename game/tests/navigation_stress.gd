@@ -1,0 +1,43 @@
+extends SceneTree
+# Measure the real game with a copy of an existing save. The source is never written.
+const COPY="user://navigation-stress-copy.json"
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var args:=OS.get_cmdline_user_args()
+	if args.is_empty() or not FileAccess.file_exists(args[0]):
+		quit(1)
+		return
+	var file:=FileAccess.open(COPY,FileAccess.WRITE)
+	file.store_string(FileAccess.get_file_as_string(args[0]))
+	file.close()
+	var game=load("res://main.tscn").instantiate()
+	game.skip_menu=true
+	game.save_path=COPY
+	root.add_child(game)
+	await process_frame
+	if not args.has("--auto"): game.state.factory_enabled.fill(false)
+	game.state.sound=false
+	game.state.challenge.clear()
+	game.state.sealed=0.
+	if game.intro: game.enter_ship()
+	game.close_dialog()
+	game.space.rocks.expand_populations(24000)
+	await process_frame
+	var initial:Vector3=game.space.rocks.navigation.position
+	await create_timer(2.).timeout
+	var started:=Time.get_ticks_msec()
+	var first_frame:=Engine.get_frames_drawn()
+	await create_timer(5.).timeout
+	var elapsed:=float(Time.get_ticks_msec()-started)/1000.
+	var fps:=float(Engine.get_frames_drawn()-first_frame)/elapsed
+	assert(game.space.rocks.navigation.position.distance_to(initial)>1.)
+	print("Rendu réel : ",game.space.rocks.objects.size()," positions, moyenne ",roundf(fps)," images/s sur ",elapsed," s")
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche12-real-save.png"))
+	game.queue_free()
+	await process_frame
+	if FileAccess.file_exists(COPY): DirAccess.remove_absolute(COPY)
+	quit()

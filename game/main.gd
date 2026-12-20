@@ -15,7 +15,7 @@ const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
 const Atlas = preload("atlas_data.gd")
 const AtlasArt = preload("atlas_art.gd")
-const SAVE_PATH="user://arche-11.json"
+const SAVE_PATH="user://arche-12.json"
 var save_path := SAVE_PATH
 var skip_menu:=false
 var menu:Control
@@ -74,6 +74,7 @@ func _ready():
 	get_window().min_size = Vector2i(900,550)
 	state.load_game(save_path)
 	add_child(space)
+	space.rocks.restore_navigation(state.navigation_state)
 	add_child(score)
 	space.update_fabrication(state.construction,state.remaining,state.construction_total,0.)
 	if state.visual_layout is Array:
@@ -205,6 +206,7 @@ func enter_ship():
 func save():
 	if is_instance_valid(menu): return
 	state.visual_layout=space.rocks.save_layout()
+	state.navigation_state=space.rocks.navigation.encode()
 	if not state.save_game(save_path): announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
 
 func _notification(what):
@@ -494,15 +496,14 @@ func process_factory_launches():
 	for event in state.factory_events:
 		var kind:int=event.kind
 		var quantity:String=event.quantity
-		var animate:bool=space.launcher.shots.is_empty()
-		var entry:Dictionary=space.rocks.register_factory_batch(kind,quantity,animate)
-		if animate and not entry.is_empty(): space.launcher.fire(entry,state.sound)
+		space.rocks.register_factory_batch(kind,quantity)
 		var name_of_body:String=C.NAMES[kind]
 		if not state.atlas.has(name_of_body):
 			state.atlas.append(name_of_body)
 			notify_science("Découverte · "+name_of_body,note(name_of_body))
 	state.factory_events.clear()
-	save()
+	# Automatic batches are committed together by the periodic save. A large
+	# sky layout must not be serialized for every consecutive machine cycle.
 	if state.finished() and dialog!="win" and state.challenge.is_empty(): victory()
 
 func process_stellar_events():
@@ -903,7 +904,7 @@ func reset_universe():
 func settings():
 	if not state.challenge.is_empty(): return
 	var card = modal("settings","Réglages")
-	label(card,"MATIÈRE    /    Arche 0.11",40,113,780,41,19,MINT,true)
+	label(card,"MATIÈRE    /    Arche 0.12",40,113,780,41,19,MINT,true)
 	paragraph(card,"Glisse pour tourner ou utilise les flèches. Tab passe à la machine suivante. Clique sur un appareil pour t’en servir. Maintiens le clic sur Matière pour récolter. Échap ferme les écrans.",40,176,784,123,19,WHITE)
 	action(card,"Son   ·   "+("activé" if state.sound else "coupé"),40,317,369,57,toggle_sound)
 	action(card,"Plein écran / Fenêtre",439,317,386,57,toggle_screen)
@@ -1180,7 +1181,8 @@ func _process(dt):
 	if toast_time<=0 and notice.get_child_count(): clear(notice)
 	show_science()
 	save_time += dt
-	if save_time >= 5:
+	var save_interval:=15. if space.rocks.objects.size()>=10000 else 5.
+	if save_time >= save_interval:
 		save_time = 0
 		save()
 	refresh_time += dt

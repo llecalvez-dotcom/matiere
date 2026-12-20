@@ -36,6 +36,8 @@ var click_icons:Array[Node3D]=[]
 var auto_icons:Array[Node3D]=[]
 var factory_cells:Array[MeshInstance3D]=[]
 var factory_active:Array[bool]=[]
+var auto_mounts:Array[Node3D]=[]
+var auto_port_lights:Array[MeshInstance3D]=[]
 var main_light: DirectionalLight3D
 
 func _ready():
@@ -75,6 +77,7 @@ func _ready():
 	light.omni_range = 5.
 	light.light_energy = 0
 	hull()
+	build_auto_ports()
 	add_child(launcher)
 	for i in STATION_IDS: station(i)
 	for child in get_children():
@@ -309,7 +312,23 @@ func update_research_icons(click_rank:int,auto_rank:int):
 	for i in click_icons.size(): click_icons[i].visible=i<click_rank
 	for i in auto_icons.size(): auto_icons[i].visible=i<auto_rank
 
+func build_auto_ports():
+	for i in rocks.AUTO_PORT_COUNT:
+		var mount:=Node3D.new()
+		add_child(mount)
+		mount.position=rocks.port_position(i)-rocks.port_direction(i)*.19
+		mount.quaternion=Quaternion(Vector3.UP,rocks.port_direction(i))
+		hoop(mount,-.04,.135,.020,STEEL)
+		hoop(mount,.035,.114,.017,PAPER)
+		auto_port_lights.append(hoop(mount,.07,.084,.012,"#427a81"))
+		mount.hide()
+		auto_mounts.append(mount)
+
 func update_factories(ranks:Array,enabled:Array):
+	var installed:=false
+	for rank in ranks:
+		if rank>0: installed=true
+	for mount in auto_mounts: mount.visible=installed
 	for i in factory_cells.size():
 		factory_active[i]=enabled[i]
 		var color:=CYAN if enabled[i] else (GOLD if ranks[i]>0 else "#829399")
@@ -380,6 +399,7 @@ func hit(point:Vector2) -> int:
 func cinema(t:float):
 	prologue.visible = t>=0
 	rocks.visible = t<0
+	rocks.navigation_active=t<0
 	if t>=0 and not launcher.current.is_empty(): launcher.stop_fire()
 	if t<0:
 		light.light_energy = 0
@@ -425,6 +445,10 @@ func _process(dt):
 		m.rotor.position.y = .155+sin(clock*1.6+i)*.027
 		m.lit.material_override = material("#ffffff" if focus==i else (m.color if m.active else STEEL))
 		m.lamp.light_energy = (.13+.04*sin(clock*2.7))*energy+(.16 if i==focus else .0)
+	for i in auto_port_lights.size():
+		var intensity:float=rocks.port_activity[i]
+		auto_port_lights[i].material_override=material("#e2ffff" if intensity>.28 else CYAN if intensity>0. else "#427a81")
+		auto_port_lights[i].scale=Vector3.ONE*(1.+intensity*.15)
 	for i in factory_cells.size():
 		var energy:=1.+.22*sin(clock*5.+i*.65) if factory_active[i] else 1.
 		factory_cells[i].scale=Vector3.ONE*energy

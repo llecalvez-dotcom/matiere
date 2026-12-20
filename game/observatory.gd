@@ -67,6 +67,7 @@ func update():
 			catalogue.append(entry)
 	catalogue.sort_custom(func(a,b): return a.distance_m<b.distance_m)
 	if not selected.is_empty() and not catalogue.has(selected): selected={}
+	if not selected.is_empty() and not is_instance_valid(close_view): space.focus_observation(selected.direction)
 	if is_instance_valid(close_view) and not selected.is_empty() and int(selected.get("phase",0))!=shown_phase:
 		exit_close()
 		enter_close()

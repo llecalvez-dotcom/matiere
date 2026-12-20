@@ -8,7 +8,7 @@ const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
 const KNOWLEDGE = [1,1,2,2,2,3,3,4,4,5,5,6,6,7,7,8,8,10]
-const PATH = "user://arche-11.json"
+const PATH = "user://arche-12.json"
 const CLICK_REWARDS = [0,1,0,2,0,3,0,0,4,0,5,0,6,0,7,0,8,0]
 const AUTO_REWARDS = [5,0,15,0,15,0,25,30,0,25,0,30,0,35,0,40,0,50]
 const FIRST_INVITATION = 480.0
@@ -19,6 +19,7 @@ var produced := 0.0
 var level := 0
 var bodies := []
 var visual_layout:Variant=null
+var navigation_state:Dictionary={}
 var factory_ranks:Array=[]
 var factory_enabled:Array=[]
 var factory_orders:Array=[]
@@ -297,6 +298,7 @@ func reset_cycle() -> bool:
 	factory_events.clear()
 	factory_wallet=0.
 	visual_layout=[]
+	navigation_state={}
 	cycle_count = "0"
 	cycle_value = "0"
 	clicks.clear()
@@ -305,7 +307,7 @@ func reset_cycle() -> bool:
 
 func save_game(path := PATH) -> bool:
 	var state := {}
-	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","fast","sound","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet"]:
 		state[key] = get(key)
 	state["last_save"] = int(Time.get_unix_time_from_system())
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -319,7 +321,7 @@ func save_game(path := PATH) -> bool:
 func load_game(path := PATH):
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
-		for previous in ["user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
+		for previous in ["user://arche-11.json","user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
 			if FileAccess.file_exists(previous):
 				path=previous
 				break
@@ -341,6 +343,7 @@ func load_game(path := PATH):
 		solved[i] = int(solved[i])
 	batch = state.get("batch","1")
 	visual_layout=state.get("visual_layout",null)
+	navigation_state=state.get("navigation_state",{})
 	factory_ranks=state.get("factory_ranks",factory_ranks)
 	factory_enabled=state.get("factory_enabled",factory_enabled)
 	factory_orders=state.get("factory_orders",factory_orders)

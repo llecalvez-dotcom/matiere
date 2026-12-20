@@ -79,7 +79,7 @@ func run():
 		assert(is_equal_approx(entry.body.scale.x/entry.render_depth/entry.size_factor,entry.diameter_m/entry.distance_m))
 		for other in game.space.rocks.objects:
 			if other==entry: continue
-			assert(entry.direction.angle_to(other.direction)+.0001>=entry.angular_radius+other.angular_radius)
+			assert(entry.origin_direction.angle_to(other.origin_direction)+.0001>=entry.origin_radius+other.origin_radius)
 	assert(game.space.rocks.objects.size()==180)
 	game.save()
 	var saved=game.space.rocks.save_layout()
@@ -91,8 +91,8 @@ func run():
 	for i in saved.size():
 		var entry:Dictionary=game.space.rocks.objects[i]
 		var direction:Array=saved[i].direction
-		assert(entry.direction.is_equal_approx(Vector3(direction[0],direction[1],direction[2])))
-		assert(is_equal_approx(entry.distance_m,float(saved[i].distance)))
+		assert(entry.origin_direction.is_equal_approx(Vector3(direction[0],direction[1],direction[2])))
+		assert(is_equal_approx(entry.origin_distance,float(saved[i].distance)))
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
 	print("OK : menu, zoom optique, sélection, échelle et séparation angulaire de 180 corps")
 	quit()
