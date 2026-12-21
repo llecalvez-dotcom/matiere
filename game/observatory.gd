@@ -107,7 +107,7 @@ func update():
 		exit_close()
 		enter_close()
 		return
-	var children:Array=space.rocks.orbit_children(selected,true) if not selected.is_empty() else []
+	var children:Array=space.rocks.orbit_children(selected,false).slice(0,12) if not selected.is_empty() else []
 	if close_mode=="system" and is_instance_valid(close_view) and not close_view.same_children(children):
 		exit_close()
 		enter_close()
@@ -115,7 +115,7 @@ func update():
 	var system_count:int=space.rocks.system_stars().size()
 	system_button.disabled=system_count==0
 	system_button.text="Systèmes · %d" % system_count if system_count>0 else "Systèmes"
-	parent_button.visible=not selected.is_empty() and selected.get("system_orbit",false)
+	parent_button.visible=not selected.is_empty() and selected.get("orbit",false)
 	close_button.disabled=selected.is_empty()
 	close_button.text=("Corps seul" if close_mode=="system" else "Télescope") if is_instance_valid(close_view) else ("Voir les orbites" if not children.is_empty() else "Exploration 3D")
 	subtitle.text="Système reconstruit" if close_mode=="system" else "Arche  /  Télescope optique"
@@ -136,13 +136,13 @@ func update():
 	range_label.text="" if catalogue.is_empty() else "%s  —  %s" % [Astro.length_text(catalogue[0].distance_m),Astro.length_text(catalogue[-1].distance_m)]
 	if not selected.is_empty() and not children.is_empty():
 		evolution_label.text="%d corps en orbite" % children.size()
-	if not selected.is_empty() and selected.get("system_orbit",false):
+	if not selected.is_empty() and selected.get("orbit",false):
 		var days:float=space.rocks.orbit_period(selected)/86400.
 		details.text="Ø %s   ·   Orbite %s   ·   Période physique %.2f j" % [Astro.length_text(selected.diameter_m),Astro.length_text(selected.orbit_initial.length()/(1.-selected.orbit_eccentricity)),days]
 	ruler.queue_redraw()
 
 func select_parent():
-	if not selected.is_empty() and selected.get("system_orbit",false):
+	if not selected.is_empty() and selected.get("orbit",false):
 		var parent:Dictionary=selected.orbit_parent
 		select(parent)
 		if not is_instance_valid(close_view): enter_close()
@@ -181,7 +181,7 @@ func zoom_by(factor:float):
 		close_view.zoom(factor)
 		update()
 		return
-	var threshold:=4. if not selected.is_empty() and not space.rocks.orbit_children(selected,true).is_empty() else 8.
+	var threshold:=4. if not selected.is_empty() and not space.rocks.orbit_children(selected,false).slice(0,12).is_empty() else 8.
 	if not selected.is_empty() and space.observation_zoom*factor>=threshold:
 		enter_close()
 		return
@@ -202,7 +202,7 @@ func toggle_close():
 func enter_close(body_only:=false):
 	if selected.is_empty() or is_instance_valid(close_view): return
 	shown_phase=int(selected.get("phase",0))
-	var children:Array=space.rocks.orbit_children(selected,true)
+	var children:Array=space.rocks.orbit_children(selected,false).slice(0,12)
 	if not body_only and not children.is_empty():
 		close_mode="system"
 		close_view=preload("system_observation.gd").new()

@@ -1,11 +1,14 @@
 extends Node3D
-const CABIN_RADIUS=5.45
-const STATION_RADIUS=3.82
-const LAB_RADIUS=3.97
-const WALK_RADIUS=2.85
+const CABIN_RADIUS=3.25
+const POLE_OFFSET=4.35
+const POLE_HOME=Vector3(-4.35,0,0)
+const POLE_INDUSTRY=Vector3(4.35,0,0)
+const STATION_RADIUS=2.30
+const LAB_RADIUS=2.42
+const WALK_RADIUS=1.65
 const C = preload("campaign.gd")
 const STATION_IDS = [0,1,2,3,4,5,6]
-const ANGLES = [51.,102.,145.,-145.,-102.,-51.,180.]
+const ANGLES = [-45.,-105.,45.,0.,105.,180.,180.]
 const NAMES = ["MATIÈRE","COLLECTEUR","AUTOMATES","BIG BANG","ARCHIVES","FONDERIE","LABORATOIRE"]
 const PAPER = "e9e9e5"
 const SHELL = "d6d9d9"
@@ -33,7 +36,12 @@ var assembly := preload("assembly.gd").new()
 var launcher := preload("launcher.gd").new()
 var prologue := MeshInstance3D.new()
 var light := OmniLight3D.new()
-var player_position:=Vector3.ZERO
+var player_position:=POLE_HOME
+var industry_open:=false
+var industry_shell:Node3D
+var gate:MeshInstance3D
+var transit:Array=[]
+var travel_station:=-1
 var observing:=false
 var observation_zoom:=1.
 var yaw := 0.
@@ -228,27 +236,21 @@ func lip(r:float,y:float,h:float,depth:float,col:String,sign_y:float):
 	var node := part(self,st.commit(),Vector3.ZERO,col)
 	node.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-func hull():
-	# One continuous circular window, with opaque structural rings only at its edges.
-	drum(self,-1.62,CABIN_RADIUS,.22,"e2e4e0")
-	drum(self,1.9,CABIN_RADIUS,.18,PAPER)
-	lip(CABIN_RADIUS-.38,-1.51,.55,.38,PAPER,0.)
-	lip(CABIN_RADIUS-.34,-.954,.026,.29,STEEL,0.)
-	lip(CABIN_RADIUS-.38,1.15,.66,.38,PAPER,0.)
-	lip(CABIN_RADIUS-.34,1.109,.032,.29,STEEL,0.)
-	hoop(self,1.59,CABIN_RADIUS-.68,.042,"#f8fafc")
-	# The glass is a single 360-degree side mesh, without mullions or seams.
-	var glass_mesh:=CylinderMesh.new()
-	glass_mesh.top_radius=CABIN_RADIUS-.24
-	glass_mesh.bottom_radius=CABIN_RADIUS-.24
-	glass_mesh.height=2.08
-	glass_mesh.radial_segments=256
-	glass_mesh.cap_top=false
-	glass_mesh.cap_bottom=false
+func pole_shell(center:Vector3)->Node3D:
+	var root:=Node3D.new()
+	add_child(root)
+	root.position=center
+	drum(root,-1.62,CABIN_RADIUS,.22,"e2e4e0")
+	drum(root,1.9,CABIN_RADIUS,.18,PAPER)
+	# A single seamless spherical panoramic shell, interrupted only by the connecting corridor.
+	var glass_mesh:=SphereMesh.new()
+	glass_mesh.radius=CABIN_RADIUS
+	glass_mesh.height=3.5
+	glass_mesh.radial_segments=128
+	glass_mesh.rings=32
 	var glass:=MeshInstance3D.new()
-	glass.name="PanoramicWindow"
 	glass.mesh=glass_mesh
-	glass.position.y=.095
+	glass.name="PanoramicWindow"
 	var transparent:=StandardMaterial3D.new()
 	transparent.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	transparent.albedo_color=Color(.82,.93,.95,.018)
@@ -256,16 +258,37 @@ func hull():
 	transparent.cull_mode=BaseMaterial3D.CULL_DISABLED
 	glass.material_override=transparent
 	glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(glass)
-	# Flush concentric floor inlays define the open circulation area.
-	hoop(self,-1.505,3.05,.012,"c5cdcb")
-	hoop(self,-1.502,4.76,.009,"d0d5d1")
+	root.add_child(glass)
+	hoop(root,-1.43,CABIN_RADIUS-.10,.095,PAPER)
+	hoop(root,1.57,CABIN_RADIUS-.10,.095,PAPER)
+	hoop(root,-1.50,1.85,.012,"c5cdcb")
+	lamp(root,Vector3(0,1.15,0),"fffdfa",.8,5.)
+	return root
+
+func hull():
+	pole_shell(POLE_HOME)
+	industry_shell=pole_shell(POLE_INDUSTRY)
+	box(self,Vector3(0,-1.62,0),Vector3(3.2,.22,2.4),PAPER,.04)
+	box(self,Vector3(0,1.9,0),Vector3(3.2,.18,2.4),PAPER,.04)
+	for z in [-1.12,1.12]:
+		box(self,Vector3(0,-1.42,z),Vector3(3.2,.14,.12),STEEL,.03)
+	gate=box(self,Vector3(1.35,0,0),Vector3(.12,3.0,2.2),"56696e",.06)
+	print_on(gate,Vector3(-.09,.22,0),"PÔLE INDUSTRIEL",.075,"ffffff").rotation.y=-PI*.5
+	gate.visible=true
+
+func station_pole(id:int)->Vector3:
+	return POLE_INDUSTRY if id in [2,4,5] else (Vector3.ZERO if id==3 else POLE_HOME)
+
+func position_station(id:int,base:Node3D):
+	base.position+=station_pole(id)
+	if id==3: base.position=Vector3(0,0,-.85)
 
 func station(i:int):
 	if i==6:
 		build_laboratory()
 		return
 	var base = pivot(self,ANGLES[i],STATION_RADIUS)
+	position_station(i,base)
 	var accent := CYAN
 	if i==3:
 		accent="#d24c40"
@@ -399,6 +422,7 @@ func blueprint(parent:Node3D,center:Vector3,angle:float,title:String,kind:int)->
 
 func build_laboratory():
 	var base=pivot(self,ANGLES[6],LAB_RADIUS)
+	position_station(6,base)
 	# Worktop with steel legs and integral drawers, angled to face the pilot.
 	box(base,Vector3(0,-.76,.10),Vector3(1.48,.10,.73),PAPER,.035)
 	for x in [-.60,.60]:
@@ -519,6 +543,9 @@ func advance_station_animations(dt:float):
 	for id in completed: station_animations.erase(id)
 
 func update_unlocks(state):
+	industry_open=state.researched.has("pole:industry")
+	gate.visible=not industry_open
+	industry_shell.visible=industry_open
 	if ghost_material==null:
 		ghost_material=StandardMaterial3D.new()
 		ghost_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -528,7 +555,7 @@ func update_unlocks(state):
 		var id:int=pair[0]
 		var known:bool=state.known_collector>0 if id==1 else state.researched.has(pair[1])
 		var base:Node3D=machines[id].base
-		base.visible=known and not station_animations.has(id)
+		base.visible=known and not station_animations.has(id) and (id==1 or industry_open)
 		var ghost:bool=known and not state.built.has(pair[1])
 		if station_ghosts.get(id,null)!=ghost:
 			station_ghosts[id]=ghost
@@ -596,10 +623,44 @@ func walk(input:Vector2,dt:float):
 	if observing or input.is_zero_approx(): return
 	var heading:=Basis(Vector3.UP,-deg_to_rad(yaw))
 	var movement:=heading*Vector3(input.x,0.,input.y).limit_length(1.)*2.15*dt
-	player_position=(player_position+movement).limit_length(WALK_RADIUS)
+	transit.clear()
+	travel_station=-1
+	var next:=player_position+movement
+	if can_stand(next): player_position=next
 	target=null
 	update_camera()
 
+func can_stand(point:Vector3)->bool:
+	if point.distance_to(POLE_HOME)<=WALK_RADIUS: return true
+	if industry_open and point.distance_to(POLE_INDUSTRY)<=WALK_RADIUS: return true
+	return absf(point.z)<=.89 and point.x>=-POLE_OFFSET and point.x<=(POLE_OFFSET if industry_open else 1.05)
+
+func limit_position(point:Vector3)->Vector3:
+	return point if can_stand(point) else POLE_HOME
+
+func travel_to(id:int):
+	if not machines.has(id) or not machines[id].base.visible: return
+	var center:=station_pole(id)
+	var destination:Vector3=center
+	if id!=3:
+		destination=center+(machines[id].base.position-center).normalized()*1.25
+	else: destination=Vector3(0,0,.65)
+	transit.clear()
+	var current_center:=POLE_HOME if player_position.x<0 else POLE_INDUSTRY
+	if current_center!=center or player_position.distance_to(center)>WALK_RADIUS:
+		transit.append(Vector3(player_position.x,0,0))
+		transit.append(Vector3(center.x,0,0))
+	transit.append(destination)
+	travel_station=id
+	face_station(id)
+
+func advance_transit(dt:float):
+	if transit.is_empty() or observing: return
+	var goal:Vector3=transit[0]
+	player_position=player_position.move_toward(goal,5.5*dt)
+	if player_position.distance_to(goal)<.03:
+		transit.pop_front()
+		if transit.is_empty() and travel_station>=0: face_station(travel_station)
 func turn(dx:float,dy:float):
 	target = null
 	yaw = wrapf(yaw+dx,-180.,180.)
@@ -632,15 +693,19 @@ func station_heading(id:int)->float:
 func face_station(id:int):
 	target=station_heading(id)
 
+func face_launch():
+	var direction:Vector3=launcher.MUZZLE-player_position
+	target=rad_to_deg(atan2(direction.x,-direction.z))
+
 func hit(point:Vector2) -> int:
 	# Projection through a fixed logical canvas. Intersect each console's local volume.
 	var xy := (point-Vector2(720,440))*tan(deg_to_rad(camera.fov*.5))/440.
 	var ray := camera.basis*Vector3(xy.x,-xy.y,-1.)
-	var lab_id:=lab_hit(ray)
+	var lab_id:=lab_hit(ray) if player_position.distance_to(POLE_HOME)<3.3 else -1
 	var best_distance:float=machines[6].base.position.distance_squared_to(camera.position) if lab_id>=0 else INF
 	var best_id:=lab_id
 	for i in STATION_IDS:
-		if i==6 or not machines[i].base.visible: continue
+		if i==6 or not machines[i].base.visible or machines[i].base.position.distance_to(camera.position)>3.6: continue
 		var base:Node3D=machines[i].base
 		var origin:=base.to_local(camera.position)
 		var local:=base.basis.inverse()*ray
@@ -677,6 +742,7 @@ func explode():
 	face_station(-1)
 
 func _process(dt):
+	advance_transit(dt)
 	advance_station_animations(dt)
 	clock += dt
 	var fabrication_in_view := assembly.kind>=0 and absf(wrapf(yaw-station_heading(5),-180.,180.))<20.

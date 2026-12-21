@@ -21,13 +21,15 @@ void vertex(){
 	vec3 center=anchor;
 	float scale_ratio=1.;
 	float current_distance=physical;
-	if(physical<=100000. || (UV.y<=2. && motion_time>0.)){
+	if(physical<=100000. || (UV.y<=6. && motion_time>0.)){
 		vec3 relative=anchor/old_depth*physical-ship_offset;
-		if(UV.y<=2.){
+		if(UV.y<=6.){
 			float angle=UV2.x*2.399963+UV.y*.71;
 			float speed=UV.y==0.? .10+mod(UV2.x,7.)*.035 : .7+mod(UV2.x,11.)*.25;
+			if(UV.y==3.) speed=600.+mod(UV2.x,11.)*110.;
+			if(UV.y>=4.) speed=6000.+mod(UV2.x,11.)*3100.;
 			vec3 velocity=normalize(vec3(cos(angle),sin(angle*.73)*.35,sin(angle)))*speed;
-			relative+=velocity*max(0.,motion_time-max(motion_epoch,UV2.y));
+			relative+=velocity*max(0.,motion_time-max(motion_epoch,UV2.y))*(UV.y==0.?1.:UV.y==1.?30.:UV.y==2.?120.:UV.y==3.?1000.:10000.);
 		}
 		float distance=max(.25,length(relative));
 		float depth=depth_for(distance);

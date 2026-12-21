@@ -34,16 +34,34 @@ func run():
 	var sun:Dictionary=rocks.launch(9,false)
 	for kind in [3,4,5,6,9]: game.state.record_launch(kind,"1")
 	var original_count:int=rocks.objects.size()
-	rocks.form_planetary_systems()
+	# Deliberately prepare physically bound initial conditions for the test.
+	# Gameplay never moves a planet to a parent automatically.
+	for pair in [[rocky,Astro.AU*.5],[neptune,Astro.AU*1.3],[giant,Astro.AU*3.]]:
+		var body:Dictionary=pair[0]
+		var radius:float=pair[1]
+		var position:Vector3=rocks.physical_position(sun)+Vector3(radius,0,0)
+		body.origin_distance=position.length()
+		body.origin_direction=position.normalized()
+		body.motion_start=rocks.navigation.time
+		body.gravity_offset=Vector3.ZERO
+		body.gravity_velocity=Vector3.ZERO
+		body.velocity=sun.velocity+Vector3(0,0,sqrt(Physics.G*rocks.representative_mass(sun)/radius))
+		rocks.attempt_orbit(body)
+	var moon_position:Vector3=rocks.physical_position(rocky)+Vector3(0,0,1.2e8)
+	moon.origin_distance=moon_position.length()
+	moon.origin_direction=moon_position.normalized()
+	moon.motion_start=rocks.navigation.time
+	moon.velocity=rocky.velocity+Vector3(sqrt(Physics.G*rocks.representative_mass(rocky)/1.2e8),0,0)
+	rocks.attempt_orbit(moon)
 	assert(rocks.objects.size()==original_count)
 	assert(rocks.system_stars().size()==1)
-	var planets:Array=rocks.orbit_children(sun,true)
+	var planets:Array=rocks.orbit_children(sun,false)
 	assert(planets.size()==3)
-	assert(rocks.orbit_children(rocky,true).size()==1 and moon.orbit_parent==rocky)
+	assert(rocks.orbit_children(rocky,false).size()==1 and moon.orbit_parent==rocky)
 	var previous_orbit:=0.
 	var previous_body:Dictionary={}
 	for planet in planets:
-		assert(planet.system_orbit and planet.orbit_parent==sun)
+		assert(planet.orbit and planet.orbit_parent==sun)
 		var radius:float=planet.orbit_initial.length()/(1.-planet.orbit_eccentricity)
 		assert(radius>previous_orbit and is_equal_approx(rocks.orbit_period(planet),Physics.period(radius,planet.orbit_mu)))
 		if not previous_body.is_empty():
@@ -82,7 +100,7 @@ func run():
 	save.load_game(SAVE)
 	var managed_records:=0
 	for record in save.visual_layout:
-		if record.orbital.get("system",false): managed_records+=1
+		if not record.orbital.is_empty(): managed_records+=1
 	assert(managed_records==4)
 	game.queue_free()
 	await process_frame
@@ -93,7 +111,7 @@ func run():
 	await process_frame
 	assert(restored.space.rocks.system_stars().size()==1)
 	var restored_sun:Dictionary=restored.space.rocks.system_stars()[0]
-	assert(restored.space.rocks.orbit_children(restored_sun,true).size()==3)
+	assert(restored.space.rocks.orbit_children(restored_sun,false).size()==3)
 	assert(restored.state.sent=="5")
 	restored.queue_free()
 	await process_frame

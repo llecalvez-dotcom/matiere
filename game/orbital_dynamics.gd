@@ -25,6 +25,8 @@ static func gravitational_acceleration(m:float,relative:Vector3)->Vector3:
 static func velocity(kind:int,slot:int)->Vector3:
 	var angle:=float(slot)*2.399963+kind*.71
 	var speed:=.10+float(posmod(slot,7))*.035 if kind==0 else .7+float(posmod(slot,11))*.25
+	if kind==3: speed=600.+float(posmod(slot,11))*110.
+	if kind in [4,5,6]: speed=6000.+float(posmod(slot,11))*3100.
 	return Vector3(cos(angle),sin(angle*.73)*.35,sin(angle)).normalized()*speed
 
 static func bound_position(parent:Vector3,initial:Vector3,axis:Vector3,mu:float,elapsed:float)->Vector3:

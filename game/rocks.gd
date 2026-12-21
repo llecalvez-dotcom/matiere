@@ -281,7 +281,7 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 	entry.render_id=render_serial
 	render_serial+=1
 	entry.anchor=direction*distance_m
-	entry.motion_start=float(saved.get("motion_start",navigation.time))
+	entry.motion_start=float(saved.get("motion_start",navigation.time)) if saved.get("free_model",false) or kind<2 or kind>6 else navigation.time
 	entry.velocity=Physics.velocity(kind,slot)
 	entry.gravity_offset=Vector3.ZERO
 	entry.gravity_velocity=Vector3.ZERO
@@ -309,7 +309,6 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 	catalogue_revision+=1
 	if distance_m<120.: collision_entries.append(entry)
 	if not faint: detailed_sky.append(entry)
-	if gravity_active and not saved.get("sky",false): try_system_deployment(entry)
 	if gravity_active and not faint: attempt_orbit(entry)
 	update_projection(entry,true)
 	if Stellar.is_star(kind):
@@ -417,6 +416,9 @@ var system_tick:=0.
 var managed_children:Dictionary={}
 var system_signature:=""
 var system_pending:=true
+var gravity_paths:MeshInstance3D
+var gravity_path_tick:=0.
+var capture_cursor:=0
 var gravity_parents:Array=[]
 var gravity_parent_counts:Dictionary={}
 var orbit_counts:Dictionary={}
@@ -752,7 +754,7 @@ func cache_layout_record(entry:Dictionary):
 	entry.layout_record={"interaction":interaction,"kind":entry.kind,"quantity":entry.quantity,"slot":entry.slot,
 		"sky":true,"visual_factor":entry.size_factor,"factory":entry.get("factory",false),
 		"population_sample":entry.get("population_sample",false),"expanded":entry.get("expanded",false),
-		"motion_start":entry.motion_start,"orbital":orbital,"stellar_age":entry.get("stellar_age",0.),"distance":entry.origin_distance,
+		"motion_start":entry.motion_start,"free_model":true,"orbital":orbital,"stellar_age":entry.get("stellar_age",0.),"distance":entry.origin_distance,
 		"direction":[entry.origin_direction.x,entry.origin_direction.y,entry.origin_direction.z]}
 
 func save_layout()->Array:
@@ -804,7 +806,8 @@ func port_direction(index:int)->Vector3:
 func port_position(index:int)->Vector3:
 	var direction:=port_direction(index)
 	var height:=(-1.12 if index%2==0 else 1.24) if index<8 else direction.y*2.7
-	return Vector3(direction.x*5.82,height,direction.z*5.82)
+	var center:=Vector3(-4.35 if index<6 else 4.35,0,0)
+	return center+Vector3(direction.x*3.35,height,direction.z*3.35)
 
 func take_port()->int:
 	var index:=next_release_port
@@ -943,6 +946,7 @@ func update_auto_traffic(dt:float):
 	for packet in finished_packets: auto_packets.erase(packet)
 
 func clear_all():
+	if is_instance_valid(gravity_paths): gravity_paths.mesh.clear_surfaces()
 	gravity_tree.rebuild([])
 	cosmic_tree.rebuild([])
 	gravity_samples.clear()
@@ -1000,7 +1004,6 @@ func enable_physics(inertia:bool,gravity:bool,kepler:=false,angular:=false,radia
 		faint_dirty=true
 	if gravity and not gravity_active:
 		gravity_active=true
-		form_planetary_systems()
 		# When this law is unlocked, initialise a small population from each class.
 		# Thousands of unresolved representatives keep inexpensive free trajectories.
 		for entry in objects:
@@ -1032,164 +1035,9 @@ func system_stars()->Array:
 	var result:Array=[]
 	for parent in gravity_parents:
 		if not Stellar.is_star(parent.kind) or not parent.settled: continue
-		if not orbit_children(parent,true).is_empty(): result.append(parent)
+		if not orbit_children(parent,false).is_empty(): result.append(parent)
 	result.sort_custom(func(a,b): return a.slot*4+a.kind<b.slot*4+b.kind)
 	return result
-
-func system_candidates()->Array:
-	var stars:Array=[]
-	for parent in gravity_parents:
-		if Stellar.is_star(parent.kind) and parent.settled: stars.append(parent)
-	stars.sort_custom(func(a,b): return a.slot*4+a.kind<b.slot*4+b.kind)
-	var sampled:Array=[]
-	var per_class:Dictionary={}
-	for star in stars:
-		if sampled.size()>=MAX_PLANETARY_SYSTEMS: break
-		if int(per_class.get(star.kind,0))>=MAX_STARS_PER_CLASS: continue
-		per_class[star.kind]=int(per_class.get(star.kind,0))+1
-		sampled.append(star)
-	return sampled
-
-func planetary_plane(parent:Dictionary)->Vector3:
-	if parent.get("system_orbit",false): return parent.orbit_axis
-	return Vector3(.20*sin(parent.slot*1.1+parent.kind),1.,.24*cos(parent.slot*.7+parent.kind)).normalized()
-
-func star_radius(parent:Dictionary,index:int)->float:
-	var scale:=pow(representative_mass(parent)/1.98847e30,1./3.)
-	return maxf(parent.diameter_m*8.,Astro.AU*.55*scale)*pow(2.15,index)
-
-func moon_radius(parent:Dictionary,index:int)->float:
-	var radius:float=parent.diameter_m*.5
-	var desired:=radius*(16.+index*15.)
-	if parent.get("system_orbit",false) and Stellar.is_star(parent.orbit_parent.kind):
-		var hill:=Physics.hill_radius(parent.orbit_initial.length(),representative_mass(parent),representative_mass(parent.orbit_parent))
-		var limit:=hill*.30
-		if limit<radius*(7.+index*6.): return 0.
-		desired=minf(desired,limit/(1.15 if index==0 else 1.))
-	return desired
-
-func choose_system_parent(entry:Dictionary)->Dictionary:
-	var candidates:Array=[]
-	if entry.kind in [4,5,6]: candidates=system_candidates()
-	elif entry.kind==3:
-		for parent in gravity_parents:
-			if parent.kind in [4,5,6] and parent.settled and parent.get("system_orbit",false): candidates.append(parent)
-	else: return {}
-	var best:Dictionary={}
-	var best_priority:=-100
-	for parent in candidates:
-		var children:=orbit_children(parent,true,false)
-		var limit:=MAX_MOONS_PER_PLANET if entry.kind==3 else MAX_PLANETS_PER_STAR
-		if children.size()>=limit: continue
-		var priority:=-children.size() if entry.kind==3 else (children.size() if children.size()<3 else -1)
-		if priority<=best_priority: continue
-		if entry.kind==3:
-			var radius:=moon_radius(parent,children.size())
-			if radius<=0.: continue
-			if not children.is_empty() and radius<children[-1].orbit_initial.length()/(1.-children[-1].orbit_eccentricity)*1.5: continue
-		else:
-			var same_family:=0
-			for child in children:
-				if child.kind==entry.kind: same_family+=1
-			if same_family>0 and children.size()<3: continue
-		best=parent
-		best_priority=priority
-	return best
-
-func try_system_deployment(entry:Dictionary)->bool:
-	if not gravity_active or entry.get("system_orbit",false) or not entry.kind in [3,4,5,6]: return false
-	var parent:=choose_system_parent(entry)
-	return assign_system_orbit(entry,parent) if not parent.is_empty() else false
-
-func assign_system_orbit(entry:Dictionary,parent:Dictionary)->bool:
-	var children:=orbit_children(parent,true,false)
-	var moon:bool=entry.kind==3
-	var index:=children.size()
-	var limit:=MAX_MOONS_PER_PLANET if moon else MAX_PLANETS_PER_STAR
-	if index>=limit: return false
-	var radius:=moon_radius(parent,index) if moon else star_radius(parent,index)
-	if radius<=0.: return false
-	var eccentricity:=.015+float(posmod(entry.slot,5))*.012 if kepler_active else 0.
-	if not moon and not children.is_empty():
-		var previous:Dictionary=children[-1]
-		var previous_a:float=previous.orbit_initial.length()/(1.-previous.orbit_eccentricity)
-		# Four mutual Hill radii between the radial extrema: conservative
-		# separation for the nearly coplanar, low-eccentricity systems we construct.
-		var twice_hill_ratio:=2.*pow((representative_mass(previous)+representative_mass(entry))/(3.*representative_mass(parent)),1./3.)
-		var denominator:=1.-eccentricity-twice_hill_ratio
-		if denominator<=0.: return false
-		radius=maxf(radius,previous_a*(1.+previous.orbit_eccentricity+twice_hill_ratio)/denominator*1.03)
-	var axis:=planetary_plane(parent)
-	var radial:=axis.cross(Vector3.RIGHT).normalized()
-	if radial.length_squared()<.01: radial=axis.cross(Vector3.FORWARD).normalized()
-	var phase:=float(posmod(entry.slot*7+entry.kind*3,31))*TAU/31.
-	var initial:=radial.rotated(axis,phase)*radius*(1.-eccentricity)
-	var mass:=representative_mass(parent)
-	# Check the actual Keplerian initial conditions, rather than snapping to
-	# arbitrary radii. For moons the 30% Hill limit keeps prograde tracks inside
-	# the region dominated by the planet; successive planetary radii are spaced.
-	var speed:=sqrt(Physics.G*mass*(1.+eccentricity)/initial.length())
-	if Physics.specific_energy(mass,initial.length(),speed)>=0.: return false
-	if entry.get("orbit",false):
-		orbits.erase(entry)
-		orbit_counts[entry.kind]=maxi(0,int(orbit_counts.get(entry.kind,0))-1)
-	if entry.get("gravity_tracked",false):
-		gravity_targets.erase(entry)
-		entry.gravity_tracked=false
-	entry.gravity_offset=Vector3.ZERO
-	entry.gravity_velocity=Vector3.ZERO
-	entry.orbit=true
-	entry.system_orbit=true
-	entry.escaping=false
-	entry.orbit_parent=parent
-	entry.orbit_initial=initial
-	entry.orbit_axis=axis
-	entry.orbit_mu=Physics.G*mass
-	entry.orbit_start=navigation.time
-	entry.orbit_eccentricity=eccentricity
-	var outer:=moon_radius(parent,MAX_MOONS_PER_PLANET-1) if moon else star_radius(parent,MAX_PLANETS_PER_STAR-1)
-	entry.orbit_time_scale=maxf(86400.,Physics.period(maxf(radius,outer) if moon else outer,entry.orbit_mu)/(18. if moon else 48.))
-	parent["has_orbiters"]=true
-	register_system_child(entry)
-	orbits.append(entry)
-	orbit_counts[entry.kind]=int(orbit_counts.get(entry.kind,0))+1
-	if entry.get("faint",false): promote_detail(entry)
-	cache_layout_record(entry)
-	catalogue_revision+=1
-	return true
-
-func form_planetary_systems():
-	if not gravity_active: return
-	# The roster is limited to already launched representatives. No moons or
-	# planets are fabricated by this process and every original quantity remains.
-	var stars:=system_candidates()
-	if stars.is_empty(): return
-	var signature_parts:=PackedStringArray()
-	for parent in gravity_parents:
-		if parent.settled and parent.kind>=3 and parent.kind<=10: signature_parts.append(str(parent.render_id))
-	var signature:=",".join(signature_parts)
-	if not system_pending and signature==system_signature: return
-	system_signature=signature
-	system_pending=false
-	var pools:Dictionary={3:[],4:[],5:[],6:[]}
-	for entry in gravity_parents:
-		if pools.has(entry.kind) and entry.settled and not entry.get("system_orbit",false): pools[entry.kind].append(entry)
-	# Round-robin across families, so rocky bodies do not fill all the systems
-	# before giant planets and satellites have a chance to join.
-	var budget:=12
-	for round_index in 32:
-		var attempted:=false
-		for family in [4,5,6,3]:
-			if budget<=0:
-				system_pending=true
-				return
-			var candidates:Array=pools[family]
-			if round_index>=candidates.size(): continue
-			attempted=true
-			if try_system_deployment(candidates[round_index]):
-				budget-=1
-				system_pending=true
-		if not attempted: break
 
 func update_system_masses():
 	# Approximate slow stellar mass loss as adiabatic orbit expansion (a*M
@@ -1207,13 +1055,16 @@ func update_system_masses():
 		entry.orbit_start=navigation.time-fraction*orbit_period(entry)/orbit_clock(entry)
 		cache_layout_record(entry)
 
+func motion_clock(kind:int)->float:
+	return [1.,30.,120.,1000.,10000.,10000.,10000.][clampi(kind,0,6)]
+
 func free_position(entry:Dictionary)->Vector3:
 	var base:Vector3=entry.origin_direction*entry.origin_distance
-	if not inertia_active or entry.kind>2: return base
-	return base+entry.velocity*maxf(0.,navigation.time-maxf(motion_epoch,entry.motion_start))
+	if not inertia_active or entry.kind>6: return base
+	return base+entry.velocity*maxf(0.,navigation.time-maxf(motion_epoch,entry.motion_start))*motion_clock(entry.kind)
 
 func attempt_orbit(entry:Dictionary):
-	if not gravity_active or orbits.size()>=168 or entry.kind>6 or int(orbit_counts.get(entry.kind,0))>=24 or entry.get("orbit",false) or entry.get("escaping",false) or entry.get("gravity_tracked",false): return
+	if not gravity_active or orbits.size()>=168 or entry.kind>6 or int(orbit_counts.get(entry.kind,0))>=24 or entry.get("orbit",false) or entry.get("escaping",false): return
 	for parent in gravity_parents:
 		if not parent.settled or parent.kind<=entry.kind: continue
 		if entry.kind==3 and parent.kind not in [4,5,6]: continue
@@ -1221,26 +1072,36 @@ func attempt_orbit(entry:Dictionary):
 		if entry.kind<=2 and parent.kind in [3]: continue
 		var mass:float=representative_mass(parent)
 		if mass<Physics.mass(entry.kind,entry.diameter_m)*10.: continue
-		var relative:Vector3=free_position(entry)-physical_position(parent)
+		var relative:Vector3=physical_position(entry)-physical_position(parent)
 		var radius:=relative.length()
-		var maximum_radius:float=parent.diameter_m*(50. if parent.kind<=2 else 1000.)
+		var maximum_radius:float=50.*Astro.AU if Stellar.is_star(parent.kind) else parent.diameter_m*(50. if parent.kind<=2 else 1000.)
 		if radius<(parent.diameter_m+entry.diameter_m)*.65 or radius>maximum_radius: continue
-		# Assign an initial tangential velocity at deployment. Positive specific
-		# energy means an escaping trajectory, so keep that body in free flight.
-		var ratio:=1.+.55*float(posmod(entry.slot,7))/6.
-		var initial_speed:=Physics.circular_speed(mass,radius)*ratio
-		if Physics.specific_energy(mass,radius,initial_speed)>=0.:
-			entry.escaping=true
-			return
-		var axis:=relative.normalized().cross(Vector3.UP)
-		if axis.length()<.05: axis=relative.normalized().cross(Vector3.RIGHT)
+		# Derive osculating elements from the body's existing physical velocity.
+		var velocity:Vector3=entry.velocity+entry.gravity_velocity-parent.velocity-parent.gravity_velocity
+		var mu:float=Physics.G*mass
+		var energy:=Physics.specific_energy(mass,radius,velocity.length())
+		if energy>=0.: continue
+		var h:=relative.cross(velocity)
+		if h.length_squared()<.001: continue
+		var eccentric_vector:=velocity.cross(h)/mu-relative.normalized()
+		var eccentricity:=eccentric_vector.length()
+		var semi_major:float=-mu/(2.*energy)
+		if eccentricity>=.95 or semi_major*(1.-eccentricity)<(parent.diameter_m+entry.diameter_m)*.65: continue
+		var axis:=h.normalized()
+		var radial:=eccentric_vector.normalized() if eccentricity>.0001 else relative.normalized()
+		var tangent:=axis.cross(radial)
+		var anomaly:=atan2(relative.dot(tangent)/(semi_major*sqrt(1.-eccentricity*eccentricity)),relative.dot(radial)/semi_major+eccentricity)
+		var mean:=anomaly-eccentricity*sin(anomaly)
+		entry.gravity_offset=Vector3.ZERO
+		entry.gravity_velocity=Vector3.ZERO
 		entry.orbit=true
 		entry.orbit_parent=parent
-		entry.orbit_initial=relative
-		entry.orbit_axis=axis.normalized()
-		entry.orbit_mu=Physics.G*mass
-		entry.orbit_start=navigation.time
-		entry.orbit_eccentricity=ratio*ratio-1. if kepler_active else 0.
+		entry.orbit_initial=radial*semi_major*(1.-eccentricity)
+		entry.orbit_axis=axis
+		entry.orbit_mu=mu
+		entry.orbit_eccentricity=eccentricity
+		entry.orbit_time_scale=8640000. if Stellar.is_star(parent.kind) else (86400. if parent.kind>=4 else 30.)
+		entry.orbit_start=navigation.time-mean/sqrt(mu/pow(semi_major,3.))/entry.orbit_time_scale
 		parent["has_orbiters"]=true
 		orbits.append(entry)
 		orbit_counts[entry.kind]=int(orbit_counts.get(entry.kind,0))+1
@@ -1390,8 +1251,12 @@ func advance_gravity(dt:float):
 	system_tick+=dt
 	if system_tick>=2.:
 		system_tick=0.
-		form_planetary_systems()
 		update_system_masses()
+		if not gravity_targets.is_empty():
+			for i in mini(12,gravity_targets.size()):
+				capture_cursor=posmod(capture_cursor,gravity_targets.size())
+				attempt_orbit(gravity_targets[capture_cursor])
+				capture_cursor+=1
 	gravity_tick+=dt
 	if gravity_tick>=FIELD_INTERVAL or gravity_tree.source_count==0:
 		gravity_field_time+=gravity_tick
@@ -1409,7 +1274,7 @@ func advance_gravity(dt:float):
 		entry.gravity_last_time=navigation.time
 		if elapsed<=0.: continue
 		var base:=reference_position(entry)
-		var step:=elapsed*(1e12 if entry.kind>=15 else 1.)
+		var step:=elapsed*(1e12 if entry.kind>=15 else (motion_clock(entry.kind) if entry.kind<=6 else 1.))
 		if entry.get("orbit",false):
 			var scale:=86400. if entry.orbit_parent.kind>=4 else 30.
 			step*=scale
@@ -1429,51 +1294,55 @@ func advance_gravity(dt:float):
 			cache_layout_record(entry)
 		gravity_updates+=1
 
-func update_comet_tail(entry:Dictionary):
-	if not radiation_active or entry.kind!=2 or not entry.settled: return
-	var source:Dictionary=entry.get("comet_source",{})
-	if source.is_empty() and navigation.time>=float(entry.get("comet_check",0.)):
-		entry.comet_check=navigation.time+4.
-		var nearest:float=5.*Astro.AU
-		for parent in gravity_parents:
-			if parent.kind<7 or not parent.settled: continue
-			var d:float=physical_position(parent).distance_to(physical_position(entry))
-			if d<nearest:
-				nearest=d
-				source=parent
-		entry.comet_source=source
-	if source.is_empty(): return
-	if not is_instance_valid(entry.get("comet_tail")):
-		if comet_tail_mesh==null:
-			comet_tail_mesh=CylinderMesh.new()
-			comet_tail_mesh.height=1.
-			comet_tail_mesh.top_radius=.16
-			comet_tail_mesh.bottom_radius=.015
-			comet_tail_mesh.radial_segments=12
-			comet_tail_mesh.rings=2
-			comet_tail_material=ShaderMaterial.new()
-			comet_tail_material.shader=preload("comet_dust.gdshader")
-		var tail:=MeshInstance3D.new()
-		tail.mesh=comet_tail_mesh
-		tail.material_override=comet_tail_material
-		tail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(tail)
-		entry.comet_tail=tail
-	var direction:Vector3=navigation.world_to_ship((physical_position(entry)-physical_position(source)).normalized())
-	# Show the inner, resolved portion of the dust tail, directed away from the star.
-	var length:float=entry.scale*entry.size_factor*5.
-	entry.comet_tail.position=entry.body.position+direction*length*.5
-	entry.comet_tail.quaternion=Quaternion(Vector3.UP,direction)
-	entry.comet_tail.scale=Vector3.ONE*length
 
 func render_position(entry:Dictionary)->Vector3:
 	# Correct apparent parallax in logarithmically compressed astronomical space.
 	return entry.direction*entry.render_depth+viewer_offset*(1.-minf(1.,entry.render_depth/maxf(.25,entry.distance_m)))
 
+func update_gravity_paths(dt:float):
+	if not gravity_active or not is_visible_in_tree(): return
+	gravity_path_tick+=dt
+	if gravity_path_tick<.25: return
+	gravity_path_tick=0.
+	if not is_instance_valid(gravity_paths):
+		gravity_paths=MeshInstance3D.new()
+		gravity_paths.mesh=ImmediateMesh.new()
+		gravity_paths.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material:=StandardMaterial3D.new()
+		material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color=Color(.26,.65,.70,.27)
+		material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		gravity_paths.material_override=material
+		add_child(gravity_paths)
+	var mesh:ImmediateMesh=gravity_paths.mesh
+	mesh.clear_surfaces()
+	var count:=0
+	var visible_orbits:=orbits.duplicate()
+	visible_orbits.sort_custom(func(a,b): return a.kind>b.kind)
+	for body in visible_orbits:
+		if not body.settled: continue
+		var parent:Dictionary=body.orbit_parent
+		var center:=physical_position(parent)
+		var radial:Vector3=body.orbit_initial.normalized()
+		var tangent:Vector3=body.orbit_axis.cross(radial).normalized()
+		var e:float=body.orbit_eccentricity
+		var a:float=body.orbit_initial.length()/(1.-e)
+		if GravityTree.distance(center,navigation.position)<a*1.6: continue
+		mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+		for i in 65:
+			var elapsed:float=(navigation.time-body.orbit_start)*orbit_clock(body)
+			var point:Vector3=Physics.elliptical_position(center,body.orbit_initial,body.orbit_axis,body.orbit_mu,elapsed-orbit_period(body)*.30*(1.-float(i)/64.),e)-navigation.position
+			var distance:=maxf(.25,GravityTree.distance(point,Vector3.ZERO))
+			var depth:=Astro.render_distance(distance)
+			mesh.surface_add_vertex(navigation.world_to_ship(point/distance)*depth+viewer_offset*(1.-minf(1.,depth/distance)))
+		mesh.surface_end()
+		count+=1
+		if count>=8: break
+
 func update_projection(entry:Dictionary,move_body:bool):
 	var direction:Vector3=entry.origin_direction
 	var distance:float=entry.origin_distance
-	if distance<100000. or entry.get("orbit",false) or entry.get("gravity_tracked",false) or (inertia_active and entry.kind<=2):
+	if distance<100000. or entry.get("orbit",false) or entry.get("gravity_tracked",false) or (inertia_active and entry.kind<=6):
 		var world_position:=physical_position(entry)
 		var relative:Vector3=world_position-navigation.position
 		entry.anchor=world_position
@@ -1494,7 +1363,6 @@ func update_projection(entry:Dictionary,move_body:bool):
 			var remnant_diameter:=Astro.diameter(Stellar.remnant_kind(entry.kind,entry.slot))
 			visual_size=maxf(entry.render_depth*.001,remnant_diameter/entry.distance_m*entry.render_depth)
 		entry.body.scale=Vector3.ONE*visual_size
-		update_comet_tail(entry)
 
 func apply_navigation_offset():
 	point_material.set_shader_parameter("ship_offset",navigation.position)
@@ -1538,6 +1406,7 @@ func advance_navigation(dt:float):
 		refresh_collision_neighborhood()
 	navigation.advance(dt,nearby_collisions)
 	advance_gravity(dt)
+	update_gravity_paths(dt)
 	advance_metadata()
 	point_material.set_shader_parameter("ship_offset",navigation.position)
 	point_material.set_shader_parameter("ship_heading",navigation.heading())

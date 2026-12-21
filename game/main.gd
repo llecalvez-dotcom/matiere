@@ -16,7 +16,8 @@ const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
 const Atlas = preload("atlas_data.gd")
 const AtlasArt = preload("atlas_art.gd")
-const SAVE_PATH="user://arche-17.json"
+const SAVE_PATH="user://arche-18.json"
+var nav_buttons:Array=[]
 var save_path := SAVE_PATH
 var skip_menu:=false
 var menu:Control
@@ -81,11 +82,14 @@ func _ready():
 	Engine.max_fps = 60
 	get_window().min_size = Vector2i(900,550)
 	state.load_game(save_path)
+	if state.researched.has("foundry") or state.researched.has("automates") or state.researched.has("archives"):
+		state.researched["pole:industry"]=true
 	add_child(space)
 	apply_graphics()
 	space.rocks.restore_navigation(state.navigation_state)
-	var cabin:Array=state.navigation_state.get("cabin_position",[0.,0.])
-	space.player_position=Vector3(cabin[0],0.,cabin[1]).limit_length(space.WALK_RADIUS)
+	var cabin:Array=state.navigation_state.get("cabin_position",[-4.35,0.])
+	space.industry_open=state.researched.has("pole:industry")
+	space.player_position=space.limit_position(Vector3(cabin[0],0.,cabin[1]))
 	space.update_camera()
 	add_child(score)
 	space.update_fabrication(state.construction,state.remaining,state.construction_total,0.)
@@ -147,6 +151,16 @@ func build_hud():
 	watch_button.hide()
 	map_button.hide()
 	ledger_button.hide()
+	for id in [0,6,1,5,2,4,3]:
+		var button=action(hud,space.NAMES[id].capitalize(),28+nav_buttons.size()*198,82,188,42,quick_access.bind(id),false,15)
+		button.hide()
+		nav_buttons.append([id,button])
+
+func quick_access(id:int):
+	if intro or dialog!="": return
+	if id==0: harvest_click()
+	elif id==6: space.travel_to(6)
+	else: space.travel_to(id)
 
 func begin_intro():
 	close_dialog()
@@ -336,11 +350,12 @@ func note(key:String) -> String:
 
 func laboratory_options()->Array:
 	var options:Array=[]
+	if state.level>=1 and not state.researched.has("pole:industry"): options.append(["pole:industry","Pôle industriel · ouverture du corridor",100.])
 	if state.known_collector<C.MODULE.size() and state.known_collector==state.level:
 		options.append(["collector:"+str(state.level),"Plan du collecteur · Niv. %d" % (state.level+1),state.collector_total_price()*.15])
-	if state.level>=1 and not state.researched.has("foundry"): options.append(["foundry","Plan de la fonderie",20.])
-	if state.credited[0]!="0" and not state.researched.has("archives"): options.append(["archives","Plan des archives",25.])
-	if state.level>=2 and not C.less(state.credited[0],"10") and not state.researched.has("automates"): options.append(["automates","Plan des automates",150.])
+	if state.researched.has("pole:industry") and state.level>=1 and not state.researched.has("foundry"): options.append(["foundry","Plan de la fonderie",20.])
+	if state.researched.has("pole:industry") and state.credited[0]!="0" and not state.researched.has("archives"): options.append(["archives","Plan des archives",25.])
+	if state.researched.has("pole:industry") and state.level>=2 and not C.less(state.credited[0],"10") and not state.researched.has("automates"): options.append(["automates","Plan des automates",150.])
 	if state.built.has("foundry") and state.known_foundry==state.foundry_rank and state.known_foundry+1<C.NAMES.size() and state.level>=C.UNLOCK[state.known_foundry+1] and physics_for_forge(state.known_foundry+1):
 		var next:int=state.known_foundry+1
 		options.append(["forge:"+str(next),"Fonderie · "+C.NAMES[next],C.COST[next]*.05])
@@ -463,7 +478,10 @@ func study_technology(key:String,cost:float):
 			notify_science("Gravitation universelle","Les corps massifs attirent les corps proches. Une orbite requiert une vitesse compatible avec la gravité.")
 	else: return
 	play(660)
-	if key.begins_with("collector:") or key=="click":
+	if key=="pole:industry":
+		close_dialog()
+		announce("Pôle industriel ouvert","Le corridor est accessible. Découvre les nouvelles machines au laboratoire.")
+	elif key.begins_with("collector:") or key=="click":
 		close_dialog()
 		announce("Plan découvert","Tourne-toi vers le Collecteur pour construire cette amélioration.")
 	elif key.begins_with("forge:") or key in ["foundry","archives","automates"] or key.begins_with("auto:"):
@@ -524,6 +542,8 @@ func refresh():
 	var ready := [true,not maxed and not locked and state.stock>=state.collector_build_price(),state.level>0,state.can_reset(),true,state.level>0,true]
 	space.update_research_icons(state.research_rank(true)+state.click_rank,state.research_rank(false)+state.click_rank)
 	space.update_unlocks(state)
+	for pair in nav_buttons:
+		pair[1].visible=dialog=="" and space.machines[pair[0]].base.visible
 	space.rocks.set_gravity_population(state.bodies)
 	space.rocks.enable_physics(state.researched.has("inertia"),state.researched.has("gravity"),state.researched.has("kepler"),state.researched.has("angular"),state.researched.has("radiation"))
 	space.update_factories(state.factory_ranks,state.factory_enabled)
@@ -587,6 +607,7 @@ func refresh():
 
 func use_machine(id:int):
 	if id<0 or dialog!="" or intro: return
+	if id in [2,4,5] and not state.researched.has("pole:industry"): return
 	looking = false
 	match id:
 		0: harvest_click()
@@ -635,7 +656,7 @@ func forge():
 	label(card,"%d / 6" % (forge_page+1),103,108,82,44,18,WHITE,true,1)
 	action(card,"›",196,108,52,44,flip_forge.bind(1),false,26)
 	action(card,"Lot maximal" if bulk else "À l’unité",607,108,222,44,toggle_bulk)
-	action(card,"Automatisation",300,108,268,44,factory_panel,false,17).disabled=not state.built.has("automates")
+	action(card,"Rejoindre Automates",300,108,268,44,go_to_automates,false,17).disabled=not state.built.has("automates")
 	forge_notes.clear()
 	for j in 3:
 		var i := 3*forge_page+j
@@ -670,6 +691,10 @@ func refresh_forge():
 	forge_footer.text = "Campagne    %s / %s objets    ·    %s" % [C.compact(state.sent),C.compact(state.total),state.progress_text]
 	if state.construction>=0 and floori(state.construction/3.)!=forge_page:
 		forge_footer.text = "Commande en cours    ·    "+C.NAMES[state.construction]+"    ·    Page "+str(1+floori(state.construction/3.))
+
+func go_to_automates():
+	close_dialog()
+	space.travel_to(2)
 
 func factory_panel():
 	var card=modal("factory","Fabrication automatique")
@@ -806,7 +831,7 @@ func build_or_launch(i):
 		var previous_count:String=state.credited[i]
 		if state.launch()==i:
 			close_dialog()
-			space.face_station(-1)
+			space.face_launch()
 			space.update_fabrication(-1,0.,0.,0.)
 			var entry=space.launch_body(i,state.sound,launched_quantity)
 			last_launched=i
@@ -1346,7 +1371,7 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not dragging:
-		for button in [watch_button,map_button,ledger_button]:
+		for button in [watch_button,map_button,ledger_button]+nav_buttons.map(func(pair): return pair[1]):
 			if button.visible and button.get_global_rect().has_point(event.position): return
 	if intro:
 		if key and event.keycode==KEY_ESCAPE: enter_ship()
