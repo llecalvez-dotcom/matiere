@@ -422,6 +422,7 @@ var gravity_parent_counts:Dictionary={}
 var orbit_counts:Dictionary={}
 var orbits:Array=[]
 var viewer_offset:=Vector3.ZERO
+var close_preview_active:=false
 var navigation_active:=false
 var navigation_revision:=0
 var navigation_tick:=0.
@@ -1514,7 +1515,7 @@ func advance_metadata():
 	if faint_entries.is_empty(): return
 	# GPU points are exact every frame; CPU positions are needed for map picking
 	# and detail selection. Update a bounded slice each frame.
-	var count:=mini(1800,faint_entries.size())
+	var count:=mini(300 if close_preview_active else 1800,faint_entries.size())
 	for i in count:
 		metadata_cursor=posmod(metadata_cursor,faint_entries.size())
 		var entry:Dictionary=faint_entries[metadata_cursor]

@@ -72,10 +72,14 @@ func build(view:Node3D,leave:Callable):
 	instructions=label(self,"Molette  ·  Zoom     Glisser  ·  Pivoter     Clic  ·  Cibler",25,598,1390,32,15,PALE,false,1)
 	update()
 
-func rebuild_catalogue():
+func rebuild_catalogue(force:=false):
+	# The optical catalogue can contain tens of thousands of representatives.
+	# Freeze the distance ruler while inspecting a close system, and refresh
+	# it immediately only when the player explicitly browses the catalogue.
+	if is_instance_valid(close_view) and not force: return
 	var now:=Time.get_ticks_msec()
-	if last_catalogue_revision==space.rocks.catalogue_revision and now-last_catalogue_time<1500: return
-	if now-last_catalogue_time<700: return
+	if not force and last_catalogue_revision==space.rocks.catalogue_revision and now-last_catalogue_time<1500: return
+	if not force and now-last_catalogue_time<700: return
 	last_catalogue_revision=space.rocks.catalogue_revision
 	last_catalogue_time=now
 	catalogue=[]
@@ -165,6 +169,7 @@ func select(entry:Dictionary):
 	update()
 
 func cycle(step:int):
+	if is_instance_valid(close_view): rebuild_catalogue(true)
 	update()
 	if catalogue.is_empty(): return
 	var index:int=catalogue_index.get(selected.get("render_id",-1),-1)
@@ -211,6 +216,7 @@ func enter_close(body_only:=false):
 		close_view.build(space.rocks,selected.kind,int(selected.get("phase",0)),int(selected.slot))
 		instructions.text="Reconstruction 3D   ·   Glisser pour tourner autour du corps   ·   Molette pour zoomer"
 	reticle.hide()
+	space.rocks.close_preview_active=true
 	space.rocks.hide()
 	update()
 
@@ -225,6 +231,7 @@ func exit_close():
 	close_view.queue_free()
 	close_view=null
 	close_mode=""
+	space.rocks.close_preview_active=false
 	space.rocks.show()
 	reticle.show()
 	instructions.text="Molette  ·  Zoom     Glisser  ·  Pivoter     Clic  ·  Cibler"
@@ -243,6 +250,7 @@ func fraction(distance:float,span:Vector2)->float:
 
 func pick_distance(event:InputEvent):
 	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
+	if is_instance_valid(close_view): rebuild_catalogue(true)
 	if catalogue.is_empty(): return
 	var target:=clampf((event.position.x-5.)/(ruler.size.x-10.),0.,1.)
 	var span:=log_range()
