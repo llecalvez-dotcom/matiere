@@ -1,8 +1,8 @@
-# MATIÈRE · Arche 0.18.0
+# MATIÈRE · Arche 0.19.0
 
 ## Jouer
 
-Ouvre `Matiere-Arche-18.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
+Ouvre `Matiere-Arche-19.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
@@ -179,3 +179,7 @@ La vérification `tests/planetary_systems.gd` vérifie les orbites hiérarchique
 ## Deux pôles et gravitation libre (0.18)
 
 Le pôle de recherche est accessible au départ. Le pôle industriel nécessite une recherche au laboratoire après le premier collecteur (100 matière). Les sauvegardes qui disposent déjà de la fonderie, des archives ou des automates conservent cet accès. Le corridor relie les deux sphères au buzzer central. La barre d’accès permet de collecter de la matière ou de rejoindre rapidement les emplacements connus ; les machines doivent être utilisées sur place. Les trajectoires ne sont plus regroupées en systèmes artificiels. Les conditions orbitales sont dérivées des vitesses et positions existantes, en rejetant les trajectoires non liées ou passant à l’intérieur des corps. Les orbites déjà enregistrées sont conservées. De courts arcs des trajectoires liées peuvent être tracés directement dans la baie, et les comètes se déplacent plus rapidement sans cône de poussière fixe. La simulation reste une approximation à résolution variable et à horloge accélérée.
+
+## Architecture (0.19)
+
+Les deux pôles deviennent des modules scientifiques pressurisés, avec coque claire arrondie, vitrage panoramique continu, corridor tubulaire, joints, éclairages intégrés et signalétique. Les postes de travail sont plus compacts et leurs composants reposent sur leurs supports.

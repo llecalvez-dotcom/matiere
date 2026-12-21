@@ -41,12 +41,21 @@ func run():
 	assert(rocks.free_position(comet).distance_to(initial)>10.)
 	if OS.get_cmdline_user_args().has("--capture"):
 		game.close_dialog()
-		game.space.player_position=Vector3.ZERO
-		game.space.turn(-game.space.yaw,0)
-		game.space.turn(90.,0)
-		await process_frame
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche18-poles.png"))
+		game.space.advance_station_animations(4.)
+		game.state.known_collector=1
+		game.state.built["collector"]=true
+		game.state.researched["automates"]=true
+		game.state.researched["archives"]=true
+		game.state.built["automates"]=true
+		game.state.built["archives"]=true
+		game.state.big_bang_discovered=true
+		game.refresh()
+		for pose in [[game.space.POLE_HOME,180.,"recherche"],[Vector3(-1.6,0,0),90.,"corridor"],[game.space.POLE_INDUSTRY,135.,"industrie"]]:
+			game.space.player_position=pose[0]
+			game.space.turn(float(pose[1])-game.space.yaw,0.)
+			await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche19-"+pose[2]+".png"))
 	game.save(true)
 	game.queue_free()
 	await process_frame

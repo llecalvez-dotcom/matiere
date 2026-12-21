@@ -10,10 +10,10 @@ const C = preload("campaign.gd")
 const STATION_IDS = [0,1,2,3,4,5,6]
 const ANGLES = [-45.,-105.,45.,0.,105.,180.,180.]
 const NAMES = ["MATIÈRE","COLLECTEUR","AUTOMATES","BIG BANG","ARCHIVES","FONDERIE","LABORATOIRE"]
-const PAPER = "e9e9e5"
-const SHELL = "d6d9d9"
-const STEEL = "a2aab0"
-const DARK = "c1c6c8"
+const PAPER = "eef0ed"
+const SHELL = "d4dcda"
+const STEEL = "79888c"
+const DARK = "53656a"
 const INK = "f1f3f3"
 const AMBER = "ed9031"
 const CYAN = "#8ad7d8"
@@ -236,44 +236,144 @@ func lip(r:float,y:float,h:float,depth:float,col:String,sign_y:float):
 	var node := part(self,st.commit(),Vector3.ZERO,col)
 	node.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
 
+# Revolved panels form a continuous pressure shell around each room.
+func shell_band(parent:Node3D,sections:Array,color:String)->MeshInstance3D:
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in range(sections.size()-1):
+		var low:Vector2=sections[j]
+		var high:Vector2=sections[j+1]
+		for i in 96:
+			var a:=TAU*float(i)/96.
+			var b:=TAU*float(i+1)/96.
+			var p:=Vector3(cos(a)*low.x,low.y,sin(a)*low.x)
+			var q:=Vector3(cos(b)*low.x,low.y,sin(b)*low.x)
+			var r:=Vector3(cos(a)*high.x,high.y,sin(a)*high.x)
+			var t:=Vector3(cos(b)*high.x,high.y,sin(b)*high.x)
+			for v in [p,r,q,q,r,t]: surface.add_vertex(v)
+	surface.generate_normals()
+	var node:=part(parent,surface.commit(),Vector3.ZERO,color)
+	node.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+	return node
+
+func pressure_glass()->StandardMaterial3D:
+	var m:=StandardMaterial3D.new()
+	m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color=Color(.73,.88,.90,.023)
+	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode=BaseMaterial3D.CULL_DISABLED
+	return m
+
 func pole_shell(center:Vector3)->Node3D:
 	var root:=Node3D.new()
 	add_child(root)
 	root.position=center
-	drum(root,-1.62,CABIN_RADIUS,.22,"e2e4e0")
-	drum(root,1.9,CABIN_RADIUS,.18,PAPER)
-	# A single seamless spherical panoramic shell, interrupted only by the connecting corridor.
-	var glass_mesh:=SphereMesh.new()
-	glass_mesh.radius=CABIN_RADIUS
-	glass_mesh.height=3.5
-	glass_mesh.radial_segments=128
-	glass_mesh.rings=32
-	var glass:=MeshInstance3D.new()
-	glass.mesh=glass_mesh
-	glass.name="PanoramicWindow"
-	var transparent:=StandardMaterial3D.new()
-	transparent.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	transparent.albedo_color=Color(.82,.93,.95,.018)
-	transparent.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	transparent.cull_mode=BaseMaterial3D.CULL_DISABLED
-	glass.material_override=transparent
-	glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(glass)
-	hoop(root,-1.43,CABIN_RADIUS-.10,.095,PAPER)
-	hoop(root,1.57,CABIN_RADIUS-.10,.095,PAPER)
-	hoop(root,-1.50,1.85,.012,"c5cdcb")
-	lamp(root,Vector3(0,1.15,0),"fffdfa",.8,5.)
+	# Broad structural caps with rounded rims and recessed dark seals.
+	drum(root,-1.62,3.05,.22,"e7eae6")
+	drum(root,1.9,3.05,.18,PAPER)
+	shell_band(root,[Vector2(2.92,-1.55),Vector2(3.12,-1.46),Vector2(3.23,-1.28),Vector2(3.25,-1.11)],PAPER)
+	shell_band(root,[Vector2(3.25,1.18),Vector2(3.21,1.38),Vector2(3.10,1.57),Vector2(2.92,1.83)],PAPER)
+	shell_band(root,[Vector2(3.23,-1.14),Vector2(3.24,-1.08)],DARK)
+	shell_band(root,[Vector2(3.24,1.13),Vector2(3.23,1.19)],DARK)
+	# One continuous transparent panoramic belt, with no vertical structural bars.
+	var glazing:=shell_band(root,[Vector2(3.15,-1.1),Vector2(3.25,-.60),Vector2(3.28,0),Vector2(3.25,.60),Vector2(3.15,1.15)],SHELL)
+	glazing.name="PanoramicWindow"
+	glazing.material_override=pressure_glass()
+	glazing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Indirect lighting integrated into the rim rather than exposed lamps.
+	hoop(root,1.69,2.77,.035,DARK)
+	hoop(root,1.66,2.75,.026,"#d3f0ed")
+	hoop(root,-1.44,2.88,.025,DARK)
+	hoop(root,-1.48,2.55,.012,"#9abdbb")
+	hoop(root,-1.49,1.78,.013,"c3cdca")
+	drum(root,1.78,1.20,.09,SHELL)
+	hoop(root,1.72,1.12,.025,DARK)
+	hoop(root,1.70,.96,.012,"#d3f0ed")
+	shell_band(root,[Vector2(3.21,-1.29),Vector2(3.23,-1.24)],"c58b4f")
+	for j in 12:
+		var angle:=TAU*j/12.
+		if absf(sin(angle))>.88: continue
+		var utility:=Node3D.new()
+		root.add_child(utility)
+		utility.rotation.y=angle
+		utility.position=Vector3(sin(angle)*2.97,-1.29,cos(angle)*2.97)
+		box(utility,Vector3.ZERO,Vector3(.68,.27,.12),SHELL,.045)
+		box(utility,Vector3(0,0,-.071),Vector3(.46,.13,.025),DARK,.018)
+		for vent in 5:
+			box(utility,Vector3((vent-2)*.08,0,-.09),Vector3(.025,.079,.014),STEEL,.006)
+	# Recessed floor service panels and short perimeter markings.
+	for j in 8:
+		var angle:=TAU*j/8.
+		var panel_root:=Node3D.new()
+		root.add_child(panel_root)
+		panel_root.rotation.y=angle
+		panel_root.position=Vector3(sin(angle)*2.12,-1.502,cos(angle)*2.12)
+		box(panel_root,Vector3.ZERO,Vector3(.34,.012,.16),"c8d1cf",.009)
+		for k in 3: box(panel_root,Vector3(-.09+k*.09,.009,0),Vector3(.025,.008,.075),"83989a",.003)
+	# A glancing warm stripe only near each corridor opening.
+	var facing:=1. if center.x<0. else -1.
+	for side in [-1,1]:
+		box(root,Vector3(facing*2.83,-1.36,side*.95),Vector3(.18,.10,.46),"c58b4f",.02)
+	lamp(root,Vector3(0,1.38,0),"e9ffff",.72,5.)
+	lamp(root,Vector3(-1.5,.7,-1.2),"fff9ee",.18,3.6)
 	return root
+
+func corridor_arc(start:float,end:float,color:String)->MeshInstance3D:
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 32:
+		var a:=lerpf(start,end,float(i)/32.)
+		var b:=lerpf(start,end,float(i+1)/32.)
+		var p:=Vector3(-1.62,.12+sin(a)*1.71,cos(a)*1.27)
+		var q:=Vector3(-1.62,.12+sin(b)*1.71,cos(b)*1.27)
+		var r:=Vector3(1.62,p.y,p.z)
+		var t:=Vector3(1.62,q.y,q.z)
+		for v in [p,r,q,q,r,t]: surface.add_vertex(v)
+	surface.generate_normals()
+	var node:=part(self,surface.commit(),Vector3.ZERO,color)
+	node.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+	return node
+
+func pressure_ring(x:float,color:String,radius:float,thickness:float):
+	var ring:=hoop(self,0.,radius,thickness,color)
+	ring.rotation.z=PI*.5
+	ring.position=Vector3(x,.12,0)
+	ring.scale=Vector3(1.35,1.,1.)
 
 func hull():
 	pole_shell(POLE_HOME)
 	industry_shell=pole_shell(POLE_INDUSTRY)
-	box(self,Vector3(0,-1.62,0),Vector3(3.2,.22,2.4),PAPER,.04)
-	box(self,Vector3(0,1.9,0),Vector3(3.2,.18,2.4),PAPER,.04)
-	for z in [-1.12,1.12]:
-		box(self,Vector3(0,-1.42,z),Vector3(3.2,.14,.12),STEEL,.03)
-	gate=box(self,Vector3(1.35,0,0),Vector3(.12,3.0,2.2),"56696e",.06)
-	print_on(gate,Vector3(-.09,.22,0),"PÔLE INDUSTRIEL",.075,"ffffff").rotation.y=-PI*.5
+	# The corridor is an enclosed rounded transfer module with lateral windows.
+	box(self,Vector3(0,-1.62,0),Vector3(3.45,.22,2.4),PAPER,.08)
+	corridor_arc(.38,PI-.38,PAPER)
+	corridor_arc(PI+.38,TAU-.38,PAPER)
+	var side_a:=corridor_arc(-.38,.38,SHELL)
+	var side_b:=corridor_arc(PI-.38,PI+.38,SHELL)
+	for pane in [side_a,side_b]:
+		pane.material_override=pressure_glass()
+		pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in [-1.52,1.52]:
+		pressure_ring(x,DARK,1.29,.10)
+		pressure_ring(x,PAPER,1.23,.075)
+	for z in [-1.03,1.03]:
+		box(self,Vector3(0,-1.39,z),Vector3(3.2,.15,.18),DARK,.035)
+		box(self,Vector3(0,-1.30,z),Vector3(3.0,.025,.048),"#83b7b7",.01)
+		box(self,Vector3(0,1.45,z*.72),Vector3(2.92,.045,.095),"#d7f0ed",.018)
+		for x in [-1.12,-.75,.75,1.12]:
+			box(self,Vector3(x,-1.49,z*.70),Vector3(.11,.014,.19),"c58b4f",.008)
+	for side in [-1,1]:
+		var sign_x:float=side*1.40
+		box(self,Vector3(sign_x,1.35,0),Vector3(.09,.17,1.21),DARK,.035)
+		var sign:=print_on(self,Vector3(sign_x-side*.061,1.35,0),"INDUSTRIE" if side==1 else "RECHERCHE",.072,"e6f4f3")
+		sign.rotation.y=-side*PI*.5
+	lamp(self,Vector3(0,1.3,0),"e8ffff",.62,3.5)
+	# Locking hatch sits inside the pressure ring, with a central identification panel.
+	gate=box(self,Vector3(1.35,0,0),Vector3(.16,2.94,2.05),"dce4e1",.10)
+	box(gate,Vector3(-.096,0,0),Vector3(.028,2.64,1.78),DARK,.045)
+	box(gate,Vector3(-.12,0,0),Vector3(.035,2.26,1.43),SHELL,.06)
+	box(gate,Vector3(-.15,.42,0),Vector3(.02,.24,1.05),"c58b4f",.025)
+	print_on(gate,Vector3(-.17,.43,0),"PÔLE INDUSTRIEL",.075,"ffffff").rotation.y=-PI*.5
+	print_on(gate,Vector3(-.17,.15,0),"ACCÈS VERROUILLÉ",.045,"53656a").rotation.y=-PI*.5
 	gate.visible=true
 
 func station_pole(id:int)->Vector3:
@@ -332,9 +432,14 @@ func station(i:int):
 	console.position = Vector3(0,-.606,.516)
 	console.rotation.x = -.35
 	box(console,Vector3.ZERO,Vector3(.99,.44,.17),PAPER,.07)
-	box(console,Vector3(0,0,.077),Vector3(.89,.35,.03),INK,.013)
-	print_on(console,Vector3(0,.063,.099),NAMES[i],.065,"34464c")
-	var caption := print_on(console,Vector3(0,-.063,.100),"",.049,"167983")
+	box(console,Vector3(0,0,.077),Vector3(.89,.35,.035),DARK,.035)
+	box(console,Vector3(0,0,.101),Vector3(.80,.285,.017),"dcebea",.025)
+	print_on(console,Vector3(0,.063,.117),NAMES[i],.065,"34464c")
+	var caption := print_on(console,Vector3(0,-.063,.118),"",.049,"167983")
+	if i!=3:
+		box(base,Vector3(0,-1.445,.377),Vector3(.48,.039,.036),"a9b5b4",.012)
+		for x in [-.15,-.05,.05,.15]:
+			box(base,Vector3(x,-1.445,.40),Vector3(.040,.012,.009),"65777a",.003)
 	var motor := Node3D.new()
 	base.add_child(motor)
 	motor.position.y = .155
@@ -377,9 +482,10 @@ func station(i:int):
 				factory_cells.append(ball(motor,Vector3(x,y,.28),.026,"#829399"))
 				factory_active.append(false)
 		3:
-			box(motor,Vector3(0,-.27,0),Vector3(1.02,.075,.52),"526774",.04)
-			drum(motor,0.,.26,.32,"#ba211c")
-			ball(motor,Vector3(0,.15,0),.28,"#ff3029")
+			drum(motor,-.13,.205,.048,DARK)
+			drum(motor,-.076,.105,.08,"#8d2724")
+			drum(motor,-.006,.178,.065,"#d52e28")
+			drum(motor,.035,.16,.025,"#ff5140",.14)
 		4:
 			# Physical open book on the pedestal.
 			var covers:=Node3D.new()
@@ -773,8 +879,11 @@ func _process(dt):
 				lab_papers[paper_index].scale=lab_papers[paper_index].scale.lerp(Vector3.ONE*(1.025 if selected else 1.),minf(1.,dt*8.))
 			continue
 		var energy := 1. if m.active else .21
-		if i not in [2,3]: m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
-		m.rotor.position.y = .155+sin(clock*1.6+i)*.027
+		if i in [0,5]:
+			m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
+			m.rotor.position.y = .155+sin(clock*1.6+i)*.027
+		else:
+			m.rotor.position.y = {1:-.21,2:-.23,3:-.19,4:-.64}[i]
 		if not station_ghosts.get(i,false): m.lit.material_override = material("#ffffff" if focus==i else (m.color if m.active else STEEL))
 		m.lamp.light_energy = (.13+.04*sin(clock*2.7))*energy+(.16 if i==focus else .0)
 	for i in auto_port_lights.size():
