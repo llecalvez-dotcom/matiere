@@ -103,26 +103,25 @@ void fragment(){
 	vec4 cell=cells[k];
 	vec2 p=(fract(grid)*2.-1.)*vec2(stretch,-1.);
 	float l=length(p*vec2(1./max(1.,stretch),1.));
-	// Fond de la vitrine : bleu nuit, plus clair quand la production tourne.
-	vec3 color=mix(vec3(.045,.070,.082),vec3(.015,.024,.030),smoothstep(.2,1.3,l));
-	color+=vec3(.05,.16,.17)*cell.w*(.6+.4*sin(phase*2.2+float(k)))*smoothstep(1.3,.1,l);
+	// Fond uni, à peine plus clair quand la production tourne.
+	vec3 color=vec3(.0075,.0109,.0091);
+	color+=vec3(.055,.075,.060)*cell.w*(.6+.4*sin(phase*2.2+float(k)))*smoothstep(1.3,.1,l);
 	vec2 q=ranks?(p-vec2(0.,.17))*1.22:p*1.08;
 	vec4 shape=body(k,q,phase*(cell.w>.5?1.:.25)+float(k)*1.7);
-	if(cell.x<.5) color=mix(color,vec3(.17,.24,.26),shape.a*.60);
+	if(cell.x<.5) color=mix(color,vec3(.16,.18,.17),shape.a*.40);
 	else if(cell.x<1.5) color=mix(color,mix(vec3(dot(shape.rgb,vec3(.33))),shape.rgb,.35)*.42,shape.a);
 	else color=mix(color,shape.rgb,shape.a);
 	if(ranks){
 		for(int i=0;i<5;i++){
 			float d=length((p-vec2((float(i)-2.)*.25,-.70))*vec2(1.,1.))-.075;
-			vec3 tone=float(i)<cell.y?(cell.w>.5?vec3(.50,.90,.90):vec3(1.,.66,.32)):vec3(.13,.18,.20);
+			vec3 tone=float(i)<cell.y?(cell.w>.5?vec3(.71,.81,.73):vec3(.89,.82,.66)):vec3(.10,.12,.11);
 			color=mix(color,tone,smoothstep(.02,-.02,d));
 		}
 		if(cell.z>0.){
 			float y=smoothstep(.035,.015,abs(p.y+.90));
 			float x=(p.x/stretch+.80)/1.60;
-			if(x>0.&&x<1.) color=mix(color,x<cell.z?vec3(1.,.66,.30):vec3(.13,.18,.20),y);
+			if(x>0.&&x<1.) color=mix(color,x<cell.z?vec3(.94,.95,.92):vec3(.10,.12,.11),y);
 		}
 	}
-	color+=vec3(.10,.13,.13)*exp(-pow((p.x/stretch+p.y*.6-.95)/.10,2.));
 	ALBEDO=color;
 }

@@ -40,6 +40,29 @@ var finished:=false
 var preparation:=0 # Durée de construction, en millisecondes.
 
 func build(owner_game):
+	stagehand(owner_game)
+	controls=Control.new()
+	controls.mouse_filter=MOUSE_FILTER_IGNORE
+	put(self,controls,0,0,1440,880)
+	for i in CHAPTERS.size(): dots.append(panel(controls,720.-CHAPTERS.size()*13.+i*26.,836,14,5,Color(1,1,1,.22),CLEAR,2))
+	action(controls,"Passer",1190,812,96,42,finish,false,15)
+	action(controls,"Suite",1296,812,112,42,next,true,15)
+	label(controls,"Espace : suite   ·   Échap : passer",28,818,340,30,14,MUTED)
+	music=AudioStreamPlayer.new()
+	music.stream=MUSIC
+	music.volume_db=-5.
+	add_child(music)
+	for i in CHAPTERS.size():
+		var stage:=Node3D.new()
+		view.add_child(stage)
+		stages.append(stage)
+		actors.append({})
+	var began:=Time.get_ticks_msec()
+	prepare()
+	preparation=Time.get_ticks_msec()-began
+
+## Caméra, image, voile et légendes : la scène commune aux films du jeu.
+func stagehand(owner_game):
 	game=owner_game
 	rocks=game.space.rocks
 	mouse_filter=MOUSE_FILTER_STOP
@@ -78,27 +101,8 @@ func build(owner_game):
 	floor_shade.mouse_filter=MOUSE_FILTER_IGNORE
 	put(caption_box,floor_shade,0,-60,1440,300)
 	heading=label(caption_box,"",120,20,1200,56,40,WHITE,true,1)
-	body=label(caption_box,"",120,78,1200,30,19,Color("d5dedd"),false,1)
-	figure=label(caption_box,"",120,114,1200,32,20,BRASS,true,1)
-	controls=Control.new()
-	controls.mouse_filter=MOUSE_FILTER_IGNORE
-	put(self,controls,0,0,1440,880)
-	for i in CHAPTERS.size(): dots.append(panel(controls,720.-CHAPTERS.size()*13.+i*26.,836,14,5,Color(1,1,1,.22),CLEAR,2))
-	action(controls,"Passer",1190,812,96,42,finish,false,15)
-	action(controls,"Suite",1296,812,112,42,next,true,15)
-	label(controls,"Espace : suite   ·   Échap : passer",28,818,340,30,14,MUTED)
-	music=AudioStreamPlayer.new()
-	music.stream=MUSIC
-	music.volume_db=-5.
-	add_child(music)
-	for i in CHAPTERS.size():
-		var stage:=Node3D.new()
-		view.add_child(stage)
-		stages.append(stage)
-		actors.append({})
-	var began:=Time.get_ticks_msec()
-	prepare()
-	preparation=Time.get_ticks_msec()-began
+	body=label(caption_box,"",120,78,1200,30,19,Color("d8dfd9"),false,1)
+	figure=label(caption_box,"",120,114,1200,32,20,SAND,true,1)
 
 func shade(color:Color)->ColorRect:
 	var sheet:=ColorRect.new()
@@ -161,6 +165,24 @@ func each_material(model:Node,key:String,value):
 func direction(random:RandomNumberGenerator)->Vector3:
 	return Vector3(random.randfn(),random.randfn(),random.randfn()).normalized()
 
+func make_burst(stage:Node3D,random:RandomNumberGenerator)->Dictionary:
+	var first:=PackedVector3Array()
+	var second:=PackedVector3Array()
+	var colors:=PackedColorArray()
+	var sizes:=PackedVector2Array()
+	for i in 24000:
+		var way:=direction(random)
+		var reach:=pow(random.randf(),.45)
+		# Quelques jets plus denses évitent une boule trop régulière.
+		reach*=.55+.75*pow(absf(sin(way.x*3.1+1.)*cos(way.y*2.7)*sin(way.z*3.7+.6)),.35)
+		first.append(way*reach*.02)
+		second.append(way*reach*26.)
+		var mist:=i%8==0 # Nappes de plasma entre les grains.
+		colors.append(Color("8fb6ff").lerp(Color("ff7a3c"),clampf(1.25-reach*1.3+random.randf_range(-.25,.25),0.,1.))*Color(1,1,1,random.randf_range(.03,.085) if mist else random.randf_range(.35,1.)))
+		sizes.append(Vector2(random.randf(),random.randf_range(500.,1100.) if mist else random.randf_range(16.,64.)*(3. if i%90==0 else 1.)))
+	var burst:=cloud(stage,first,second,colors,sizes)
+	return {"burst":burst,"glare":sprite(stage,preload("stellar_flash.gdshader"),{"strength":0.,"turn":.1})}
+
 func prepare():
 	var random:=RandomNumberGenerator.new()
 	random.seed=2026
@@ -173,25 +195,13 @@ func prepare():
 		var reach:=-.21*(log(1.-random.randf()*.996)+log(1.-random.randf()*.996)+log(1.-random.randf()*.996))
 		first.append(direction(random)*reach*.95)
 		second.append(Vector3.ZERO)
-		colors.append(Color("6fdcd6").lerp(Color("bff4ff"),random.randf())*Color(1,1,1,random.randf_range(.12,.5) if i%9 else .05))
+		colors.append(Color("cfe3d4").lerp(Color("f7fbf5"),random.randf())*Color(1,1,1,random.randf_range(.12,.5) if i%9 else .05))
 		sizes.append(Vector2(random.randf(),random.randf_range(9.,26.) if i%9 else random.randf_range(150.,330.)))
 	actors[0].electron=cloud(stages[0],first,second,colors,sizes)
 	actors[0].proton=sprite(stages[0],preload("stellar_flash.gdshader"),{"strength":.5,"turn":.2})
 	actors[0].proton.scale=Vector3.ONE*.9
 	# 1 · Big Bang : la matière jaillit, puis se refroidit du bleu à l'orangé.
-	first=PackedVector3Array(); second=PackedVector3Array(); colors=PackedColorArray(); sizes=PackedVector2Array()
-	for i in 24000:
-		var way:=direction(random)
-		var reach:=pow(random.randf(),.45)
-		# Quelques jets plus denses évitent une boule trop régulière.
-		reach*=.55+.75*pow(absf(sin(way.x*3.1+1.)*cos(way.y*2.7)*sin(way.z*3.7+.6)),.35)
-		first.append(way*reach*.02)
-		second.append(way*reach*26.)
-		var mist:=i%8==0 # Nappes de plasma entre les grains.
-		colors.append(Color("8fb6ff").lerp(Color("ff7a3c"),clampf(1.25-reach*1.3+random.randf_range(-.25,.25),0.,1.))*Color(1,1,1,random.randf_range(.03,.085) if mist else random.randf_range(.35,1.)))
-		sizes.append(Vector2(random.randf(),random.randf_range(500.,1100.) if mist else random.randf_range(16.,64.)*(3. if i%90==0 else 1.)))
-	actors[1].burst=cloud(stages[1],first,second,colors,sizes)
-	actors[1].glare=sprite(stages[1],preload("stellar_flash.gdshader"),{"strength":0.,"turn":.1})
+	actors[1]=make_burst(stages[1],random)
 	# 2 · Premières étoiles : le gaz tombe en spirale vers le cœur.
 	first=PackedVector3Array(); second=PackedVector3Array(); colors=PackedColorArray(); sizes=PackedVector2Array()
 	for i in 15000:
@@ -323,7 +333,7 @@ func open(index:int):
 	body.text=CHAPTERS[index][1]
 	figure.text=figure_of(index)
 	for i in dots.size():
-		dots[i].add_theme_stylebox_override("panel",box(MINT if i==index else Color(1,1,1,.5 if i<index else .2),CLEAR,2))
+		dots[i].add_theme_stylebox_override("panel",box(SAGE if i==index else Color(1,1,1,.5 if i<index else .2),CLEAR,2))
 	if game.state.sound:
 		var at:=starts(index)
 		if not music.playing or absf(music.get_playback_position()-at)>.6: music.play(at)
@@ -371,6 +381,13 @@ func glow_at(node:Node3D,extent:float,strength:float,ahead:=0.):
 	node.scale=Vector3.ONE*extent
 	node.material_override.set_shader_parameter("strength",strength)
 
+func expand(cast:Dictionary,t:float):
+	cast.burst.set_shader_parameter("settle",.22*(1.-exp(-t*1.6))+.52*(1.-exp(-t/6.)))
+	cast.burst.set_shader_parameter("swirl",t*.02)
+	cast.burst.set_shader_parameter("size",1.25)
+	cast.burst.set_shader_parameter("gain",1.35+1.5*exp(-t*.55))
+	glow_at(cast.glare,16.,1.9*exp(-t/2.4),0.)
+
 func play(t:float):
 	var long:float=CHAPTERS[chapter][2]
 	var fade_in:=smoothstep(0.,1.1,t)
@@ -392,11 +409,7 @@ func play(t:float):
 		1:
 			look(Vector3(sin(.55+t*.02)*7.5,1.2,cos(.55+t*.02)*7.5),Vector3.ZERO,52.)
 			flash.color=Color(1.,.98,.95,1.-smoothstep(.10,1.7,t))
-			cast.burst.set_shader_parameter("settle",.22*(1.-exp(-t*1.6))+.52*(1.-exp(-t/6.)))
-			cast.burst.set_shader_parameter("swirl",t*.02)
-			cast.burst.set_shader_parameter("size",1.25)
-			cast.burst.set_shader_parameter("gain",1.35+1.5*exp(-t*.55))
-			glow_at(cast.glare,16.,1.9*exp(-t/2.4),0.)
+			expand(cast,t)
 		2:
 			look(Vector3(sin(-.5+t*.05)*lerpf(7.6,4.2,smoothstep(0.,long,t)),1.1,cos(-.5+t*.05)*lerpf(7.6,4.2,smoothstep(0.,long,t))))
 			var fall:=smoothstep(.2,6.6,t)
@@ -475,8 +488,8 @@ func play(t:float):
 
 func show_report():
 	var state=game.state
-	report=screen(self,790,96,560,690,8,24,.95)
-	label(report,"100 %",40,26,480,84,68,MINT,true,1)
+	report=screen(self,790,96,560,690,36,.74)
+	label(report,"100 %",40,26,480,84,68,SAGE,true,1)
 	label(report,"Ton univers est complet",40,112,480,38,26,WHITE,true,1)
 	var solved:int=state.solved.size()
 	var rows:=[["Objets lancés",C.compact(state.sent)],["Big Bang déclenchés",str(state.bangs) if state.bangs>0 else "Aucun"],
@@ -484,16 +497,16 @@ func show_report():
 	for i in rows.size():
 		var y:=172.+i*48.
 		panel(report,36,y,488,42,TILE,CLEAR,12)
-		label(report,rows[i][0],56,y,250,42,16,Color("c6d0cf"))
+		label(report,rows[i][0],56,y,250,42,16,Color("cdd5cf"))
 		label(report,rows[i][1],270,y,234,42,18,WHITE,true,2)
-	label(report,"Les premiers de ton ciel",40,374,480,26,15,BRASS,true,1)
+	label(report,"Les premiers de ton ciel",40,374,480,26,15,SAND,true,1)
 	for i in 6:
 		var kind:int=[3,4,9,14,13,16][i]
 		var x:=40.+i*80.
 		medallion(report,kind,x+8,406,64)
 		var name_of:=paragraph(report,Landmarks.title(kind,0).get_slice(" · ",0),x-2,474,84,40,12,WHITE)
 		name_of.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var closing:=paragraph(report,"L’Arche continue sa route. Tes étoiles vieillissent, tes planètes tournent : tout reste à observer.",46,522,468,50,16,Color("c6d0cf"))
+	var closing:=paragraph(report,"L’Arche continue sa route. Tes étoiles vieillissent, tes planètes tournent : tout reste à observer.",46,522,468,50,16,Color("cdd5cf"))
 	closing.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	action(report,"Observer l’univers",36,584,240,52,func(): leave(true),true,17)
 	action(report,"Rester dans l’Arche",284,584,240,52,func(): leave(false),false,17)

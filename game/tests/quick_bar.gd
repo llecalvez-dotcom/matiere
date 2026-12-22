@@ -63,6 +63,17 @@ func run():
 		await process_frame
 		check(game.dock.opened==id,"Le tiroir %d s'ouvre avant construction" % id)
 	game.dock.close()
+	# Icônes seules : le nom n'apparaît qu'au survol, et l'Atlas n'y est pas.
+	var written:Array=game.dock.bar.find_children("*","Label",true,false).filter(func(item): return item.text!="")
+	check(written.is_empty() and not game.dock.shown.has(4),"La barre ne porte que des icônes")
+	check(game.dock.bar.size.y<=50. and game.dock.bar.size.x<=560.,"La barre reste petite : %s" % game.dock.bar.size)
+	for spot in [slot_center(0),game.dock.tool_center(1),Vector2(720,400)]:
+		var glide:=InputEventMouseMotion.new()
+		glide.position=spot
+		glide.global_position=spot
+		root.push_input(glide,true)
+		await process_frame
+		check(game.dock.bubble.visible==(spot.y>800.),"Le nom suit le survol")
 	check(not game.craft_from_bar(0,1),"Rien ne se fabrique avant la construction de la Fonderie")
 	# Règles à distance.
 	state.stock=1.e9
@@ -99,7 +110,11 @@ func run():
 	game.dock.launch_small()
 	check(state.credited[1]==str(int(sent)+3),"Trois objets comptés, exactement")
 	check(space.salvo.size()==3,"Trois astres distincts partent")
-	check(game.tally.feed.size()>0 and game.tally.feed[0].kind==1,"L'envoi est annoncé à l'écran")
+	check(game.tally.feed.size()==1 and game.tally.feed[0].kind==1,"L'envoi du joueur est annoncé à l'écran")
+	state.factory_events=[{"kind":0,"quantity":"500"},{"kind":2,"quantity":"9"}]
+	game.process_factory_launches()
+	game.process_arrivals()
+	check(game.tally.feed.size()==1 and state.factory_events.is_empty() and game.signs.glints.is_empty(),"Les automates n'affichent rien")
 	for entry in space.salvo:
 		heading+=entry.direction
 		check(entry.motion_start>space.rocks.navigation.time+5.,"L'astre reste en vue avant de dériver")

@@ -87,7 +87,7 @@ func begin(id:int,new_model:Node3D,geometry):
 	var hot:=Color("ff7a24")
 	if staging==2: hot=geometry.Variety.PLASMA[id-7]
 	elif id==14: hot=Color("e58a5a")
-	elif staging==4: hot=Color("9db8ff")
+	elif staging==4: hot=Color("d8cbe6")
 	bead_material.set_shader_parameter("hot",hot)
 	var triangles := []
 	var surfaces := []

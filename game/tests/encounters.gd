@@ -161,14 +161,20 @@ func carnet():
 	var stock:float=state.produced
 	state.record_launch(4,"1")
 	missions.step(1.)
-	check(missions.done==done+1 and missions.pages[0].has("rest") and state.produced>stock,"La page se remplit et rapporte")
+	check(missions.done==done and missions.pages[0].get("won",false) and missions.ready_count()==1,"Un défi réussi attend d'être validé")
+	missions.step(1.)
+	check(missions.pages[0].get("won",false) and state.produced==stock,"Rien n'est donné avant la validation")
+	check(missions.claim(0)>0. and missions.claim(0)==0.,"Un défi se valide une seule fois")
+	check(missions.done==done+1 and missions.pages[0].has("rest") and state.produced>stock,"Le défi validé rapporte")
 	missions.pages[2]={"type":"recolte","kind":0,"goal":"40","have":"0","shelf":2}
 	for i in 40: game.harvest_click()
-	check(missions.done==done+2,"Quarante récoltes remplissent la page")
+	missions.claim(2)
+	check(missions.done==done+2,"Quarante récoltes réussissent le défi")
 	missions.pages[2]={"type":"pause","kind":0,"goal":"20","have":"0","shelf":2}
 	game.space.sit(0.,false)
 	for i in 21: missions.step(1.)
-	check(missions.done==done+3,"Vingt secondes assis remplissent la page")
+	missions.claim(2)
+	check(missions.done==done+3,"Vingt secondes assis réussissent le défi")
 	game.space.stand_up()
 	# Après un Big Bang, une page devenue impossible disparaît.
 	missions.pages[0]={"type":"canon","kind":7,"goal":"3","have":"1","shelf":0}

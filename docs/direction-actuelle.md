@@ -1,4 +1,4 @@
-# Direction du jeu — décisions de référence (0.20)
+# Direction du jeu — décisions de référence (0.23)
 
 ## Vision et expérience
 
@@ -11,13 +11,13 @@ Public cible : joueurs d'incrémentaux, de résolution d'énigmes et amateurs d'
 - Le premier objectif est l'atome neutre H-1 (1 proton, 0 neutron, 1 électron). Ensuite seulement vient le clic de matière.
 - Le laboratoire est le point d'entrée de la plupart des déblocages. Une construction apparaît d'abord en transparence avant d'être construite sur place. Les dépendances doivent donner une raison de parcourir l'Arche.
 - Les 18 quotas sont fondés sur des ordres de grandeur cosmologiques. Pour de nombreuses populations, les estimations sont très incertaines ou extrapolées. Présenter cette incertitude dans les textes scientifiques.
-- Les quantités globales cumulées survivent aux Big Bang. Un objet d'une famille supérieure doit faire davantage progresser, coûter plus cher et prendre davantage de temps à produire qu'un petit débris au début.
+- Le Big Bang remet les quantités et le pourcentage à zéro (décision du 22 décembre 2026 ; auparavant, le cumul survivait). Un objet d'une famille supérieure doit faire davantage progresser, coûter plus cher et prendre davantage de temps à produire qu'un petit débris au début.
 - Un premier débris de l'ordre d'une minute à une minute trente depuis un départ normal est l'intention de rythme historique la plus précise. Le joueur a demandé ensuite d'accélérer le jeu. Mesurer le début réel avec les prérequis actuels avant de recalibrer.
 - La fabrication manuelle révèle un objet de taille constante dans le laboratoire via un assemblage de microbilles animées, puis un modèle solide. Le lancement doit donner une sensation physique de canon. Les petits lots montrent chaque objet, les grands lots représentent la quantité par salves.
 - Les automates sont découverts individuellement au laboratoire après un nombre minimal de lancements manuels. Les flux sont continus et périphériques. Les quotas atteints verrouillent leur production et déclenchent une récompense positive.
 - Les énigmes facultatives se présentent par un pop-up ponctuel, avec des gains permanents de clic ou de collecte et un changement visuel sur la machine. Le joueur peut reporter.
 - L'absence génère une petite réserve de matière. Pour la récupérer, une épreuve difficile et chronométrée doit être réussie ; elle peut être perdue sans impact sur la production en ligne.
-- Le Big Bang est facultatif. Il réinitialise l'univers visible et les constructions du cycle, en conservant la progression cumulée et les découvertes. Les branches d'amélioration dépendent des points et du nombre de renaissances.
+- Le Big Bang est facultatif. Il fait tout repartir de zéro : matière, machines, plans, lois et progression. Le joueur garde ses bonus permanents, l'Atlas, ses expériences résolues et ses rencontres. Une cinématique précède la répartition des points, possible uniquement à ce moment et obligatoire pour continuer. Les branches dépendent des points et du nombre de renaissances.
 
 ## Monde et observation
 
@@ -31,7 +31,15 @@ La gravitation est progressivement débloquée. Les corps libres suivent l'inert
 
 Le ciel de l'univers achevé est validé par le créateur : ne pas changer son aspect. Le ciel se remplit pendant la partie, à mesure des envois. Au télescope, le zoom reste net et un clic prend en priorité les galaxies et les grands objets. Les automates n'envoient que de vrais objets, jamais des points.
 
-Le joueur ne doit jamais s'ennuyer, visuellement comme dans ses actions : rencontres régulières et carnet de bord y répondent, sans rien rendre obligatoire.
+Le joueur ne doit jamais s'ennuyer, visuellement comme dans ses actions : rencontres régulières et carnet de défis y répondent, sans rien rendre obligatoire. Les défis se valident à la main et donnent des insignes, échangés contre des avantages permanents. L'écran reste dégagé : la barre du bas est petite, en icônes seules, et les automates n'affichent aucun message.
+
+La simplicité visuelle prime. Le créateur a jugé l'Arche et les écrans trop chargés en 0.22. Avant d'ajouter un ornement, un cadre, une ligne de texte ou une couleur, se demander si le joueur en a besoin pour agir. Référence donnée pour les boutons et panneaux : verre dépoli sombre, fin liseré clair, grands arrondis, icônes rondes, un seul bouton plein par écran. Couleur secondaire : vert sauge pâle. Le bleu électrique est refusé.
+
+Au laboratoire, étudier ne fait jamais sortir de l'écran et n'est jamais immédiat : la feuille est lue dans une chambre visible. Les rencontres sont validées par le créateur.
+
+Aucun objet ne traverse l'Arche. Seule exception : toutes les 30 à 90 minutes de jeu, une rencontre dangereuse fonce sur elle. Le joueur peut esquiver au levier, détruire les roches en cliquant dessus, ou encaisser puis réparer. Ne rien faire abîme la coque sans jamais bloquer la partie.
+
+Le ciel ne contient ni trait, ni tracé d'orbite, ni ruban : le créateur les a rejetés. Le joueur peut espacer ou masquer les sorties des buses.
 
 Les étoiles évoluent selon leur famille. L'évolution doit toujours récompenser le joueur, sans diminution de progression ni blocage. Les résidus et découvertes sont expliqués dans l'Atlas.
 
@@ -51,8 +59,10 @@ La fin doit être spectaculaire et raconter l'histoire de l'univers au moyen d'o
 | Cabine unique, position fixe | Deux pôles déverrouillables, déplacement libre, accès rapide |
 | Systèmes planétaires attribués au lancement | Gravité libre, conditions orbitales compatibles seulement |
 | Automatisation utilisant le canon | Sorties périphériques indépendantes |
+| Machine « Archives » dans la barre | Machine « Atlas », absente de la barre |
+| Étude immédiate au laboratoire | Étude de quelques secondes à une minute, dans une chambre |
 | Palette bleu nuit/néon | Habitat blanc épuré, accents techniques discrets |
 
 ## Cible commerciale
 
-Steam macOS et Windows, objectif de 30–50 heures pour un joueur typique. La fluidité, la lisibilité et la satisfaction des animations priment sur une simulation littérale de milliards de corps. L'ensemble des chiffres scientifiques, des crédits et licences d'assets devra être vérifié avant commercialisation.
+Steam macOS et Windows, objectif de 15–25 heures pour un joueur typique (décision du créateur, 22 décembre 2026 ; 30–50 heures auparavant). La fluidité, la lisibilité et la satisfaction des animations priment sur une simulation littérale de milliards de corps. L'ensemble des chiffres scientifiques, des crédits et licences d'assets devra être vérifié avant commercialisation.

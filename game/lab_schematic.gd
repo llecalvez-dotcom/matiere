@@ -1,9 +1,9 @@
 extends Control
 
 var key:=""
-var ink:=Color("45696c")
-var faint:=Color("cbd7d1")
-var fill:=Color("b9cecc")
+var ink:=Color("e4ece6")
+var faint:=Color(1,1,1,.05)
+var fill:=Color(.71,.81,.73,.38)
 
 func configure(value:String):
 	key=value
@@ -33,10 +33,8 @@ func caption(text:String,position:Vector2):
 	draw_string(ThemeDB.fallback_font,position,text,HORIZONTAL_ALIGNMENT_LEFT,-1,12,ink)
 
 func _draw():
-	var area:=Rect2(Vector2.ZERO,size)
-	draw_rect(area,Color("edf2ec"))
-	for x in range(0,int(size.x),16): draw_line(Vector2(x,0),Vector2(x,size.y),faint,1.)
-	for y in range(0,int(size.y),16): draw_line(Vector2(0,y),Vector2(size.x,y),faint,1.)
+	for x in range(20,int(size.x),32): draw_line(Vector2(x,0),Vector2(x,size.y),faint,1.)
+	for y in range(20,int(size.y),32): draw_line(Vector2(0,y),Vector2(size.x,y),faint,1.)
 	var center:=size*.5
 	match key:
 		"inertia":
@@ -100,5 +98,4 @@ func _draw():
 					shape(Rect2(center.x-width*.5,center.y+70.-i*42.,width,31.))
 					line(Vector2(center.x+width*.5+9.,center.y+84.-i*42.),Vector2(center.x+121.,center.y+84.-i*42.))
 				line(center+Vector2(0,-95),center+Vector2(0,105),1.)
-				caption("Cœur de collecte" if key!="click" else "Amplification du signal",Vector2(24.,size.y-10.))
-	draw_rect(area,ink,false,1.)
+				caption("Cœur de collecte" if not key.begins_with("click") else "Amplification du signal",Vector2(24.,size.y-10.))

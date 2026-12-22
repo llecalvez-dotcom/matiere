@@ -248,12 +248,6 @@ func create_model(kind:int, laboratory:=false, detail:=false, slot:=0) -> Node3D
 			planet.position.x=.46+j*.17
 			dress_world(planet,4 if j<2 else 6 if j%2==0 else 5,1+random.randi_range(1,90),level)
 			planet.material_override.set_shader_parameter("quality",0 if level==0 else 1)
-		# Le plan des orbites fixe aussi les dimensions du modèle.
-		var tracks:=MeshInstance3D.new()
-		tracks.mesh=ring_mesh(.4,1.3)
-		tracks.material_override=shaded(preload("orbit_tracks.gdshader"),{})
-		tracks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		item.add_child(tracks)
 	else:
 		var quad:=QuadMesh.new()
 		quad.size=Vector2(2.4,2.4)
@@ -277,6 +271,8 @@ func create_model(kind:int, laboratory:=false, detail:=false, slot:=0) -> Node3D
 	var model:=Node3D.new()
 	model.add_child(item)
 	var bounds:=mesh_bounds(model)
+	# Un système garde la place de ses orbites, quel que soit l'angle de ses planètes.
+	if kind==15: bounds=bounds.merge(AABB(Vector3(-1.3,0.,-1.3),Vector3(2.6,0.,2.6)))
 	var extent:=maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
 	var factor:=margin/maxf(extent,.001)
 	item.scale*=factor
@@ -344,7 +340,7 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 	var visual_factor:=11. if kind==13 else 1.
 	var placement:Dictionary
 	if not saved.get("sky",false):
-		placement=reserve_position(kind,slot,visual_factor,float(saved.get("distance",0.)),port_direction(release_port) if automatic else Vector3.ZERO)
+		placement=reserve_position(kind,slot,visual_factor,float(saved.get("distance",0.)),port_direction(release_port) if automatic and release_port>=0 else Vector3.ZERO)
 	else:
 		var vector:Array=saved.direction
 		var old_factor:float=saved.get("visual_factor",2.35 if kind==13 else 1.)
@@ -432,17 +428,12 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 		if automatic:
 			auto_flights.append(entry)
 			entry.factory=true
-			var plume:=MeshInstance3D.new()
-			plume.mesh=ImmediateMesh.new()
-			plume.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			plume.custom_aabb=AABB(Vector3(-100.,-100.,-100.),Vector3(200.,200.,200.))
-			add_child(plume)
-			plume.hide()
-			entry.auto_trail=plume
 		else:
 			flights.append(entry)
 			build_launch_effects(entry)
-	elif not entry.population_sample and not entry.expanded: queue_population(entry)
+	else:
+		if automatic: entry.factory=true
+		if not entry.population_sample and not entry.expanded: queue_population(entry)
 	cache_layout_record(entry)
 	return entry
 
@@ -562,6 +553,10 @@ var auto_flights:Array=[]
 var deliveries:Array=[] # Modèles en route vers un astre déjà en place.
 var delivered:Array=[]  # Astres qui viennent d'en recevoir un.
 var nozzles:Node3D
+## Pause entre deux salves d'automates montrées au joueur, en secondes :
+## 0 les montre toutes, INF n'en montre aucune. Les quantités n'en dépendent pas.
+var nozzle_rest:=0.
+var volley_start:=-1.e9
 var port_uses:Array[int]=[]
 var port_serial:=0
 var navigation=preload("navigation.gd").new()
@@ -574,6 +569,7 @@ var comet_tail_mesh: CylinderMesh
 var comet_tail_material: ShaderMaterial
 var motion_epoch:=0.
 const GravityTree=preload("gravity_tree.gd")
+const Keepout=preload("keepout.gd")
 const INTERACTION_LIMIT=192
 const FIELD_INTERVAL=.35
 var gravity_tree=GravityTree.new()
@@ -599,8 +595,6 @@ var system_tick:=0.
 var managed_children:Dictionary={}
 var system_signature:=""
 var system_pending:=true
-var gravity_paths:MeshInstance3D
-var gravity_path_tick:=0.
 var capture_cursor:=0
 var gravity_parents:Array=[]
 var gravity_parent_counts:Dictionary={}
@@ -687,7 +681,7 @@ func point_color(kind:int)->Color:
 	if kind<=6: return Color("9bb9d2")
 	if kind<=10: return Color("ffe6aa").lerp(Color("aec9ff"),float(kind-7)/3.)
 	if kind<=13: return Color("d2c7ee")
-	return Color("91d8db")
+	return Color("e6dcc6")
 
 func entry_visible(entry:Dictionary)->bool:
 	return entry.settled or (is_instance_valid(entry.body) and entry.body.visible)
@@ -851,8 +845,8 @@ func launch_tint(kind:int)->Color:
 	if kind==13: return Color("ff9a3c")
 	if kind in [4,5,6]: return Color("ffb277")
 	if kind==14: return Color("f08a5c")
-	if kind>=15: return Color("8fb4ff")
-	return Color("35b4c9")
+	if kind>=15: return Color("d8cbe6")
+	return Color("e6d3ae")
 
 # La charge lévite au fond du rail, puis franchit les bobines jusqu'à la bouche.
 const LOAD_TIME:=.36
@@ -964,7 +958,6 @@ func merge_if_full(entry:Dictionary)->bool:
 func free_entry(obj:Dictionary):
 	if is_instance_valid(obj.get("comet_tail")): obj.comet_tail.queue_free()
 	free_effects(obj)
-	if is_instance_valid(obj.get("auto_trail")): obj.auto_trail.queue_free()
 	if is_instance_valid(obj.body): obj.body.queue_free()
 
 # Expand modest populations into individual persistent sky positions. Huge
@@ -985,13 +978,14 @@ func expand_populations(budget:int=128):
 		var expansion:Dictionary=population_queue[0]
 		var parent:Dictionary=expansion.entry
 		var automatic:bool=parent.get("automatic",false)
-		if automatic and auto_flights.size()>=AUTO_FLIGHT_LIMIT: break
+		var shown:=automatic and volley_open()
+		if shown and auto_flights.size()>=AUTO_FLIGHT_LIMIT: break
 		var quantity:String=expansion.share
 		if expansion.remainder>0:
 			quantity=C.plus(quantity,"1")
 			expansion.remainder-=1
 		parent.quantity=C.plus(parent.quantity,quantity,-1)
-		launch(parent.kind,automatic,quantity,.55+.05*auto_flights.size() if automatic else 0.,{"population_sample":true,"stellar_age":parent.get("stellar_age",0.)},automatic,take_port() if automatic else -1)
+		launch(parent.kind,shown,quantity,.55+.05*auto_flights.size() if shown else 0.,{"population_sample":true,"stellar_age":parent.get("stellar_age",0.)},automatic,take_port() if shown else -1)
 		expansion.remaining-=1
 		population_reserved-=1
 		budget-=1
@@ -1076,13 +1070,15 @@ func port_position(index:int)->Vector3:
 	return port_anchor(index)+port_direction(index)*.12
 
 # La buse la moins récemment utilisée ; à égalité, une buse que le joueur voit.
-func take_port()->int:
+# `toward` écarte celles d'où l'objet devrait contourner l'Arche.
+func take_port(toward:=Vector3.ZERO)->int:
 	var best:=0
 	var best_score:=-INF
 	var forward:=view_forward()
 	for i in AUTO_PORT_COUNT:
 		var watched:=forward.dot(port_direction(i))>.55 and (i<6)==(viewer_offset.x<0.)
 		var score:=float(port_serial-port_uses[i])+(5. if watched else 0.)
+		if toward!=Vector3.ZERO: score+=400.*minf(0.,port_direction(i).dot(toward.normalized())-.45)
 		if score>best_score:
 			best=i
 			best_score=score
@@ -1101,25 +1097,44 @@ func named_salvo(kind:int,quantity:String,limit:int=90)->Array:
 	result.append_array(C.salvo_quantities(remaining,maxi(1,limit-result.size())))
 	return result
 
+# Vrai tant que les automates peuvent montrer leurs lancements. Une salve
+# dure quelques secondes, puis les buses se reposent selon le réglage du joueur.
+func volley_open()->bool:
+	if nozzle_rest<=0.: return true
+	if nozzle_rest==INF: return false
+	var now:=Time.get_ticks_msec()/1000.
+	if now-volley_start>=nozzle_rest: volley_start=now
+	return now-volley_start<5.
+
+func set_nozzle_rest(rest:float):
+	nozzle_rest=rest
+	if nozzles!=null: nozzles.visible=rest<INF
+	if rest<INF: return
+	# Ce qui volait encore rejoint sa place tout de suite.
+	for obj in auto_flights: obj.age=maxf(obj.age,obj.duration)
+	for obj in deliveries: obj.body.queue_free()
+	deliveries.clear()
+
 func register_factory_batch(kind:int,quantity:String)->Dictionary:
 	# Automatic traffic has its own emitters, independent of the cannon queue.
 	# Very dense astronomical regions retain an exact quantity and receive
 	# visible deliveries while the existing representatives remain present.
 	var now:=Time.get_ticks_msec()
 	var saturated:=objects.size()>=SAMPLE_LIMIT or auto_flights.size()>=AUTO_FLIGHT_LIMIT
+	var shown:=volley_open()
 	var recent:=factory_regions.has(kind) and now-int(factory_times.get(kind,-30000))<30000
 	if factory_regions.has(kind) and (auto_flights.size()>=AUTO_FLIGHT_LIMIT or (saturated and recent)):
 		var region:Dictionary=factory_regions[kind]
 		region.quantity=C.plus(region.quantity,quantity)
 		cache_layout_record(region)
-		deliver(kind,quantity,region)
+		if shown: deliver(kind,quantity,region)
 		return region
 	var limit:=maxi(1,mini(12,AUTO_FLIGHT_LIMIT-auto_flights.size()))
 	if saturated: limit=1
 	var plan:=named_salvo(kind,quantity,limit)
 	var first:Dictionary={}
 	for i in plan.size():
-		var entry:=launch(kind,true,plan[i],.55+float(i)*.22,{},true,take_port())
+		var entry:=launch(kind,shown,plan[i],.55+float(i)*.22 if shown else 0.,{},true,take_port() if shown else -1)
 		if first.is_empty(): first=entry
 	factory_regions[kind]=first
 	factory_times[kind]=now
@@ -1131,10 +1146,11 @@ func deliver(kind:int,quantity:String,region:Dictionary):
 	var count:=mini(mini(1 if quantity=="1" else 2,int(quantity) if quantity.length()<3 else 3),DELIVERY_LIMIT-deliveries.size())
 	for i in count:
 		var target:=neighbour(kind,region)
+		var place:=render_position(target)
 		var body:=create_model(kind,false,false,target.slot)
 		add_child(body)
 		body.hide()
-		deliveries.append({"body":body,"kind":kind,"release_port":take_port(),"age":-.55-float(i)*.34,"duration":6.2+minf(kind,12.)*.22,"target":target,"place":render_position(target)})
+		deliveries.append({"body":body,"kind":kind,"release_port":take_port(place),"age":-.55-float(i)*.34,"duration":6.2+minf(kind,12.)*.22,"target":target,"place":place})
 
 # Un astre de la famille, de préférence du côté où regarde le joueur.
 func neighbour(kind:int,region:Dictionary)->Dictionary:
@@ -1157,7 +1173,7 @@ func showcase(kind:int)->float:
 	return 1.5 if kind>=16 else 1.05
 
 # Sortie lente et bien visible, puis accélération vers la place définitive.
-func deploy(obj:Dictionary,destination:Vector3,final_size:float,u:float,dt:float)->Array:
+func deploy(obj:Dictionary,destination:Vector3,final_size:float,u:float,dt:float):
 	var out:=port_direction(obj.release_port)
 	var start:=port_position(obj.release_port)
 	var reach:=maxf(8.,destination.length())
@@ -1168,6 +1184,8 @@ func deploy(obj:Dictionary,destination:Vector3,final_size:float,u:float,dt:float
 	obj.body.position=start.bezier_interpolate(a,b,destination,progress)
 	var shown:=lerpf(.27,showcase(obj.kind),smoothstep(.07,.21,u))
 	obj.body.scale=Vector3.ONE*lerpf(shown,final_size,smoothstep(.36,.98,u))
+	# Une fois sorti de sa buse, l'objet garde ses distances avec la coque.
+	obj.body.position=Keepout.push(obj.body.position,obj.body.scale.x*.5+.35*smoothstep(.06,.26,u),out,smoothstep(.05,.16,u))
 	obj.body.show()
 	if obj.kind>=16:
 		# Un disque galactique part vu de trois quarts, jamais par la tranche.
@@ -1178,7 +1196,6 @@ func deploy(obj:Dictionary,destination:Vector3,final_size:float,u:float,dt:float
 		obj.body.scale=size
 	else: obj.body.rotate_y(dt*(1.1 if obj.kind<=2 else .45)*(1.-u))
 	floodlight(obj,u)
-	return [start,a,b]
 
 # Près de la coque, les projecteurs de l'Arche éclairent l'objet ; en
 # s'éloignant, il retrouve la lumière du ciel.
@@ -1193,35 +1210,6 @@ func floodlight(obj:Dictionary,u:float):
 	for skin in obj.skins:
 		skin.set_shader_parameter("orbital_lighting",u<.99)
 		skin.set_shader_parameter("orbital_light",toward.lerp(sun,away).normalized())
-
-func update_auto_plume(entry:Dictionary,u:float,start:Vector3,a:Vector3,b:Vector3,destination:Vector3):
-	var plume:MeshInstance3D=entry.get("auto_trail")
-	if not is_instance_valid(plume): return
-	var mesh_line:ImmediateMesh=plume.mesh
-	mesh_line.clear_surfaces()
-	if u<.05 or u>.62:
-		plume.hide()
-		return
-	plume.show()
-	mesh_line.surface_begin(Mesh.PRIMITIVE_TRIANGLES,trail_material)
-	var eye:=trail_eye()
-	var tint:=launch_tint(entry.kind)
-	var slow:=minf(.8,7.5/maxf(8.,destination.length()))
-	var step:=.010
-	for i in 10:
-		var t1:=maxf(0.,u-float(i)*step)
-		var t2:=maxf(0.,u-float(i+1)*step)
-		var p:=start.bezier_interpolate(a,b,destination,slow*t1+(1.-slow)*t1*t1*t1*(t1*(t1*6.-15.)+10.))
-		var q:=start.bezier_interpolate(a,b,destination,slow*t2+(1.-slow)*t2*t2*t2*(t2*(t2*6.-15.)+10.))
-		if p.distance_to(q)<.001: continue
-		var side:=ribbon_side(p,q,eye)
-		var width:=.030*(1.-float(i)/11.)
-		var fade:=.42*(1.-float(i)/10.)*(1.-smoothstep(.3,.62,u))*smoothstep(.05,.14,u)
-		for point in [[p-side*width,Vector2(0,0),fade],[p+side*width,Vector2(1,0),fade],[q+side*width,Vector2(1,1),fade*.65],[p-side*width,Vector2(0,0),fade],[q+side*width,Vector2(1,1),fade*.65],[q-side*width,Vector2(0,1),fade*.65]]:
-			mesh_line.surface_set_color(Color(tint,point[2]))
-			mesh_line.surface_set_uv(point[1])
-			mesh_line.surface_add_vertex(point[0])
-	mesh_line.surface_end()
 
 # Ouvre la buse un peu avant la sortie, puis marque le départ.
 func work_nozzle(obj:Dictionary,before:float):
@@ -1239,11 +1227,8 @@ func update_auto_traffic(dt:float):
 		if obj.age<0.: continue
 		var u:=clampf(obj.age/obj.duration,0.,1.)
 		var destination:Vector3=render_position(obj)
-		var path:=deploy(obj,destination,obj.scale*obj.size_factor,u,dt)
-		if is_visible_in_tree(): update_auto_plume(obj,u,path[0],path[1],path[2],destination)
+		deploy(obj,destination,obj.scale*obj.size_factor,u,dt)
 		if u>=1.:
-			if is_instance_valid(obj.get("auto_trail")): obj.auto_trail.queue_free()
-			obj.auto_trail=null
 			obj.settled=true
 			note_arrival(obj)
 			catalogue_revision+=1
@@ -1270,7 +1255,6 @@ func update_auto_traffic(dt:float):
 		deliveries.erase(obj)
 
 func clear_all():
-	if is_instance_valid(gravity_paths): gravity_paths.mesh.clear_surfaces()
 	gravity_tree.rebuild([])
 	cosmic_tree.rebuild([])
 	gravity_samples.clear()
@@ -1624,46 +1608,6 @@ func render_position(entry:Dictionary)->Vector3:
 	# Correct apparent parallax in logarithmically compressed astronomical space.
 	return entry.direction*entry.render_depth+viewer_offset*(1.-minf(1.,entry.render_depth/maxf(.25,entry.distance_m)))
 
-func update_gravity_paths(dt:float):
-	if not gravity_active or not is_visible_in_tree(): return
-	gravity_path_tick+=dt
-	if gravity_path_tick<.25: return
-	gravity_path_tick=0.
-	if not is_instance_valid(gravity_paths):
-		gravity_paths=MeshInstance3D.new()
-		gravity_paths.mesh=ImmediateMesh.new()
-		gravity_paths.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var material:=StandardMaterial3D.new()
-		material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color=Color(.26,.65,.70,.27)
-		material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		gravity_paths.material_override=material
-		add_child(gravity_paths)
-	var mesh:ImmediateMesh=gravity_paths.mesh
-	mesh.clear_surfaces()
-	var count:=0
-	var visible_orbits:=orbits.duplicate()
-	visible_orbits.sort_custom(func(a,b): return a.kind>b.kind)
-	for body in visible_orbits:
-		if not body.settled: continue
-		var parent:Dictionary=body.orbit_parent
-		var center:=physical_position(parent)
-		var radial:Vector3=body.orbit_initial.normalized()
-		var tangent:Vector3=body.orbit_axis.cross(radial).normalized()
-		var e:float=body.orbit_eccentricity
-		var a:float=body.orbit_initial.length()/(1.-e)
-		if GravityTree.distance(center,navigation.position)<a*1.6: continue
-		mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-		for i in 65:
-			var elapsed:float=(navigation.time-body.orbit_start)*orbit_clock(body)
-			var point:Vector3=Physics.elliptical_position(center,body.orbit_initial,body.orbit_axis,body.orbit_mu,elapsed-orbit_period(body)*.30*(1.-float(i)/64.),e)-navigation.position
-			var distance:=maxf(.25,GravityTree.distance(point,Vector3.ZERO))
-			var depth:=Astro.render_distance(distance)
-			mesh.surface_add_vertex(navigation.world_to_ship(point/distance)*depth+viewer_offset*(1.-minf(1.,depth/distance)))
-		mesh.surface_end()
-		count+=1
-		if count>=8: break
-
 func update_projection(entry:Dictionary,move_body:bool):
 	var direction:Vector3=entry.origin_direction
 	var distance:float=entry.origin_distance
@@ -1674,6 +1618,7 @@ func update_projection(entry:Dictionary,move_body:bool):
 		distance=maxf(.25,GravityTree.distance(relative,Vector3.ZERO))
 		direction=relative/distance
 		if direction==Vector3.ZERO: direction=entry.origin_direction
+		if entry.kind<=6: distance=Keepout.berth(distance,entry.diameter_m)
 		entry.distance_m=distance
 		entry.render_depth=Astro.render_distance(distance)
 		entry.scale=entry.diameter_m/distance*entry.render_depth
@@ -1733,7 +1678,6 @@ func advance_navigation(dt:float):
 		refresh_collision_neighborhood()
 	navigation.advance(dt,nearby_collisions)
 	advance_gravity(dt)
-	update_gravity_paths(dt)
 	advance_metadata()
 	point_material.set_shader_parameter("ship_offset",navigation.position)
 	point_material.set_shader_parameter("ship_heading",navigation.heading())

@@ -9,8 +9,8 @@ uniform float fill = 1.;
 uniform float phase = 0.;
 uniform float energy = 1.;
 uniform float gather = 0.; // impulsion d'un clic
-uniform vec3 tint : source_color = vec3(.35,.80,.80);
-uniform vec3 tint2 : source_color = vec3(.95,1.,1.);
+uniform vec3 tint : source_color = vec3(.71,.81,.73);
+uniform vec3 tint2 : source_color = vec3(.97,.98,.94);
 varying flat vec3 shade;
 varying flat float seen;
 float hash(float n){ return fract(sin(n*12.9898+78.233)*43758.5453); }

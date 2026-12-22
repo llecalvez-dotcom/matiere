@@ -9,15 +9,13 @@ const WALK_RADIUS=1.65
 const C = preload("campaign.gd")
 const STATION_IDS = [0,1,2,3,4,5,6]
 const ANGLES = [-45.,-105.,45.,0.,105.,180.,180.]
-const NAMES = ["MATIÈRE","COLLECTEUR","AUTOMATES","BIG BANG","ARCHIVES","FONDERIE","LABORATOIRE"]
-const PAPER = "eef0ed"
-const SHELL = "d4dcda"
-const STEEL = "79888c"
-const DARK = "53656a"
+const NAMES = ["MATIÈRE","COLLECTEUR","AUTOMATES","BIG BANG","ATLAS","FONDERIE","LABORATOIRE"]
+const PAPER = "eeede7"
+const SHELL = "dcddd7"
+const STEEL = "9aa099"
+const DARK = "8a918b"
 const INK = "f1f3f3"
-const AMBER = "ed9031"
-const CYAN = "#8ad7d8"
-const GOLD = "#ffb05a"
+const GLOW = "#fbf7ea" # Lumière chaude : filets, appliques, états actifs.
 var mats := {}
 var boxes := {}
 var machines := {}
@@ -51,6 +49,8 @@ var landing:=0.
 const SEAT_RADIUS:=2.20
 const SEAT_EYE:=-.30 # Yeux d'une personne assise, environ 1,20 m du sol.
 const BENCH:=70 # Identifiant de la banquette pour hit().
+const LEVER:=71 # Poste de manœuvre.
+const BREACH:=72 # Fissure de la coque.
 var seated:=false
 var seat:=Vector3.ZERO
 var seat_blend:=0.
@@ -77,6 +77,11 @@ var core: Node3D
 var click_icons:Array[Node3D]=[]
 var auto_icons:Array[Node3D]=[]
 var tremor:=0. # Secousse douce, de 0 à 1.
+var jolt:=0.   # Choc sur la coque : bref et sec.
+var lean:=0.   # Roulis pendant une esquive, en degrés.
+var alert_level:=0.
+var threats:Node3D
+var levers:Array=[]
 var nozzles:=preload("nozzles.gd").new()
 var main_light: DirectionalLight3D
 var event_light:DirectionalLight3D # Éclair d’une supernova, à travers les vitres.
@@ -125,6 +130,7 @@ func _ready():
 	add_child(shell)
 	hull()
 	works.space=self
+	build_levers()
 	build_auto_ports()
 	add_child(launcher)
 	for i in STATION_IDS: station(i)
@@ -284,82 +290,83 @@ func station(i:int):
 		return
 	var base = pivot(self,ANGLES[i],STATION_RADIUS)
 	position_station(i,base)
-	machines[i]=works.build(i,base,"#d24c40" if i==3 else CYAN)
+	machines[i]=works.build(i,base,"#d24c40" if i==3 else GLOW)
 
 func blueprint(parent:Node3D,center:Vector3,angle:float,title:String,kind:int)->Node3D:
 	var sheet:=Node3D.new()
 	parent.add_child(sheet)
 	sheet.position=center
 	sheet.rotation.z=angle
-	box(sheet,Vector3.ZERO,Vector3(.34,.45,.014),"fdf9ea",.006)
-	print_on(sheet,Vector3(0,.162,.012),title,.032,"334b51")
-	for i in 4:
-		box(sheet,Vector3(-.055,-.075-i*.032,.011),Vector3(.18-i*.013,.005,.002),"91a3a2",.001)
+	works.slab(sheet,Vector3.ZERO,Vector2(.34,.45),.014,.030,"@ecran")
+	print_on(sheet,Vector3(0,.158,.012),title,.030,"f7f6f1")
 	if kind==0:
-		for j in 3:
-			box(sheet,Vector3(0,.06-j*.036,.011),Vector3(.13-j*.025,.026,.004),"6f9196",.002)
-		box(sheet,Vector3(.08,.02,.012),Vector3(.004,.13,.004),"69858b",.001)
+		for j in 3: box(sheet,Vector3(0,.045-j*.050,.011),Vector3(.15-j*.035,.030,.004),"b4cfb9",.002)
 	else:
 		for j in 3:
-			var orbit=hoop(sheet,.043,.028+j*.022,.002,"#6f9196")
+			var orbit=hoop(sheet,-.02,.030+j*.026,.0022,"#b4cfb9")
 			orbit.rotation.x=PI*.5
+			orbit.position.z=.010
 	lab_papers.append(sheet)
 	return sheet
 
 func build_laboratory():
 	var base=pivot(self,ANGLES[6],LAB_RADIUS)
 	position_station(6,base)
-	# Worktop with steel legs and integral drawers, angled to face the pilot.
-	box(base,Vector3(0,-.76,.10),Vector3(1.48,.10,.73),"@chene",.035)
-	for x in [-.60,.60]:
-		box(base,Vector3(x,-1.16,.11),Vector3(.095,.75,.49),"@gres",.015)
-	box(base,Vector3(-.47,-1.02,.16),Vector3(.35,.39,.45),"@chene",.025)
-	for i in 2:
-		box(base,Vector3(-.47,-.91-i*.16,.396),Vector3(.30,.13,.026),"@noyer",.012)
-		box(base,Vector3(-.47,-.91-i*.16,.42),Vector3(.12,.018,.02),"@laiton",.004)
-	box(base,Vector3(0,-.15,-.12),Vector3(1.42,.96,.055),"@laiton",.035)
-	box(base,Vector3(0,-.13,-.078),Vector3(1.36,.90,.035),"@email",.017)
-	print_on(base,Vector3(0,.235,-.054),"LABORATOIRE",.062,"334b51")
-	var caption=print_on(base,Vector3(0,.168,-.054),"PLANS ET RECHERCHES",.036,"167983")
-	blueprint(base,Vector3(0,-.11,-.04),-.035,"PLANS",0)
-	blueprint(base,Vector3(-.43,-.13,-.04),.07,"PHYSIQUE",1)
-	# Loose sheets, a pen, and sealed sample vials on the actual worktop.
-	for i in 3:
-		var loose=box(base,Vector3(-.07+i*.015,-.698+i*.006,.19-i*.014),Vector3(.31,.006,.42),"fdf9ea",.002)
-		loose.rotation.y=-.12+i*.07
-	for i in 4:
-		box(base,Vector3(-.10,-.674,.12+i*.045),Vector3(.16,.002,.006),"8aa0a0",.001)
-	var pen=box(base,Vector3(.16,-.682,.22),Vector3(.025,.025,.23),"526774",.008)
-	pen.rotation.y=.35
-	for i in 3:
-		var at:=Vector3(.17-i*.085,-.622,-.05)
-		var sample:Dictionary=works.vessel(base,at,.030,.15,0,false,1.5)
-		works.pour(sample,.72-i*.14,.35,.6,Color(["ff9a4a","9a7df0","57cfd0"][i]))
-		var cap=drum(base,at.y+.085,.033,.026,"@laiton")
-		cap.position.x=at.x
-		cap.position.z=at.z
+	# Un plan de travail en chêne sur deux joues blanches, et un panneau mural.
+	box(base,Vector3(0,-.75,.10),Vector3(1.48,.060,.73),"@chene",.028)
+	for x in [-.62,.62]: box(base,Vector3(x,-1.14,.10),Vector3(.10,.72,.58),"@gres",.04)
+	works.slab(base,Vector3(0,-.14,-.10),Vector2(1.42,.96),.05,.075,"@email")
+	print_on(base,Vector3(0,.250,-.070),"LABORATOIRE",.052,"3f4b44")
+	var caption=print_on(base,Vector3(0,.186,-.070),"PLANS ET RECHERCHES",.030,"7d8a82")
+	blueprint(base,Vector3(0,-.13,-.06),0.,"PLANS",0)
+	blueprint(base,Vector3(-.43,-.13,-.06),0.,"PHYSIQUE",1)
 	# Microscope: a real articulated optical instrument and its specimen slide.
 	var scope=Node3D.new()
 	base.add_child(scope)
 	scope.position=Vector3(.43,-.68,.22)
-	box(scope,Vector3(0,.02,0),Vector3(.32,.055,.34),"@fonte",.025)
-	box(scope,Vector3(.07,.20,-.06),Vector3(.10,.33,.13),"@laiton",.02)
-	var tube=drum(scope,.35,.052,.23,"@laiton")
+	box(scope,Vector3(0,.0,0),Vector3(.28,.045,.30),"@gres",.022)
+	box(scope,Vector3(.07,.20,-.06),Vector3(.08,.33,.11),"@gres",.03)
+	var tube=drum(scope,.35,.044,.23,"@satin")
 	tube.rotation.x=.38
-	ball(scope,Vector3(0,.235,.052),.036,"@laiton")
-	box(scope,Vector3(0,.12,.02),Vector3(.20,.025,.17),"@fonte",.01)
-	lab_glass=box(scope,Vector3(0,.14,.035),Vector3(.15,.009,.08),"#83c8c8",.003)
-	print_on(base,Vector3(.43,-.76,.472),"ÉCHANTILLONS",.034,"f4e6cd")
+	ball(scope,Vector3(0,.235,.052),.030,"@satin")
+	box(scope,Vector3(0,.12,.02),Vector3(.18,.020,.15),"@satin",.008)
+	lab_glass=box(scope,Vector3(0,.14,.035),Vector3(.15,.009,.08),GLOW,.003)
+	build_study_case(base)
 	# Small articulated lamp, switchable independently of the cockpit lights.
-	box(base,Vector3(-.65,-.676,.29),Vector3(.14,.035,.15),"@fonte",.018)
-	lab_switch=box(base,Vector3(-.65,-.65,.29),Vector3(.055,.014,.055),"#8ad7d8",.006)
-	box(base,Vector3(-.70,-.34,.19),Vector3(.035,.66,.035),"@laiton",.008)
-	box(base,Vector3(-.62,.02,.19),Vector3(.18,.045,.045),"@laiton",.008)
-	var light_shape=box(base,Vector3(-.55,.06,.19),Vector3(.23,.06,.12),"#e2ffff",.02)
+	box(base,Vector3(-.65,-.676,.29),Vector3(.14,.030,.15),"@gres",.014)
+	lab_switch=box(base,Vector3(-.65,-.65,.29),Vector3(.050,.012,.050),GLOW,.005)
+	box(base,Vector3(-.70,-.34,.19),Vector3(.022,.68,.022),"@satin",.009)
+	var light_shape=box(base,Vector3(-.70,.02,.21),Vector3(.20,.034,.10),GLOW,.015)
 	lab_lamp=lamp(base,Vector3(-.55,-.03,.20),"fffae5",.34,1.35)
 	var rotor=Node3D.new()
 	base.add_child(rotor)
-	machines[6]={"caption":caption,"lit":light_shape,"rotor":rotor,"lamp":lab_lamp,"color":CYAN,"active":true,"base":base}
+	machines[6]={"caption":caption,"lit":light_shape,"rotor":rotor,"lamp":lab_lamp,"color":GLOW,"active":true,"base":base}
+
+# Chambre d'étude : la feuille choisie y flotte pendant qu'un faisceau la lit.
+var study_sheet:Node3D
+var study_beam:Node3D
+var study_glass:Dictionary
+var study_load:=0. # 0 : vide ; sinon avancement de la première étude.
+func build_study_case(base:Node3D):
+	var at:=Vector3(.45,-.10,.075)
+	study_glass=works.vessel(base,at,.135,.36,70,false,.55)
+	for side in [-1.,1.]:
+		var cap:=drum(base,at.y+side*.192,.142,.022,"@satin")
+		cap.position.x=at.x
+		cap.position.z=at.z
+	study_sheet=blueprint(base,at,0.,"ÉTUDE",1)
+	lab_papers.erase(study_sheet)
+	study_sheet.scale=Vector3.ONE*.56
+	study_sheet.hide()
+	study_beam=box(base,at,Vector3(.215,.006,.05),GLOW,.002)
+	study_beam.hide()
+
+func show_studies(studies:Array):
+	study_load=0.
+	for item in studies: study_load=maxf(study_load,.001+1.-float(item.remaining)/maxf(.001,float(item.total)))
+	study_sheet.visible=study_load>0.
+	study_beam.visible=study_load>0.
+	works.pour(study_glass,.22 if study_load>0. else .05,.9 if study_load>0. else .1,.8 if study_load>0. else .15,works.SOURCE)
 
 func toggle_lab_lamp():
 	lab_lamp_on=not lab_lamp_on
@@ -376,6 +383,7 @@ func lab_hit(ray:Vector3)->int:
 	var local:=base.basis.inverse()*ray
 	var point:=plane_hit(origin,local,-.04)
 	if absf(point.x)<.22 and point.y>-.45 and point.y<.14: return 6
+	if point.x>.25 and point.x<.66 and point.y>-.34 and point.y<.2: return 6
 	if point.x>-.68 and point.x<-.22 and point.y>-.44 and point.y<.12: return 60
 	var near:=plane_hit(origin,local,.30)
 	if near.x>.22 and near.x<.75 and near.y>-.78 and near.y<-.32: return 61
@@ -441,7 +449,7 @@ func update_unlocks(state):
 	if ghost_material==null:
 		ghost_material=StandardMaterial3D.new()
 		ghost_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		ghost_material.albedo_color=Color(.63,.86,.87,.28)
+		ghost_material.albedo_color=Color(.90,.93,.88,.24)
 		ghost_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	for pair in [[1,"collector"],[2,"automates"],[4,"archives"],[5,"foundry"]]:
 		var id:int=pair[0]
@@ -460,7 +468,7 @@ func update_unlocks(state):
 				elif ghost_originals.has(node_id):
 					child.material_override=ghost_originals[node_id]
 					ghost_originals.erase(node_id)
-	machines[3].base.visible=state.big_bang_discovered
+	machines[3].base.visible=state.big_bang_discovered and industry_open
 
 func update_research_icons(click_rank:int,auto_rank:int):
 	for i in click_icons.size(): click_icons[i].visible=i<click_rank
@@ -476,7 +484,7 @@ func update_factories(ranks:Array,_enabled:Array):
 	var installed:=false
 	for rank in ranks:
 		if rank>0: installed=true
-	nozzles.visible=installed
+	nozzles.visible=installed and rocks.nozzle_rest<INF
 
 const IN_SIGHT:=12
 var salvo:Array=[] # Dernier envoi manuel, à montrer au joueur.
@@ -511,6 +519,9 @@ func update_camera():
 	rocks.viewer_offset=camera.position
 	camera.rotation_degrees = Vector3(pitch,-yaw,0)
 	# Une onde gravitationnelle berce l'Arche.
+	if not observing:
+		camera.rotation_degrees.z+=lean
+		if jolt>.004: camera.rotation_degrees+=Vector3(sin(clock*61.),cos(clock*53.)*.7,sin(clock*47.)*1.2)*jolt*2.1
 	if tremor>0. and not observing: camera.rotation_degrees+=Vector3(sin(clock*7.3),cos(clock*5.9)*.8,sin(clock*4.7)*1.5)*tremor*.42
 
 func walk(input:Vector2,dt:float,sprint:=false):
@@ -535,6 +546,87 @@ func slide(next:Vector3)->Vector3:
 	for point in choices:
 		if can_stand(point) and point.distance_to(next)<best.distance_to(next): best=point
 	return best
+
+# ---- Poste de manœuvre ----
+
+const LEVER_BEARING:=34. # Entre la banquette et la jardinière, face à « Matière ».
+const LEVER_RADIUS:=2.12
+
+func lever_spot(west:bool)->Vector3:
+	var angle:=deg_to_rad(LEVER_BEARING if west else -LEVER_BEARING)
+	return (POLE_HOME if west else POLE_INDUSTRY)+Vector3(sin(angle),0.,-cos(angle))*LEVER_RADIUS
+
+## Un levier par pôle : colonne blanche, trois voyants, bras à boule rouge.
+func build_levers():
+	for west in [true,false]:
+		var root:=Node3D.new()
+		(self if west else industry_shell).add_child(root)
+		root.position=lever_spot(west)
+		root.rotation_degrees.y=-LEVER_BEARING if west else LEVER_BEARING
+		var floor_y:float=shell.FLOOR_Y
+		works.turned(root,[Vector2(.17,floor_y),Vector2(.17,floor_y+.03),Vector2(.15,floor_y+.045),Vector2(.07,floor_y+.10),Vector2(.048,floor_y+.30),Vector2(.052,-.86),Vector2(.080,-.80)],"@gres")
+		box(root,Vector3(0,-.735,0),Vector3(.25,.14,.19),"@gres",.045)
+		var lights:=[]
+		for i in 3: lights.append(ball(root,Vector3((i-1)*.050,-.735,.093),.0115,DARK))
+		var arm:=Node3D.new()
+		root.add_child(arm)
+		arm.position=Vector3(0,-.665,0)
+		works.pipe(arm,[Vector3.ZERO,Vector3(0,.12,0),Vector3(0,.33,0)],.0135,"@satin")
+		ball(arm,Vector3(0,.365,0),.052,"@laque")
+		arm.rotation.x=.72
+		levers.append({"root":root,"arm":arm,"lights":lights,"pull":0.,"west":west})
+
+func swing_lever(west:bool):
+	for item in levers: if item.west==west: item.pull=1.
+
+func animate_levers(dt:float):
+	for item in levers:
+		item.pull=maxf(0.,item.pull-dt*1.1)
+		item.arm.rotation.x=.72-1.44*sin(PI*pow(item.pull,.6))
+		var beat:=int(clock*4.)
+		for i in 3:
+			var on:bool=alert_level>0. and beat%3==i
+			item.lights[i].material_override=material("#ff7a5a" if on else (GLOW if focus==LEVER else DARK))
+
+func lever_hit(eye:Vector3,ray:Vector3)->bool:
+	var west:=eye.x<0.
+	if not west and not industry_open: return false
+	var top:=lever_spot(west)+Vector3(0.,-.52,0.)
+	var toward:=top-eye
+	return toward.length()<4.9 and ray.normalized().angle_to(toward)<atan(.27/toward.length())
+
+## Marche jusqu'à un point du pôle, puis regarde dans la direction voulue.
+func walk_to(destination:Vector3,look:Vector3):
+	stand_up()
+	transit.clear()
+	travel_station=-1
+	var center:=POLE_HOME if destination.x<0. else POLE_INDUSTRY
+	var here:=POLE_HOME if player_position.x<0. else POLE_INDUSTRY
+	if here!=center or player_position.distance_to(here)>WALK_RADIUS:
+		transit.append(Vector3(player_position.x,0,0))
+		transit.append(Vector3(center.x,0,0))
+	transit.append(destination)
+	var gaze_on:=look-destination
+	aim(rad_to_deg(atan2(gaze_on.x,-gaze_on.z)),clampf(rad_to_deg(atan2(gaze_on.y,Vector2(gaze_on.x,gaze_on.z).length())),-32.,24.))
+
+func go_to_lever():
+	var west:=player_position.x<0.
+	var spot:=lever_spot(west)
+	var center:=POLE_HOME if west else POLE_INDUSTRY
+	walk_to(center+(spot-center).normalized()*.75,spot+Vector3(0,-.50,0))
+
+func face_breach(point:Vector3):
+	var center:=POLE_HOME if point.x<0. else POLE_INDUSTRY
+	var out:=Vector3(point.x-center.x,0.,point.z-center.z).normalized()
+	walk_to(center+out*.9,point)
+
+## Coup de propulseurs : l'Arche roule d'un côté, puis se redresse.
+func lean_away(side:float):
+	var roll:=create_tween()
+	roll.tween_property(self,"lean",-13.*side,1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	roll.tween_property(self,"lean",3.*side,2.2).set_trans(Tween.TRANS_SINE)
+	roll.tween_property(self,"lean",0.,1.4).set_trans(Tween.TRANS_SINE)
+	tremor=maxf(tremor,.35)
 
 # ---- Banquettes ----
 
@@ -720,6 +812,8 @@ func hit(point:Vector2) -> int:
 			if distance<best_distance:
 				best_distance=distance
 				best_id=i
+	if best_id<0 and threats!=null and threats.breach_hit(camera.position,ray)>=0: return BREACH
+	if best_id<0 and lever_hit(camera.position,ray): return LEVER
 	if best_id<0 and not seated:
 		var at:=seat_hit(camera.position,ray)
 		if at!=Vector3.INF and at.distance_to(camera.position)<3.8 and bench_angle(at,.30)!=INF and (at.x<0. or industry_open): return BENCH
@@ -735,17 +829,20 @@ func cinema(t:float):
 		return
 	prologue.material_override.set_shader_parameter("seconds",t)
 	var breach := smoothstep(9.,12.,t)
-	light.light_color = Color("ff6322").lerp(Color("65ffff"),breach)
+	light.light_color = Color("ff6322").lerp(Color("fff1d8"),breach)
 	light.light_energy = (.35+.3*sin(t*4.))*smoothstep(1.,4.,t)+breach*3.5
 	light.light_energy *= 1.-smoothstep(16.3,17.4,t)
 	pitch = lerpf(-3.,-7.,smoothstep(16.,19.,t))
 	yaw = 0.
 	update_camera()
 
-func explode():
+## Nouvel univers : ciel vide, corridor refermé, joueur au pôle de recherche.
+func rebirth():
 	launcher.stop_fire()
 	rocks.clear_all()
 	burst = 1.
+	if seated: stand_up()
+	player_position=POLE_HOME
 	face_station(-1)
 
 func _process(dt):
@@ -755,6 +852,8 @@ func _process(dt):
 		event_light.light_energy=burst*2.2
 		event_light.look_at_from_position(Vector3.ZERO,-rocks.stellar_show.light_direction,Vector3.UP if absf(rocks.stellar_show.light_direction.y)<.95 else Vector3.RIGHT)
 	tremor=maxf(0.,tremor-dt*.09)
+	jolt*=exp(-dt*4.2)
+	animate_levers(dt)
 	advance_transit(dt)
 	advance_body(dt)
 	advance_station_animations(dt)
@@ -781,8 +880,12 @@ func _process(dt):
 		var m = machines[i]
 		if i==6:
 			lab_lamp.light_energy=.34 if lab_lamp_on else 0.
-			lab_switch.material_override=material("#8ad7d8" if lab_lamp_on else "#526774")
-			lab_glass.material_override=material("#e8ffff" if focus==61 else "#83c8c8")
+			lab_switch.material_override=material(GLOW if lab_lamp_on else STEEL)
+			lab_glass.material_override=material("#ffffff" if focus==61 else "#d9dbd3")
+			if study_load>0.:
+				study_sheet.rotation.y=sin(clock*.9)*.38
+				study_sheet.position.y=-.10+.012*sin(clock*1.7)
+				study_beam.position.y=-.10+.105*sin(clock*2.3)
 			for paper_index in lab_papers.size():
 				var selected:bool=focus==(6 if paper_index==0 else 60)
 				lab_papers[paper_index].scale=lab_papers[paper_index].scale.lerp(Vector3.ONE*(1.025 if selected else 1.),minf(1.,dt*8.))
@@ -800,5 +903,5 @@ func _process(dt):
 	atom.scale = Vector3.ONE*(.93+.055*sin(clock*3.)+pulse*.26)
 	if burst>0.:
 		burst = maxf(0.,burst-dt*.72)
-		light.light_color = Color("89fffc")
+		light.light_color = Color("fff3dc")
 		light.light_energy = burst*9.

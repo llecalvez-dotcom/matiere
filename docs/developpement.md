@@ -34,7 +34,13 @@ Vérifier le texte final, les assertions et les erreurs GDScript du journal, pas
 | `stellar_life.gd` | Géantes, nébuleuse, supernova, résidus, plafonds et annonces (`-- --photos <dossier>`) |
 | `finale.gd` | Film de fin, bilan, crédits et réglages (`-- --photos <dossier>`) |
 | `finished_sky.gd` | Fond du ciel : croissance pendant la partie, ciel achevé inchangé après le film, reprise, recherche, aucun objet compté |
-| `encounters.gd` | Rencontres (trajectoires hors de la coque, récompense unique), carnet de bord, clic sur les galaxies, buses et vrais modèles |
+| `encounters.gd` | Rencontres (trajectoires hors de la coque, récompense unique), défis du moment, clic sur les galaxies, buses et vrais modèles |
+| `studies.gd` | Études : durée, chambres, laboratoire jamais fermé, remboursement, absence du joueur, Big Bang |
+| `challenges.gd` | Carnet : paliers, validation unique, insignes, avantages, sauvegarde et Big Bang |
+| `clearance.gd` | Rien ne traverse la coque : vols, livraisons, astres voisins, rencontres, essaims et queues ; réglage « Buses » |
+| `threats.gd` | Dangers : délai, esquive depuis chaque baie, tir, impact, production, réparation et sauvegarde |
+| `genesis.gd` | Big Bang : film, remise à zéro, répartition obligatoire, reprise après fermeture |
+| `nouveautes.gd` | Déclenche tout de suite un danger (`-- danger`) ou un Big Bang (`-- bigbang`) sur une copie de la partie |
 | `end_universe.gd` | Place le joueur dans l'Arche, univers achevé, à partir d'une copie de sa sauvegarde (`-- --photos <dossier>` pour les images) |
 | `finale_preview.gd` | Joue le film de fin en entier, avec la musique, sur une partie fictive |
 | `saved_settings.gd` | Volume doux et éclairs adoucis repris au lancement suivant |
@@ -45,11 +51,11 @@ Vérifier le texte final, les assertions et les erreurs GDScript du journal, pas
 | `navigation.gd` | Mouvement, parallaxe, flux automatiques, indépendance du canon |
 | `observatory.gd` | Zoom, sélection, échelle apparente, séparation |
 | `planetary_systems.gd` | Relations, orbites hiérarchiques, stabilité et restauration ; vérifier la compatibilité avec la décision 0.18 |
-| `pacing_full.gd` | Durée simulée selon le nombre de Big Bang et le profil de joueur ; échoue si l'objectif de 30 à 50 h n'est plus tenu |
+| `pacing_full.gd` | Durée simulée selon le nombre de Big Bang et le profil de joueur ; échoue si l'objectif de 15 à 25 h n'est plus tenu |
 | `celestial_models.gd` | Dimensions, variété et stabilité des 18 familles, assemblage, tir, lumière et reprise |
 | `hull_joints.gd` | Coque sans fuite porte ouverte ou fermée, passage dégagé, verre seul devant les baies |
 | `movement.gd` | Marche, sprint, saut, glissement contre les bords, limites et position enregistrée |
-| `quick_bar.gd` | Barre du bas, limites des actions à distance, filtre, suivi, recherche d'une famille, envoi placé dans la vue, banquettes |
+| `quick_bar.gd` | Barre du bas en icônes, silence des automates, limites des actions à distance, filtre, suivi, recherche d'une famille, envoi placé dans la vue, banquettes |
 | `interface_gallery.gd` | Planches de tous les écrans sur une partie fictive (`-- <dossier> [écran…]`, rendu réel) |
 | `fabrication_lots.gd` | Quantités 1, 3, 10, 50 et maximum : coût, quota restant, écran et tir de chaque objet |
 | `machine_states.gd` | Rang, niveau de matière, vitrines, fantômes et réservoirs selon l'état ; machines cliquables depuis l'accès rapide |

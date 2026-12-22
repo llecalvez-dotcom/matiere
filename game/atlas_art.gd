@@ -4,7 +4,7 @@ extends Control
 const DARK := Color("10252b")
 const LINE := Color("76999c")
 const LIGHT := Color("e6f4f2")
-const CYAN := Color("75e0df")
+const CYAN := Color("b9d6c0")
 const GOLD := Color("e9be78")
 const PALE := Color("adcbcf")
 var entry:Dictionary
@@ -201,7 +201,7 @@ func astronomy():
 			for j in 7:
 				var y:=92.+j*26.
 				arrow(Vector2(233,y),Vector2(445,y),GOLD)
-			draw_rect(Rect2(449,65,136,208),Color("336e7b"))
+			draw_rect(Rect2(449,65,136,208),Color("3f5a4b"))
 			for i in 4: line(Vector2(449+i*34,65),Vector2(449+i*34,273),PALE,1.)
 			for i in 6: line(Vector2(449,65+i*35),Vector2(585,65+i*35),PALE,1.)
 			text_at(Vector2(84,321),"Étoile")

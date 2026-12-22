@@ -8,9 +8,9 @@ const Lab=preload("experiments.gd")
 const UI=preload("interface.gd")
 const W:=940.
 const H:=490.
-const MINT:=UI.MINT
+const SAGE:=UI.SAGE
 const GOLD:=UI.GOLD
-const BRASS:=UI.BRASS
+const SAND:=UI.SAND
 const WHITE:=UI.WHITE
 const MUTED:=UI.MUTED
 const TINTS:=[Color("a58d76"),Color("b9c4c9"),Color("9fd8ee"),Color("f0c35e"),Color("cdb7ff")]
@@ -99,8 +99,8 @@ func glow(at:Vector2,radius:float,color:Color,strength:=.10):
 
 func family(at:Vector2,radius:float,kind:int):
 	if not is_instance_valid(portraits): return
-	disc(at,radius+2.5,BRASS)
-	disc(at,radius,Color("0b1417"))
+	disc(at,radius+2.5,SAND)
+	disc(at,radius,Color("111715"))
 	var picture:Texture2D=portraits.image(kind)
 	var points:=PackedVector2Array()
 	var uvs:=PackedVector2Array()
@@ -311,7 +311,7 @@ func _draw():
 	if item.is_empty(): return
 	if item.has("figure"):
 		var frame:=figure_rect()
-		slab(frame,Color("0a1215"),Color(1,1,1,.05),16)
+		slab(frame,Color("101614"),Color(1,1,1,.05),16)
 		call("figure_"+String(item.figure).replace("-","_"),frame)
 	match item.kind:
 		"choix": draw_choices()
@@ -326,7 +326,7 @@ func lit(action:String,index:int)->bool:
 	return hover>=0 and hover<spots.size() and spots[hover][1]==action and spots[hover][2]==index
 
 func card(rect:Rect2,chosen:bool,hot:bool):
-	slab(rect,Color("1f3d3f") if chosen else (UI.TILE_UP if hot else UI.TILE),MINT if chosen else Color(1,1,1,.16 if hot else .07),14,2 if chosen else 1)
+	slab(rect,UI.CHOSEN if chosen else (UI.TILE_UP if hot else UI.TILE),SAGE if chosen else Color(1,1,1,.16 if hot else .07),14,2 if chosen else 1)
 
 func draw_choices():
 	for spot in spots:
@@ -334,19 +334,19 @@ func draw_choices():
 		card(spot[0],answer==[i],lit("choix",i))
 		text(spot[0].grow(-8.),item.options[i],18,WHITE,true)
 	if item.has("portraits"):
-		slab(Rect2(0,0,W,H-96.),Color("0a1215"),Color(1,1,1,.05),16)
+		slab(Rect2(0,0,W,H-96.),Color("101614"),Color(1,1,1,.05),16)
 		for spot in spots:
 			var i:int=spot[2]
 			var at:=Vector2(spot[0].get_center().x,(H-96.)*.5)
 			family(at,86.,item.portraits[i])
-			if answer==[i]: ring(at,96.,MINT,3.)
+			if answer==[i]: ring(at,96.,SAGE,3.)
 
 func order_card(rect:Rect2,index:int,color:Color):
 	if not item.has("big"):
 		text(rect,item.items[index],17,color,true)
 		return
 	var half:=Vector2(rect.size.x,rect.size.y*.46)
-	text(Rect2(rect.position,half),item.big[index],30,Color(MINT,color.a),true)
+	text(Rect2(rect.position,half),item.big[index],30,Color(SAGE,color.a),true)
 	text(Rect2(rect.position+Vector2(0,half.y),half),item.items[index],15,color,true)
 
 func draw_order():
@@ -359,10 +359,10 @@ func draw_order():
 			if i<answer.size():
 				card(rect,true,lit("retirer",i))
 				order_card(Rect2(rect.position+Vector2(12,40),rect.size-Vector2(24,46)),answer[i],WHITE)
-			else: slab(rect,Color("0b1417"),Color(BRASS,.35 if i==answer.size() else .15),14)
-			disc(rect.position+Vector2(rect.size.x*.5,24),15.,Color(BRASS,.9 if i<=answer.size() else .3))
+			else: slab(rect,Color("111715"),Color(SAND,.35 if i==answer.size() else .15),14)
+			disc(rect.position+Vector2(rect.size.x*.5,24),15.,Color(SAND,.9 if i<=answer.size() else .3))
 			text(Rect2(rect.position+Vector2(0,9),Vector2(rect.size.x,30)),str(i+1),16,UI.INK,true)
-			if i<count-1: arrow(Vector2(rect.end.x+5.,rect.get_center().y),Vector2(rect.end.x+29.,rect.get_center().y),Color(BRASS,.7))
+			if i<count-1: arrow(Vector2(rect.end.x+5.,rect.get_center().y),Vector2(rect.end.x+29.,rect.get_center().y),Color(SAND,.7))
 		else:
 			var used:=answer.has(i)
 			card(rect,false,lit("placer",i) and not used)
@@ -398,16 +398,16 @@ func draw_links():
 				inside.size.x-=picture.size.x+12.
 		if not hidden: text(inside,item.left[i] if left else item.right[i],19,WHITE,true)
 		var port:=Vector2(rect.end.x if left else rect.position.x,rect.get_center().y)
-		disc(port,8.,MINT if linked else Color(BRASS,.8))
-		disc(port,3.5,Color("0a1215"))
+		disc(port,8.,SAGE if linked else Color(SAND,.8))
+		disc(port,3.5,Color("101614"))
 	for i in answer.size():
 		if answer[i]<0: continue
 		var from:=spot_rect("gauche",i)
 		var to:=spot_rect("droite",answer[i])
-		wire(Vector2(from.end.x,from.get_center().y),Vector2(to.position.x,to.get_center().y),MINT,3.4)
+		wire(Vector2(from.end.x,from.get_center().y),Vector2(to.position.x,to.get_center().y),SAGE,3.4)
 	if picked>=0:
 		var from:=spot_rect("gauche",picked)
-		wire(Vector2(from.end.x,from.get_center().y),pointer,Color(MINT,.55),2.6)
+		wire(Vector2(from.end.x,from.get_center().y),pointer,Color(SAGE,.55),2.6)
 
 func spot_rect(action:String,index:int)->Rect2:
 	for spot in spots:
@@ -416,12 +416,12 @@ func spot_rect(action:String,index:int)->Rect2:
 
 func meter(rect:Rect2,title:String,value:float,limit:float,mark:float,fine:bool,shown:String):
 	text(Rect2(rect.position,Vector2(rect.size.x,22)),title,15,MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
-	text(Rect2(rect.position,Vector2(rect.size.x,22)),shown,16,MINT if fine else GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
+	text(Rect2(rect.position,Vector2(rect.size.x,22)),shown,16,SAGE if fine else GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
 	var bar:=Rect2(rect.position+Vector2(0,29),Vector2(rect.size.x,12))
-	slab(bar,Color("0a1113"),Color(1,1,1,.05),6)
+	slab(bar,Color("101513"),Color(1,1,1,.05),6)
 	var share:=clampf(value/limit,0.,1.)
-	if share>0.: slab(Rect2(bar.position,Vector2(maxf(12.,bar.size.x*share),12.)),MINT if fine else GOLD,Color(0,0,0,0),6,0)
-	if mark>0.: draw_rect(Rect2(bar.position.x+bar.size.x*minf(1.,mark/limit)-1.5,bar.position.y-5.,3.,22.),BRASS)
+	if share>0.: slab(Rect2(bar.position,Vector2(maxf(12.,bar.size.x*share),12.)),SAGE if fine else GOLD,Color(0,0,0,0),6,0)
+	if mark>0.: draw_rect(Rect2(bar.position.x+bar.size.x*minf(1.,mark/limit)-1.5,bar.position.y-5.,3.,22.),SAND)
 
 func draw_lot():
 	for spot in spots:
@@ -438,14 +438,14 @@ func draw_lot():
 		else:
 			var parts:=[]
 			if item.has("cost"): parts.append(["%d" % item.cost[i],item.units[0],GOLD])
-			if item.has("gain"): parts.append(["%d" % item.gain[i],item.units[1],MINT])
+			if item.has("gain"): parts.append(["%d" % item.gain[i],item.units[1],SAGE])
 			var width:=rect.size.x/parts.size()
 			for j in parts.size():
 				var x:=rect.position.x+j*width
 				text(Rect2(x,rect.position.y+rect.size.y*.44,width,rect.size.y*.26),parts[j][0],27 if rect.size.y>110. else 22,parts[j][2],true)
 				text(Rect2(x,rect.position.y+rect.size.y*.72,width,rect.size.y*.20),parts[j][1],14,MUTED)
 		if int(item.get("limit",1))>1:
-			disc(rect.position+Vector2(rect.size.x-24,24),15.,MINT if count>0 else Color("33464c"))
+			disc(rect.position+Vector2(rect.size.x-24,24),15.,SAGE if count>0 else Color("36423d"))
 			text(Rect2(rect.position+Vector2(rect.size.x-40,8),Vector2(32,32)),"×%d" % count,14,UI.INK if count>0 else MUTED,true)
 	var y:=H-52.
 	match item.rule:
@@ -495,11 +495,11 @@ func draw_bins():
 		var held_load:=Lab.load_of(item,answer,bin)
 		var goal:int=item.need[bin] if item.has("need") else item.cap[bin]
 		var fine:=held_load==goal if item.has("need") else held_load<=goal
-		slab(rect,Color("0b1417"),Color(MINT if fine and held_load>0 else BRASS,.7),16,2)
+		slab(rect,Color("111715"),Color(SAGE if fine and held_load>0 else SAND,.7),16,2)
 		var top:=rect.end.y-8.-goal*unit_height()
-		dashed(Vector2(rect.position.x+8.,top),Vector2(rect.end.x-8.,top),Color(BRASS,.8))
+		dashed(Vector2(rect.position.x+8.,top),Vector2(rect.end.x-8.,top),Color(SAND,.8))
 		text(Rect2(rect.position-Vector2(0,34),Vector2(rect.size.x,28)),item.bins[bin],17,WHITE,true)
-		text(Rect2(rect.position+Vector2(0,rect.size.y+4.),Vector2(rect.size.x,26)),"%d / %d" % [held_load,goal],17,MINT if fine and held_load>0 else (GOLD if held_load>goal else MUTED),true)
+		text(Rect2(rect.position+Vector2(0,rect.size.y+4.),Vector2(rect.size.x,26)),"%d / %d" % [held_load,goal],17,SAGE if fine and held_load>0 else (GOLD if held_load>goal else MUTED),true)
 	text(Rect2(0,356,W,24),"Glisse un bloc dans un bac, ou clique dessus pour le changer de place.",15,MUTED)
 	for pass_index in 2:
 		for i in item.items.size():
@@ -510,7 +510,7 @@ func draw_bins():
 			slab(rect,tint.darkened(.28 if not lit("bloc",i) else .12),tint.lightened(.2),9,1)
 			var words:="%s  ·  %d" % [item.items[i],item.size[i]]
 			if item.has("value"): words+="\nutilité %d" % item.value[i]
-			text(rect.grow(-3.),words,16 if rect.size.y>34. else 14,Color("0d1618"),true)
+			text(rect.grow(-3.),words,16 if rect.size.y>34. else 14,Color("121816"),true)
 
 func dial_text(i:int)->String:
 	var dial:Dictionary=item.dials[i]
@@ -526,21 +526,21 @@ func draw_dials():
 		var values:=Lab.dial_values(item.dials[i])
 		var share:=dial_index(i)/maxf(1.,values.size()-1)
 		var track:=Rect2(316,y+20,398,8)
-		slab(track,Color("0a1113"),Color(1,1,1,.08),4)
-		if share>0.: slab(Rect2(track.position,Vector2(track.size.x*share,8)),Color(MINT,.85),Color(0,0,0,0),4,0)
+		slab(track,Color("101513"),Color(1,1,1,.08),4)
+		if share>0.: slab(Rect2(track.position,Vector2(track.size.x*share,8)),Color(SAGE,.85),Color(0,0,0,0),4,0)
 		if values.size()<=14:
-			for j in values.size(): draw_rect(Rect2(track.position.x+track.size.x*j/(values.size()-1.)-1.,y+34.,2.,6.),Color(BRASS,.7))
+			for j in values.size(): draw_rect(Rect2(track.position.x+track.size.x*j/(values.size()-1.)-1.,y+34.,2.,6.),Color(SAND,.7))
 		var knob:=Vector2(track.position.x+track.size.x*share,y+24.)
-		disc(knob,14. if lit("curseur",i) or held==i else 12.,UI.ENAMEL)
-		disc(knob,5.,MINT)
+		disc(knob,14. if lit("curseur",i) or held==i else 12.,WHITE)
+		disc(knob,5.,SAGE)
 		for part in [["moins",246.,"−"],["plus",742.,"+"]]:
 			var rect:=Rect2(part[1],y+4.,42.,40.)
 			slab(rect,UI.TILE_UP if lit(part[0],i) else UI.TILE,Color(1,1,1,.12),10)
 			text(rect,part[2],22,WHITE,true)
-		text(Rect2(794,y,142,48),dial_text(i),20,MINT,true,HORIZONTAL_ALIGNMENT_RIGHT)
+		text(Rect2(794,y,142,48),dial_text(i),20,SAGE,true,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func draw_network():
-	slab(Rect2(0,0,640,H-6.),Color("0a1215"),Color(1,1,1,.05),16)
+	slab(Rect2(0,0,640,H-6.),Color("101614"),Color(1,1,1,.05),16)
 	var flux:bool=item.mode=="flux"
 	for i in item.edges.size():
 		var edge:Array=item.edges[i]
@@ -549,23 +549,23 @@ func draw_network():
 		var on:bool=answer[i]>0
 		var hot:bool=hover==i
 		var width:float=2.+(9.*answer[i]/5. if flux else (5. if on else 0.))
-		line(a,b,MINT if on else Color(BRASS,.75 if hot else .35),width)
+		line(a,b,SAGE if on else Color(SAND,.75 if hot else .35),width)
 		if flux:
 			var way:=(b-a).normalized()
 			var tip:=a.lerp(b,.76)
-			draw_colored_polygon(PackedVector2Array([tip+way*11.,tip-way*6.+way.orthogonal()*8.,tip-way*6.-way.orthogonal()*8.]),MINT if on else Color(BRASS,.7))
+			draw_colored_polygon(PackedVector2Array([tip+way*11.,tip-way*6.+way.orthogonal()*8.,tip-way*6.-way.orthogonal()*8.]),SAGE if on else Color(SAND,.7))
 			if on:
-				for j in 5: disc(a.lerp(b,fposmod(clock*.24+j/5.,1.)),3.6,Color("d8fffb"))
+				for j in 5: disc(a.lerp(b,fposmod(clock*.24+j/5.,1.)),3.6,Color("eef6ef"))
 	for i in item.edges.size():
 		var at:=badge(i)
 		var on:bool=answer[i]>0
-		slab(Rect2(at-Vector2(25,16),Vector2(50,32)),Color("1f3d3f") if on else Color("162226"),MINT if on else Color(BRASS,.8 if hover==i else .5),10)
+		slab(Rect2(at-Vector2(25,16),Vector2(50,32)),UI.CHOSEN if on else Color("1e2724"),SAGE if on else Color(SAND,.8 if hover==i else .5),10)
 		text(Rect2(at-Vector2(25,16),Vector2(50,32)),"%d/%d" % [answer[i],item.edges[i][2]] if flux else str(item.edges[i][2]),17,WHITE,true)
 	for i in item.nodes.size():
 		var at:=node_at(i)
 		var terminal:bool=item.mode!="arbre" and (i==item.from or i==item.to)
-		disc(at,27.,BRASS if terminal else UI.ENAMEL)
-		disc(at,23.,Color("162226"))
+		disc(at,27.,SAND if terminal else WHITE)
+		disc(at,23.,Color("1e2724"))
 		text(Rect2(at-Vector2(25,25),Vector2(50,50)),item.nodes[i],21,WHITE,true)
 	var side:=Rect2(664,0,W-664.,H-6.)
 	slab(side,UI.TILE,Color(1,1,1,.07),16)
@@ -575,7 +575,7 @@ func draw_network():
 		for i in item.edges.size():
 			if item.edges[i][1]==item.to: arrived+=answer[i]
 		text(Rect2(side.position+Vector2(0,30),Vector2(side.size.x,24)),"Arrivée en %s" % item.nodes[item.to],16,MUTED)
-		text(Rect2(side.position+Vector2(0,56),Vector2(side.size.x,60)),"%d" % arrived if item.code!="E15" else "%d / %d" % [arrived,item.target],44,MINT,true)
+		text(Rect2(side.position+Vector2(0,56),Vector2(side.size.x,60)),"%d" % arrived if item.code!="E15" else "%d / %d" % [arrived,item.target],44,SAGE,true)
 		for node in item.nodes.size():
 			if node==item.from or node==item.to: continue
 			var enter:=0
@@ -586,7 +586,7 @@ func draw_network():
 			rows.append(["Nœud %s" % item.nodes[node],"entre %d · sort %d" % [enter,leave],enter==leave])
 	else:
 		text(Rect2(side.position+Vector2(0,30),Vector2(side.size.x,24)),"Coût du réseau" if item.mode=="arbre" else "Coût du chemin",16,MUTED)
-		text(Rect2(side.position+Vector2(0,56),Vector2(side.size.x,60)),str(Lab.network_cost(item,answer)),44,MINT,true)
+		text(Rect2(side.position+Vector2(0,56),Vector2(side.size.x,60)),str(Lab.network_cost(item,answer)),44,SAGE,true)
 		var linked:=Lab.reached(item,answer,0 if item.mode=="arbre" else item.from)
 		if item.mode=="arbre":
 			rows.append(["Liens posés","%d / 5" % answer.count(1),answer.count(1)==5])
@@ -595,7 +595,7 @@ func draw_network():
 	for i in rows.size():
 		var y:=side.position.y+150.+i*74.
 		text(Rect2(side.position.x,y,side.size.x,24),rows[i][0],16,MUTED)
-		text(Rect2(side.position.x,y+26.,side.size.x,28),rows[i][1],19,MINT if rows[i][2] else GOLD,true)
+		text(Rect2(side.position.x,y+26.,side.size.x,28),rows[i][1],19,SAGE if rows[i][2] else GOLD,true)
 	text(Rect2(side.position+Vector2(16,side.size.y-94.),Vector2(side.size.x-32.,80)),"Clique sur un lien pour changer son débit." if flux else "Clique sur un lien pour l’ajouter ou le retirer.",15,MUTED)
 
 ## --- Petits dessins des colonnes à relier ---
@@ -660,7 +660,7 @@ func figure_densite(frame:Rect2):
 func figure_detecteurs(frame:Rect2):
 	for i in 3:
 		var pane:=Rect2(frame.position.x+18.+i*306.,frame.position.y+20.,290.,frame.size.y-40.)
-		slab(pane,Color("10201f") if answer==[i] else Color("0e181b"),Color(MINT if answer==[i] else BRASS,.5),12)
+		slab(pane,Color("18201d") if answer==[i] else Color("131917"),Color(SAGE if answer==[i] else SAND,.5),12)
 		text(Rect2(pane.position+Vector2(0,10),Vector2(pane.size.x,26)),item.options[i],16,WHITE,true)
 		var base:=pane.end.y-56.
 		var path:=PackedVector2Array()
@@ -669,7 +669,7 @@ func figure_detecteurs(frame:Rect2):
 			var level:=.02*sin(k*1.7+clock*5.+i)
 			for peak in 3: level+=item.signals[i][peak]*exp(-pow((x-(.2+peak*.3))/.045,2.))
 			path.append(Vector2(pane.position.x+14.+x*(pane.size.x-28.),base-level*(pane.size.y-130.)))
-		draw_polyline(path,MINT,2.6,true)
+		draw_polyline(path,SAGE,2.6,true)
 		for peak in 3: text(Rect2(pane.position.x+14.+(.2+peak*.3)*(pane.size.x-28.)-45.,base+10.,90.,26.),["Fer","Silicium","Carbone"][peak],15,MUTED)
 
 func kepler(mean:float,e:float)->float:
@@ -686,7 +686,7 @@ func figure_ellipse(frame:Rect2):
 	var place:=func(ecc:float)->Vector2: return center-Vector2(cos(ecc)*a,sin(ecc)*b)
 	var path:=PackedVector2Array()
 	for i in 97: path.append(place.call(TAU*i/96.))
-	draw_polyline(path,Color(BRASS,.55),1.8,true)
+	draw_polyline(path,Color(SAND,.55),1.8,true)
 	for i in 22: disc(place.call(kepler(TAU*i/22.,e)),3.2,Color(WHITE,.34))
 	glow(focus,24.,Color("7fb0c9"))
 	sphere(focus,24.,Color("6f9fb8"))
@@ -694,8 +694,8 @@ func figure_ellipse(frame:Rect2):
 	for i in 4:
 		var at:Vector2=place.call(marks[i])
 		var chosen:=answer==[i]
-		disc(at,17.,MINT if chosen else Color("22343a"))
-		ring(at,17.,MINT if chosen else BRASS,2.)
+		disc(at,17.,SAGE if chosen else Color("2c3834"))
+		ring(at,17.,SAGE if chosen else SAND,2.)
 		text(Rect2(at-Vector2(17,17),Vector2(34,34)),str(i+1),17,UI.INK if chosen else WHITE,true)
 	sphere(place.call(kepler(fposmod(clock*.75,TAU),e)),9.,Color("e6e0d4"))
 
@@ -716,14 +716,14 @@ func figure_flux(frame:Rect2):
 			for c in d:
 				var rect:=Rect2(x-size*.5+c*cell,star.y-size*.5+r*cell,cell-2.,cell-2.)
 				draw_rect(rect,Color(1.,.88,.55,clampf(values[i]/36.,.06,1.)))
-				draw_rect(rect,Color(BRASS,.7),false,1.4)
+				draw_rect(rect,Color(SAND,.7),false,1.4)
 		text(Rect2(x-100,frame.end.y-64,200,24),"Distance %d" % d,16,MUTED)
-		text(Rect2(x-100,frame.end.y-38,200,28),str(values[i]),22,WHITE if i==0 else MINT,true)
+		text(Rect2(x-100,frame.end.y-38,200,28),str(values[i]),22,WHITE if i==0 else SAGE,true)
 
 func figure_vitesse(frame:Rect2):
 	var center:=frame.get_center()+Vector2(-30,14)
 	var unit:=frame.size.y*.095
-	ring(center,4.*unit,Color(BRASS,.35),1.4)
+	ring(center,4.*unit,Color(SAND,.35),1.4)
 	glow(center,1.2*unit,Color("7fb0c9"))
 	sphere(center,1.2*unit,Color("6f9fb8"))
 	var speed:=float(answer[0]+1) if answer.size()==1 else 0.
@@ -747,11 +747,11 @@ func figure_vitesse(frame:Rect2):
 			if frame.grow(-6.).has_point(spot): visible_path.append(spot)
 			else: break
 		if visible_path.size()>2:
-			draw_polyline(visible_path,Color(MINT if not crashed and not gone else GOLD,.9),2.6,true)
+			draw_polyline(visible_path,Color(SAGE if not crashed and not gone else GOLD,.9),2.6,true)
 			sphere(visible_path[int(fposmod(clock*46.,visible_path.size()))],8.,Color("f0ead9"))
-		text(Rect2(frame.end.x-300,frame.position.y+24,276,60),"Il s’écrase." if crashed else ("Il s’échappe." if gone else "L’orbite se referme."),19,GOLD if crashed or gone else MINT,true)
+		text(Rect2(frame.end.x-300,frame.position.y+24,276,60),"Il s’écrase." if crashed else ("Il s’échappe." if gone else "L’orbite se referme."),19,GOLD if crashed or gone else SAGE,true)
 	var from:=center+start*unit
-	disc(from,7.,UI.ENAMEL)
+	disc(from,7.,WHITE)
 	if speed>0.: arrow(from,from+Vector2(26.+speed*18.,0),WHITE)
 	text(Rect2(frame.position.x+20,frame.end.y-70,250,56),"Masse centrale 16\nDistance 4",15,MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
 
@@ -764,18 +764,18 @@ func figure_periodes(frame:Rect2):
 		var r:=radius*(1. if i==0 else 4.)
 		var period:=2. if i==0 else maxf(.5,float(answer[0]))
 		var angle:=-PI*.5+TAU*clock/period
-		ring(center,r,Color(BRASS,.5))
-		ring(center,r,Color(MINT,.8),3.,angle-.7,angle)
+		ring(center,r,Color(SAND,.5))
+		ring(center,r,Color(SAGE,.8),3.,angle-.7,angle)
 		sphere(center+Vector2.from_angle(angle)*r,8.,Color("e6e0d4"))
 	text(Rect2(frame.end.x-290,frame.position.y+80,270,60),"Premier satellite\ntaille 1, période 2 jours",16,MUTED)
-	text(Rect2(frame.end.x-290,frame.position.y+170,270,60),"Second satellite\ntaille 4, période %d jours" % int(answer[0]),16,MINT)
+	text(Rect2(frame.end.x-290,frame.position.y+170,270,60),"Second satellite\ntaille 4, période %d jours" % int(answer[0]),16,SAGE)
 	text(Rect2(frame.end.x-290,frame.position.y+266,270,60),"Une seconde de l’image\nvaut un jour",14,MUTED)
 
 func figure_resonance(frame:Rect2):
 	var center:=Vector2(frame.position.x+300.,frame.get_center().y)
 	var periods:=[6.,float(answer[0]),float(answer[1])]
 	var day:=float(answer[2])
-	line(center,center+Vector2(0,-frame.size.y*.47),Color(BRASS,.8),1.6)
+	line(center,center+Vector2(0,-frame.size.y*.47),Color(SAND,.8),1.6)
 	glow(center,15.,Color("ffd98a"))
 	sphere(center,15.,Color("ffdf9a"))
 	var ok:=true
@@ -783,10 +783,10 @@ func figure_resonance(frame:Rect2):
 		var r:=frame.size.y*(.17+.14*i)
 		var turns:float=day/periods[i]
 		var angle:=-PI*.5+TAU*turns
-		ring(center,r,Color(BRASS,.35))
+		ring(center,r,Color(SAND,.35))
 		if absf(turns-roundf(turns))>.01: ok=false
 		sphere(center+Vector2.from_angle(angle)*r,8.+i,[Color("d8b088"),Color("7fb8c9"),Color("cfa7d8")][i])
-		text(Rect2(frame.end.x-380,frame.position.y+38+i*62.,350,50),"%s : %s tours" % [["Intérieure","Milieu","Extérieure"][i],String.num(turns,2).replace(".",",")],18,MINT if absf(turns-roundf(turns))<.01 else MUTED,true)
+		text(Rect2(frame.end.x-380,frame.position.y+38+i*62.,350,50),"%s : %s tours" % [["Intérieure","Milieu","Extérieure"][i],String.num(turns,2).replace(".",",")],18,SAGE if absf(turns-roundf(turns))<.01 else MUTED,true)
 	text(Rect2(frame.end.x-380,frame.position.y+230,350,40),"Position au jour %d" % int(day),16,WHITE if ok else MUTED)
 
 func figure_transit(frame:Rect2):
@@ -797,10 +797,10 @@ func figure_transit(frame:Rect2):
 	sphere(center,10.*unit,Color("ffd58a"))
 	var phase:=fposmod(clock*.16,1.)
 	var x:=(phase*2.-1.)*15.
-	if radius>0.: disc(center+Vector2(x*unit,0),radius*unit,Color("0a1215"))
+	if radius>0.: disc(center+Vector2(x*unit,0),radius*unit,Color("101614"))
 	var plot:=Rect2(frame.position.x+470.,frame.position.y+50.,430.,frame.size.y-120.)
-	line(plot.position,Vector2(plot.position.x,plot.end.y),Color(BRASS,.6),1.6)
-	line(Vector2(plot.position.x,plot.end.y),plot.end,Color(BRASS,.6),1.6)
+	line(plot.position,Vector2(plot.position.x,plot.end.y),Color(SAND,.6),1.6)
+	line(Vector2(plot.position.x,plot.end.y),plot.end,Color(SAND,.6),1.6)
 	var level:=func(where:float)->float:
 		var cover:=smoothstep(10.+radius,10.-radius,absf(where)) if radius>0. else 0.
 		return cover*pow(radius/10.,2.)
@@ -811,7 +811,7 @@ func figure_transit(frame:Rect2):
 	for i in 121:
 		var share:=i/120.
 		curve.append(place.call(share,level.call((share*2.-1.)*15.)))
-	draw_polyline(curve,MINT,2.8,true)
+	draw_polyline(curve,SAGE,2.8,true)
 	disc(place.call(phase,level.call(x)),6.,WHITE)
 	text(Rect2(plot.position.x,plot.end.y+8.,plot.size.x,26),"Lumière reçue au cours du passage",15,MUTED)
 
@@ -826,17 +826,17 @@ func figure_fusion(frame:Rect2):
 		var way:=Vector2.from_angle(TAU*i/4.+PI*.25)
 		nucleus(Vector2(frame.position.x+200,middle.y)+way*(70.+6.*sin(clock*2.+i)),1,20.)
 	text(Rect2(frame.position.x+60,frame.end.y-52,280,30),"4 noyaux, 4 nucléons",17,MUTED)
-	arrow(Vector2(middle.x-70,middle.y),Vector2(middle.x+70,middle.y),BRASS,4.)
+	arrow(Vector2(middle.x-70,middle.y),Vector2(middle.x+70,middle.y),SAND,4.)
 	glow(middle,14.+3.*sin(clock*3.),Color("ffd98a"),.2)
 	var at:=Vector2(frame.end.x-200,middle.y)
 	if answer.size()==1:
 		var count:int=[1,4,12][answer[0]]
 		nucleus(at,count,20.)
-		text(Rect2(at.x-140,frame.end.y-52,280,30),"1 noyau, %d nucléon%s" % [count,"s" if count>1 else ""],17,MINT)
-	else: ring(at,56.,Color(BRASS,.6),2.)
+		text(Rect2(at.x-140,frame.end.y-52,280,30),"1 noyau, %d nucléon%s" % [count,"s" if count>1 else ""],17,SAGE)
+	else: ring(at,56.,Color(SAND,.6),2.)
 
 func band(rect:Rect2,lines:Array,span:Array,continuum:=0.,dark:=false,color=null,width:=5.):
-	slab(rect,Color("05090b"),Color(1,1,1,.10),7)
+	slab(rect,Color("0a0e0c"),Color(1,1,1,.10),7)
 	if continuum>0.:
 		var steps:=94
 		for i in steps:
@@ -845,7 +845,7 @@ func band(rect:Rect2,lines:Array,span:Array,continuum:=0.,dark:=false,color=null
 		var share:float=(float(value)-span[0])/(float(span[1])-span[0])
 		if share<0. or share>1.: continue
 		var x:=rect.position.x+share*rect.size.x
-		var tint:Color=Color("05090b") if dark else (color if color!=null else hue(share))
+		var tint:Color=Color("0a0e0c") if dark else (color if color!=null else hue(share))
 		if not dark: draw_rect(Rect2(x-width*1.6,rect.position.y+3.,width*3.2,rect.size.y-6.),Color(tint,.22))
 		draw_rect(Rect2(x-width*.5,rect.position.y+3.,width,rect.size.y-6.),tint)
 
@@ -855,21 +855,21 @@ func figure_spectres(frame:Rect2):
 	for i in 3:
 		var y:=frame.position.y+158.+i*74.
 		var chosen:=answer==[i]
-		text(Rect2(frame.position.x+24,y,120,50),item.options[i],16,MINT if chosen else MUTED,chosen,HORIZONTAL_ALIGNMENT_LEFT)
+		text(Rect2(frame.position.x+24,y,120,50),item.options[i],16,SAGE if chosen else MUTED,chosen,HORIZONTAL_ALIGNMENT_LEFT)
 		band(Rect2(frame.position.x+24,y,W-48,50),item.library[i],item.span,0.,false,null if chosen else Color(.62,.70,.72),4.)
 		text(Rect2(frame.position.x+36,y,140,50),item.options[i],15,WHITE if chosen else MUTED,chosen,HORIZONTAL_ALIGNMENT_LEFT)
 	if answer.size()==1:
 		for value in item.library[answer[0]]:
 			var x:float=frame.position.x+24.+(value-item.span[0])/float(item.span[1]-item.span[0])*(W-48.)
-			dashed(Vector2(x,frame.position.y+126.),Vector2(x,frame.position.y+158.+answer[0]*74.),MINT if item.observed.has(value) else GOLD)
+			dashed(Vector2(x,frame.position.y+126.),Vector2(x,frame.position.y+158.+answer[0]*74.),SAGE if item.observed.has(value) else GOLD)
 
 func figure_trois_spectres(frame:Rect2):
 	var lines:=[1.4,3.1,3.9,6.2,8.3]
 	for i in 3:
 		var y:=frame.position.y+30.+i*118.
-		text(Rect2(frame.position.x+24,y,60,86),["A","B","C"][i],26,MINT if answer==[i] else MUTED,true)
+		text(Rect2(frame.position.x+24,y,60,86),["A","B","C"][i],26,SAGE if answer==[i] else MUTED,true)
 		band(Rect2(frame.position.x+96,y,W-124,86),[] if i==0 else lines,[0,10],0. if i==2 else .85,i==1)
-		if answer==[i]: draw_rect(Rect2(frame.position.x+92,y-4.,W-116.,94.),MINT,false,2.)
+		if answer==[i]: draw_rect(Rect2(frame.position.x+92,y-4.,W-116.,94.),SAGE,false,2.)
 
 func figure_melange(frame:Rect2):
 	var lines:=[]
@@ -877,7 +877,7 @@ func figure_melange(frame:Rect2):
 		if answer[i]>0: lines.append_array(item.library[i])
 	text(Rect2(frame.position+Vector2(24,10),Vector2(400,24)),"Signal observé",15,WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
 	band(Rect2(frame.position.x+24,frame.position.y+38,W-48,62),item.observed,item.span)
-	text(Rect2(frame.position+Vector2(24,112),Vector2(400,24)),"Ton mélange",15,MINT,true,HORIZONTAL_ALIGNMENT_LEFT)
+	text(Rect2(frame.position+Vector2(24,112),Vector2(400,24)),"Ton mélange",15,SAGE,true,HORIZONTAL_ALIGNMENT_LEFT)
 	band(Rect2(frame.position.x+24,frame.position.y+140,W-48,62),lines,item.span)
 
 func figure_decalage(frame:Rect2):
@@ -889,12 +889,12 @@ func figure_decalage(frame:Rect2):
 			if absf(value-seen)<.6: matches+=1
 	text(Rect2(frame.position+Vector2(24,16),Vector2(500,24)),"Galaxie observée",16,WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
 	band(Rect2(frame.position.x+24,frame.position.y+46,W-48,96),item.observed,item.span)
-	text(Rect2(frame.position+Vector2(24,146),Vector2(W-48.,50)),"Empreinte décalée",16,MINT,true,HORIZONTAL_ALIGNMENT_RIGHT)
+	text(Rect2(frame.position+Vector2(24,146),Vector2(W-48.,50)),"Empreinte décalée",16,SAGE,true,HORIZONTAL_ALIGNMENT_RIGHT)
 	band(Rect2(frame.position.x+24,frame.position.y+200,W-48,96),shifted,item.span)
 	for value in shifted:
 		var x:float=frame.position.x+24.+(value-item.span[0])/float(item.span[1]-item.span[0])*(W-48.)
-		dashed(Vector2(x,frame.position.y+142.),Vector2(x,frame.position.y+200.),Color(MINT,.6))
-	text(Rect2(frame.position.x,frame.position.y+308,W,30),"%d raie%s superposée%s" % [matches,"s" if matches>1 else "","s" if matches>1 else ""],17,MINT if matches==3 else MUTED,true)
+		dashed(Vector2(x,frame.position.y+142.),Vector2(x,frame.position.y+200.),Color(SAGE,.6))
+	text(Rect2(frame.position.x,frame.position.y+308,W,30),"%d raie%s superposée%s" % [matches,"s" if matches>1 else "","s" if matches>1 else ""],17,SAGE if matches==3 else MUTED,true)
 
 func figure_raies(frame:Rect2):
 	var tall:=(frame.size.y-24.)/3.
@@ -908,7 +908,7 @@ func figure_raies(frame:Rect2):
 		var guess:float=item.reference*(1.+float(answer[i]))
 		var x:float=place.call(guess)
 		var fine:=absf(guess-item.seen[i])<.6
-		draw_colored_polygon(PackedVector2Array([Vector2(x,rect.end.y-2.),Vector2(x-9.,rect.end.y+11.),Vector2(x+9.,rect.end.y+11.)]),MINT if fine else GOLD)
+		draw_colored_polygon(PackedVector2Array([Vector2(x,rect.end.y-2.),Vector2(x-9.,rect.end.y+11.),Vector2(x+9.,rect.end.y+11.)]),SAGE if fine else GOLD)
 		text(Rect2(rect.end.x-96,rect.position.y,88,rect.size.y),"%d nm" % item.seen[i],15,WHITE,true,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func figure_equilibre(frame:Rect2):
@@ -923,10 +923,10 @@ func figure_equilibre(frame:Rect2):
 	for i in 8:
 		var way:=Vector2.from_angle(TAU*i/8.+.2)
 		arrow(center+way*(radius+66.),center+way*(radius+14.),GOLD)
-		if push>0.: arrow(center+way*(radius*.35),center+way*(radius*.35+push*3.4),Color("d8fffb"))
+		if push>0.: arrow(center+way*(radius*.35),center+way*(radius*.35+push*3.4),Color("eef6ef"))
 	text(Rect2(frame.position.x+20,frame.position.y+24,230,60),"Gravité\n12",18,GOLD,true)
-	text(Rect2(frame.end.x-250,frame.position.y+24,230,60),"Pression\n%s" % ("?" if push==0. else str(int(push))),18,Color("d8fffb"),true)
-	if push>0.: text(Rect2(frame.position.x,frame.end.y-38,W,28),"Elle s’effondre." if push<12. else ("Elle est stable." if push==12. else "Elle gonfle."),18,MINT if push==12. else GOLD,true)
+	text(Rect2(frame.end.x-250,frame.position.y+24,230,60),"Pression\n%s" % ("?" if push==0. else str(int(push))),18,Color("eef6ef"),true)
+	if push>0.: text(Rect2(frame.position.x,frame.end.y-38,W,28),"Elle s’effondre." if push<12. else ("Elle est stable." if push==12. else "Elle gonfle."),18,SAGE if push==12. else GOLD,true)
 
 func figure_barycentre(frame:Rect2):
 	var length:=float(item.length)
@@ -937,12 +937,12 @@ func figure_barycentre(frame:Rect2):
 	var unit:=(frame.size.x-260.)/length
 	var origin:=Vector2(frame.position.x+130.,frame.position.y+frame.size.y*.52)
 	var foot:=origin+Vector2(pivot*unit,0)
-	draw_colored_polygon(PackedVector2Array([foot+Vector2(0,6),foot+Vector2(-26,62),foot+Vector2(26,62)]),BRASS)
+	draw_colored_polygon(PackedVector2Array([foot+Vector2(0,6),foot+Vector2(-26,62),foot+Vector2(26,62)]),SAND)
 	var way:=Vector2.from_angle(tilt)
-	line(foot-way*pivot*unit,foot+way*(length-pivot)*unit,UI.ENAMEL,6.)
+	line(foot-way*pivot*unit,foot+way*(length-pivot)*unit,WHITE,6.)
 	for i in int(length)+1:
 		var at:=foot+way*(i-pivot)*unit
-		line(at,at+way.orthogonal()*10.,Color(BRASS,.8),1.6)
+		line(at,at+way.orthogonal()*10.,Color(SAND,.8),1.6)
 		text(Rect2(at.x-20,frame.end.y-40,40,24),str(i),14,MUTED)
 	for body in item.masses:
 		var radius:float=20.+9.*body[1]
@@ -952,7 +952,7 @@ func figure_barycentre(frame:Rect2):
 		text(Rect2(at-Vector2(radius,radius),Vector2(radius,radius)*2.),str(body[1]),20,Color("2a1d08"),true)
 
 func timeline(rect:Rect2,ticks:Array,last:float,color:Color):
-	line(Vector2(rect.position.x,rect.end.y),rect.end,Color(BRASS,.6),1.6)
+	line(Vector2(rect.position.x,rect.end.y),rect.end,Color(SAND,.6),1.6)
 	var path:=PackedVector2Array()
 	for i in 401:
 		var time:=last*i/400.
@@ -970,7 +970,7 @@ func figure_pulsar(frame:Rect2):
 	glow(star,18.+8.*beat,Color("9fd8ff"),.2)
 	sphere(star,18.,Color("cfeaff"))
 	var plot:=Rect2(frame.position.x+40.,frame.position.y+230.,W-80.,96.)
-	timeline(plot,item.pulses,24.,MINT)
+	timeline(plot,item.pulses,24.,SAGE)
 	for time in [0,2,6,10,14]: text(Rect2(plot.position.x+plot.size.x*time/24.-30.,plot.end.y+8.,60,24),"%d s" % time,14,MUTED)
 	if answer.size()==1:
 		var x:float=plot.position.x+plot.size.x*item.times[answer[0]]/24.
@@ -986,7 +986,7 @@ func figure_duo(frame:Rect2):
 			ticks.append(time)
 			time+=item.periods[i]
 		var plot:=Rect2(frame.position.x+40.,frame.position.y+40.+i*170.,W-80.,110.)
-		timeline(plot,ticks,20.,[MINT,Color("ffc27a")][i])
+		timeline(plot,ticks,20.,[SAGE,Color("ffc27a")][i])
 		text(Rect2(plot.position-Vector2(0,24),Vector2(400,24)),"Pulsar %s, toutes les %d s" % [["A","B"][i],item.periods[i]],16,MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
 	var x:=frame.position.x+40.+(W-80.)*float(answer[0])/20.
 	dashed(Vector2(x,frame.position.y+24.),Vector2(x,frame.position.y+336.),WHITE,2.)
@@ -994,7 +994,7 @@ func figure_duo(frame:Rect2):
 
 func figure_bilan(frame:Rect2):
 	var bar:=Rect2(frame.position.x+60.,frame.get_center().y-46.,W-120.,92.)
-	slab(bar,Color("05090b"),Color(BRASS,.7),12,2)
+	slab(bar,Color("0a0e0c"),Color(SAND,.7),12,2)
 	var unit:=(bar.size.x-8.)/float(item.whole)
 	var x:=bar.position.x+4.
 	var parts:Array=item.parts.duplicate()
@@ -1002,12 +1002,12 @@ func figure_bilan(frame:Rect2):
 	var sum:=0.
 	for i in parts.size():
 		var share:=float(parts[i][1])
-		var tint:Color=[Color("9fb4bd"),Color("f0c35e")][i] if i<parts.size()-1 else MINT
+		var tint:Color=[Color("9fb4bd"),Color("f0c35e")][i] if i<parts.size()-1 else SAGE
 		sum+=share
 		if share>0.: slab(Rect2(x,bar.position.y+4.,minf(share*unit,bar.end.x+40.-x)-2.,84.),tint.darkened(.15),Color(0,0,0,0),6,0)
 		x+=share*unit
 		text(Rect2(frame.position.x+60.+i*(W-120.)/parts.size(),bar.end.y+22.,(W-120.)/parts.size(),50),"%s\n%s" % [parts[i][0],str(int(share))],17,tint,true)
-	text(Rect2(frame.position.x,bar.position.y-60.,W,34),"Total de départ : %d      Tes parts : %d" % [item.whole,int(sum)],20,MINT if is_equal_approx(sum,item.whole) else MUTED,true)
+	text(Rect2(frame.position.x,bar.position.y-60.,W,34),"Total de départ : %d      Tes parts : %d" % [item.whole,int(sum)],20,SAGE if is_equal_approx(sum,item.whole) else MUTED,true)
 
 func figure_deux_sources(frame:Rect2):
 	var eye:=Vector2(frame.position.x+470.,frame.get_center().y)
@@ -1021,8 +1021,8 @@ func figure_deux_sources(frame:Rect2):
 		sphere(star,size,[Color("ffd99a"),Color("a9d4ff")][i])
 		text(Rect2(star.x-90,star.y+size+16.,180,52),"Source %s\német %d" % [["A","B"][i],item.sources[i][0]],17,WHITE,true)
 		text(Rect2(minf(star.x,eye.x)+30.,eye.y-70.,absf(star.x-eye.x)-60.,24),"distance %d" % item.sources[i][1],15,MUTED)
-	slab(Rect2(eye-Vector2(22,22),Vector2(44,44)),Color("162226"),BRASS,22,2)
-	disc(eye,8.,MINT)
+	slab(Rect2(eye-Vector2(22,22),Vector2(44,44)),Color("1e2724"),SAND,22,2)
+	disc(eye,8.,SAGE)
 	text(Rect2(eye.x-70,eye.y+30,140,24),"Toi",15,MUTED)
 
 func figure_paquets(frame:Rect2):
@@ -1039,19 +1039,19 @@ func figure_rotation(frame:Rect2):
 	var center:=Vector2(frame.position.x+190.,frame.get_center().y)
 	drawing("spirale",Rect2(center-Vector2(120,120),Vector2(240,240)))
 	var plot:=Rect2(frame.position.x+440.,frame.position.y+24.,460.,frame.size.y-78.)
-	line(plot.position,Vector2(plot.position.x,plot.end.y),Color(BRASS,.6),1.6)
-	line(Vector2(plot.position.x,plot.end.y),plot.end,Color(BRASS,.6),1.6)
+	line(plot.position,Vector2(plot.position.x,plot.end.y),Color(SAND,.6),1.6)
+	line(Vector2(plot.position.x,plot.end.y),plot.end,Color(SAND,.6),1.6)
 	var points:=PackedVector2Array([Vector2(plot.position.x,plot.end.y)])
 	for i in 3:
 		var share:float=item.radii[i]/10.
 		draw_set_transform(center,0.,Vector2(1.,.53))
-		ring(Vector2.ZERO,28.+item.radii[i]*14.,Color(MINT,.5),1.6)
+		ring(Vector2.ZERO,28.+item.radii[i]*14.,Color(SAGE,.5),1.6)
 		draw_set_transform(Vector2.ZERO)
 		var at:=Vector2(plot.position.x+share*plot.size.x,plot.end.y-float(answer[i])/40.*plot.size.y)
 		points.append(at)
 		text(Rect2(at.x-40.,plot.end.y+6.,80,24),"rayon %d" % item.radii[i],14,MUTED)
-	draw_polyline(points,Color(MINT,.7),2.4,true)
-	for i in 3: disc(points[i+1],8.,MINT)
+	draw_polyline(points,Color(SAGE,.7),2.4,true)
+	for i in 3: disc(points[i+1],8.,SAGE)
 	text(Rect2(plot.position.x+10,plot.position.y,220,24),"Masse contenue",15,MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
 
 func figure_filtres(frame:Rect2):
@@ -1063,9 +1063,9 @@ func figure_filtres(frame:Rect2):
 		for i in 6:
 			var at:=Vector2(frame.position.x+310.+i*76.,y+24.)
 			var covers:bool=item.covers[i].has(part)
-			disc(at,16.,(colors[part] if answer[i]>0 else colors[part].darkened(.66)) if covers else Color("121e21"))
+			disc(at,16.,(colors[part] if answer[i]>0 else colors[part].darkened(.66)) if covers else Color("18201d"))
 			text(Rect2(at-Vector2(16,16),Vector2(32,32)),"ABCDEF"[i],14,(UI.INK if answer[i]>0 else WHITE) if covers else Color(1,1,1,.13),true)
-		text(Rect2(frame.end.x-170,y,146,48),"vue %d fois" % seen[part],17,MINT if seen[part]>=2 else GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
+		text(Rect2(frame.end.x-170,y,146,48),"vue %d fois" % seen[part],17,SAGE if seen[part]>=2 else GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func figure_attraction(frame:Rect2):
 	var y:=frame.get_center().y-10.
@@ -1075,15 +1075,15 @@ func figure_attraction(frame:Rect2):
 		text(Rect2(at.x-100,frame.end.y-52,200,30),"masse %d" % item.masses[i],18,WHITE,true)
 		var way:=1. if i==0 else -1.
 		var force:=float([1,2,3,6][answer[0]]) if answer.size()==1 else 0.
-		if force>0.: arrow(at+Vector2(way*(100. if i==0 else 150.),0),at+Vector2(way*((108. if i==0 else 158.)+force*16.),0),MINT,4.)
-	dashed(Vector2(frame.position.x+230,frame.position.y+36),Vector2(frame.end.x-230,frame.position.y+36),Color(BRASS,.8))
+		if force>0.: arrow(at+Vector2(way*(100. if i==0 else 150.),0),at+Vector2(way*((108. if i==0 else 158.)+force*16.),0),SAGE,4.)
+	dashed(Vector2(frame.position.x+230,frame.position.y+36),Vector2(frame.end.x-230,frame.position.y+36),Color(SAND,.8))
 	text(Rect2(frame.position.x,frame.position.y+42,W,26),"distance 3",16,MUTED)
 
 func figure_venn2(frame:Rect2):
 	var y:float=frame.position.y+40.
-	slab(Rect2(frame.position.x+90,y,500,250),Color(.45,.86,.83,.12),MINT,26,2)
+	slab(Rect2(frame.position.x+90,y,500,250),Color(.45,.86,.83,.12),SAGE,26,2)
 	slab(Rect2(frame.position.x+350,y+36.,500,250),Color(.95,.67,.42,.12),GOLD,26,2)
-	text(Rect2(frame.position.x+110,y+6.,220,28),"Catalogue 1",16,MINT,true,HORIZONTAL_ALIGNMENT_LEFT)
+	text(Rect2(frame.position.x+110,y+6.,220,28),"Catalogue 1",16,SAGE,true,HORIZONTAL_ALIGNMENT_LEFT)
 	text(Rect2(frame.position.x+610,y+252.,220,28),"Catalogue 2",16,GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in 3:
 		var at:=Vector2(frame.position.x+[215.,470.,730.][i],y+130.+[0,12,36][i])
@@ -1092,7 +1092,7 @@ func figure_venn2(frame:Rect2):
 
 func figure_venn3(frame:Rect2):
 	var center:=frame.get_center()+Vector2(-150,4)
-	var colors:=[MINT,GOLD,Color("b9a7ff")]
+	var colors:=[SAGE,GOLD,Color("b9a7ff")]
 	for i in 3:
 		var at:=center+Vector2.from_angle(-PI*.5+TAU*i/3.)*78.
 		draw_circle(at,126.,Color(colors[i],.13),true,-1.,true)
@@ -1108,8 +1108,8 @@ func figure_venn3(frame:Rect2):
 
 func figure_hubble(frame:Rect2):
 	var plot:=Rect2(frame.position.x+110.,frame.position.y+20.,W-190.,frame.size.y-74.)
-	line(plot.position,Vector2(plot.position.x,plot.end.y),Color(BRASS,.6),1.6)
-	line(Vector2(plot.position.x,plot.end.y),plot.end,Color(BRASS,.6),1.6)
+	line(plot.position,Vector2(plot.position.x,plot.end.y),Color(SAND,.6),1.6)
+	line(Vector2(plot.position.x,plot.end.y),plot.end,Color(SAND,.6),1.6)
 	for i in 5:
 		var y:float=plot.end.y-plot.size.y*i/4.
 		line(Vector2(plot.position.x,y),Vector2(plot.end.x,y),Color(1,1,1,.05),1.)
@@ -1119,7 +1119,7 @@ func figure_hubble(frame:Rect2):
 		var x:float=plot.position.x+plot.size.x*item.distances[i]/11.
 		points.append(Vector2(x,plot.end.y-plot.size.y*float(answer[i])/800.))
 		text(Rect2(x-50,plot.end.y+6,100,24),"%d Mpc" % item.distances[i],14,MUTED)
-	draw_polyline(points,Color(MINT,.45),2.,true)
+	draw_polyline(points,Color(SAGE,.45),2.,true)
 	for i in 3:
 		glow(points[i+1],11.,Color("ffd99a"),.18)
 		disc(points[i+1],8.,Color("ffe2b0"))

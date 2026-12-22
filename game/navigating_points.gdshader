@@ -34,6 +34,13 @@ void vertex(){
 			relative+=velocity*max(0.,motion_time-max(motion_epoch,UV2.y))*(UV.y==0.?1.:UV.y==1.?30.:UV.y==2.?120.:UV.y==3.?1000.:10000.);
 		}
 		float distance=max(.25,length(relative));
+		if(UV.y<=6.){
+			// Même contournement de l'Arche que berth(), dans keepout.gd.
+			float berth=(9.6+UV.x*physical/old_depth*6.7)/distance;
+			relative/=distance;
+			distance*=pow(1.+berth*berth*berth*berth,.25);
+			relative*=distance;
+		}
 		float depth=depth_for(distance);
 		current_distance=distance;
 		center=relative/distance*depth;

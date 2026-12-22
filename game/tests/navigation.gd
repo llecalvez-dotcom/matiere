@@ -40,7 +40,8 @@ func run():
 	for i in 120: rocks._process(.05)
 	assert(rocks.navigation.position.distance_to(initial_position)>3.)
 	assert(not is_equal_approx(near.distance_m,initial_distance))
-	assert(is_equal_approx(near.distance_m,anchor.distance_to(rocks.navigation.position)))
+	# À distance, la route réelle ; au plus près, l'objet contourne la coque.
+	assert(is_equal_approx(near.distance_m,load("res://keepout.gd").berth(anchor.distance_to(rocks.navigation.position),near.diameter_m)))
 	assert(not initial_direction.is_equal_approx(distant.direction))
 	assert(near.anchor==anchor)
 	await snapshot("arche12-navigation-apres")
@@ -85,7 +86,7 @@ func run():
 	rocks.restore_layout(layout)
 	assert(rocks.navigation.travelled>0. and rocks.objects.size()==layout.size())
 	assert(rocks.objects[0].anchor.is_equal_approx(anchor))
-	assert(is_equal_approx(rocks.objects[0].distance_m,anchor.distance_to(rocks.navigation.position)))
+	assert(is_equal_approx(rocks.objects[0].distance_m,load("res://keepout.gd").berth(anchor.distance_to(rocks.navigation.position),rocks.objects[0].diameter_m)))
 	# An astronomical-scale automated object also uses an aperture.
 	rocks.register_factory_batch(16,"1")
 	assert(rocks.auto_flights.size()==1 and game.space.launcher.shots.is_empty())

@@ -9,8 +9,8 @@ uniform float fill = 1.;
 uniform float phase = 0.;
 uniform float energy = 1.;
 uniform float density = 1.;
-uniform vec3 tint : source_color = vec3(.35,.80,.80);
-uniform vec3 tint2 : source_color = vec3(.90,1.,1.);
+uniform vec3 tint : source_color = vec3(.71,.81,.73);
+uniform vec3 tint2 : source_color = vec3(.96,.98,.94);
 varying vec3 local;
 varying vec3 local_normal;
 varying vec3 eye;
@@ -59,7 +59,7 @@ void fragment(){
 	vec3 seen=normalize((VIEW_MATRIX*(MODEL_MATRIX*vec4(n,0.))).xyz);
 	float streak=exp(-pow((seen.x+.62)/.045,2.))*.42+exp(-pow((seen.x-.74)/.03,2.))*.20;
 	if(shape==1) streak=exp(-pow((length(seen.xy-vec2(-.42,.50))-.10)/.055,2.))*.36+exp(-pow((length(seen.xy)-.86)/.03,2.))*.16*smoothstep(-.2,.9,seen.y);
-	light+=vec3(.62,.80,.80)*rim*.55+vec3(.86,.97,.97)*streak;
+	light+=vec3(.74,.77,.72)*rim*.55+vec3(.95,.95,.90)*streak;
 	ALBEDO=light;
 	ALPHA=clamp(1.-clear+rim*.25,0.,1.);
 }

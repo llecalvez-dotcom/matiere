@@ -38,7 +38,7 @@ func run():
 			assert(s.lot_size(0,size)=="0" and not s.build(0,size) and s.stock==before)
 			s.stock=C.COST[0]*size+5.
 			assert(s.build(0,size) and s.batch==str(size) and is_equal_approx(s.stock,5.))
-			assert(is_equal_approx(s.remaining,s.construction_duration(0,str(size))))
+			assert(is_equal_approx(s.remaining,s.manual_duration(0,str(size))))
 			assert(not s.build(0,1))
 			s.remaining=0.
 			assert(s.launch()==0)

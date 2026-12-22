@@ -21,6 +21,9 @@ func build(game):
 		model.position=Vector3(x-10.,40.,0.)
 		x+=1.
 		props.add_child(model)
+	var damage:Node3D=game.threats.sample()
+	damage.position=Vector3(x-10.,40.,0.)
+	props.add_child(damage)
 	for item in props.find_children("*","GeometryInstance3D",true,false): item.layers=LAYER
 	if props.get_child_count()>0: look(space,Vector3(0,40,22),0.,LAYER,95.)
 	# Le tour de chaque pôle, puis le corridor.

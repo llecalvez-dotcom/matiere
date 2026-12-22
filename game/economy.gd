@@ -27,6 +27,13 @@ const PURGE_DELAY:=60.
 const PURGE_SECONDS:=5. # Un filtre vidé rend cinq secondes de production.
 var purge_wait:=0.
 var comfort:Dictionary={} # Feuille suivie et alertes choisies par le joueur.
+# Études en cours dans les chambres du laboratoire : {key, cost, remaining, total}.
+const STUDY_BAYS:=2
+const YIELD:=12. # Rythme général de la production.
+const WORK:=.25 # Part des durées de fabrication de référence.
+const LAW_TIME:={"pole:industry":9.,"foundry":8.,"archives":8.,"automates":12.,"inertia":15.,"angular":20.,"gravity":25.,"kepler":35.,"fusion":45.,"radiation":50.,"relativity":70.}
+var studies:Array=[]
+var study_events:Array=[] # Études terminées, à annoncer.
 const PRESTIGE_NAMES=["Collecte", "Clics", "Fabrication", "Automates", "Recherche"]
 var prestige_ranks=[0,0,0,0,0]
 var prestige_earned:=0
@@ -113,13 +120,23 @@ func bonus() -> float:
 func click_amount()->float:
 	var base:=1
 	for i in solved: base+=CLICK_REWARDS[int(i)]
-	return float(base)*multiplier()*pow(1.04,click_rank)*pow(1.12,prestige_ranks[1])
+	return float(base)*multiplier()*pow(1.04,click_rank)*pow(1.12,prestige_ranks[1])*(1.+.20*perk("main"))
+
+## Avantage permanent acheté dans le carnet de défis (challenges.gd).
+func perk(id:String)->int:
+	var feats=comfort.get("feats",{})
+	return int(feats.get("perks",{}).get(id,0)) if feats is Dictionary else 0
 
 func research_rank(clicks_upgrade:bool)->int:
 	var rank:=0
 	for i in solved:
 		if (CLICK_REWARDS[int(i)] if clicks_upgrade else AUTO_REWARDS[int(i)])>0: rank+=1
 	return rank
+
+## Une coque fissurée perd de l'air : chaque brèche coûte 12 % de production,
+## moins avec l'avantage « Blindage ».
+func hull()->float:
+	return 1.-[.12,.08,.05][mini(2,perk("blindage"))]*mini(3,comfort.get("breaches",[]).size())
 
 func speed() -> int:
 	return 30 if fast else 1
@@ -145,11 +162,11 @@ func maturity()->float:
 	return maturity_now
 
 func rate() -> float:
-	var base: float = RATES[level] * multiplier() * maturity() * bonus() * 5.0 * pow(1.04,click_rank) * pow(1.05,prestige_ranks[0]) * (1.+.05*milestones.size())
+	var base: float = RATES[level] * multiplier() * maturity() * bonus() * YIELD * pow(1.04,click_rank) * pow(1.05,prestige_ranks[0]) * (1.+.05*milestones.size())
 	var income := 0.0
 	var yields := [2.,250.,1500.,1e5,2e7,1e8,2e8,0.,0.,0.,0.,0.,0.,0.,1e11,0.,0.,0.]
 	for i in bodies.size(): income += float(bodies[i])*yields[i]*power()
-	return base + minf(income, base*0.25*power())
+	return (base + minf(income, base*0.25*power()))*hull()
 
 func threshold() -> String:
 	return "25"+"0".repeat(4*bangs)
@@ -213,7 +230,12 @@ func construction_duration(i:int,quantity:String="1") -> float:
 	var extra_levels := maxi(0,level-C.UNLOCK[i])
 	var individual:float = DURATIONS[i]*maxf(.25,pow(1.25,-extra_levels))
 	var parallel_delay:=minf(4.0,1.+.45*log(maxf(1.,float(quantity)))/log(10.))
-	return individual*parallel_delay*.45/pow(1.10,prestige_ranks[2])
+	return individual*parallel_delay*WORK/pow(1.10,prestige_ranks[2])/pow(1.08,perk("atelier"))
+
+## À la main, l'assemblage dure toujours assez pour être regardé.
+const SHOW_TIME:=5.
+func manual_duration(i:int,quantity:String="1")->float:
+	return maxf(SHOW_TIME/pow(1.08,perk("atelier")),construction_duration(i,quantity))
 
 func reserved(i:int)->String:
 	var result:="0"
@@ -264,23 +286,30 @@ func build(index:int, lot:=1) -> bool:
 	stock = maxf(0,stock-float(batch)*COSTS[index])
 	factory_wallet=minf(factory_wallet,stock)
 	construction = index
-	remaining = construction_duration(index,batch)
+	remaining = manual_duration(index,batch)
 	construction_total = remaining
 	return true
 
 func pocket_can(i:int,lot:int)->bool:
-	return i>=0 and i<POCKET_KINDS and POCKET_LOTS.has(lot) and built.has("foundry") and i<=foundry_rank and construction==-1 and lot_size(i,lot)!="0"
+	return i>=0 and i<POCKET_KINDS and pocket_lots().has(lot) and built.has("foundry") and i<=foundry_rank and construction==-1 and lot_size(i,lot)!="0"
+
+## Lots possibles depuis la barre du bas.
+func pocket_lots()->Array:
+	return POCKET_LOTS+[10] if perk("poche")>0 else POCKET_LOTS
 
 func pocket_build(i:int,lot:int)->bool:
 	return pocket_can(i,lot) and build(i,lot)
 
 # Seule une petite commande peut aussi être lancée depuis la barre.
 func pocket_order()->bool:
-	return construction>=0 and construction<POCKET_KINDS and not C.less(str(POCKET_LOTS[-1]),batch)
+	return construction>=0 and construction<POCKET_KINDS and not C.less(str(pocket_lots()[-1]),batch)
+
+func purge_seconds()->float:
+	return PURGE_SECONDS+5.*perk("filtre")
 
 func purge()->float:
 	if level==0 or purge_wait>0.: return 0.
-	var amount:=rate()*PURGE_SECONDS
+	var amount:=rate()*purge_seconds()
 	earn(amount)
 	purge_wait=PURGE_DELAY
 	return amount
@@ -291,7 +320,60 @@ func next_point()->String:
 	while not C.less(cycle_value,at): at=C.plus(at,at)
 	return at
 
+# ---- Études ----
+
+func study_bays()->int:
+	return STUDY_BAYS+perk("paillasse")
+
+func studying(key:String)->bool:
+	return studies.any(func(item): return item.key==key)
+
+## Durée d'une étude, en secondes : quelques secondes au début, une minute à la fin.
+func study_time(key:String)->float:
+	var parts:=key.split(":")
+	var base:float=LAW_TIME.get(key,20.)
+	match parts[0]:
+		"collector": base=6.+1.5*int(parts[1])
+		"forge": base=10.+3.*int(parts[1])
+		"auto": base=8.+1.5*int(parts[1])+3.*int(parts[2])
+		"click": base=10.+3.*int(parts[1])
+	return base*pow(.85,perk("methode"))
+
+## Le coût est payé au début ; retirer une feuille le rend entièrement.
+func begin_study(key:String,cost:float)->bool:
+	var price:=laboratory_cost(cost)
+	if researched.has(key) or studying(key) or studies.size()>=study_bays() or stock<price: return false
+	stock-=price
+	factory_wallet=minf(factory_wallet,stock)
+	var length:=study_time(key)
+	studies.append({"key":key,"cost":price,"remaining":length,"total":length})
+	return true
+
+func cancel_study(key:String)->bool:
+	for item in studies:
+		if item.key!=key: continue
+		stock+=float(item.cost)
+		studies.erase(item)
+		return true
+	return false
+
+func advance_studies(dt:float):
+	for item in studies.duplicate():
+		item.remaining=maxf(0.,float(item.remaining)-dt)
+		if item.remaining>0.: continue
+		studies.erase(item)
+		learn(item.key)
+		study_events.append(item.key)
+
+## Un plan ou une loi acquis.
+func learn(key:String):
+	researched[key]=true
+	if key.begins_with("collector:"): known_collector=maxi(known_collector,int(key.get_slice(":",1))+1)
+	elif key.begins_with("forge:"): known_foundry=maxi(known_foundry,int(key.get_slice(":",1)))
+	elif key.begins_with("click:"): known_click_rank=maxi(known_click_rank,int(key.get_slice(":",1))+1)
+
 func advance(dt: float):
+	advance_studies(dt*speed())
 	purge_wait=maxf(0.,purge_wait-dt)
 	earn(rate()*dt*speed())
 	if construction >= 0:
@@ -344,13 +426,6 @@ func click_upgrade_price(rank:int)->float:
 func laboratory_cost(amount:float)->float:
 	return amount/pow(1.15,prestige_ranks[4])
 
-func study(key:String,cost:float)->bool:
-	if researched.has(key) or stock<laboratory_cost(cost): return false
-	stock-=laboratory_cost(cost)
-	factory_wallet=minf(factory_wallet,stock)
-	researched[key]=true
-	return true
-
 func build_technology(key:String,cost:float)->bool:
 	if not researched.has(key) or built.has(key) or stock<cost: return false
 	stock-=cost
@@ -362,6 +437,7 @@ func prestige_price(index:int)->int:
 	return 2+2*int(prestige_ranks[index])
 
 func can_prestige(index:int)->bool:
+	if not allocating(): return false
 	var rank:int=prestige_ranks[index]
 	return rank<5 and bangs>=rank+1 and prestige_earned>=(rank+1)*5 and points>=prestige_price(index)
 
@@ -369,6 +445,13 @@ func buy_prestige(index:int)->bool:
 	if not can_prestige(index): return false
 	points-=prestige_price(index)
 	prestige_ranks[index]+=1
+	return true
+
+## Reprend un niveau placé pendant cette répartition.
+func refund_prestige(index:int)->bool:
+	if not allocating() or prestige_ranks[index]<=0: return false
+	prestige_ranks[index]-=1
+	points+=prestige_price(index)
 	return true
 
 func factory_price(index:int)->float:
@@ -414,14 +497,19 @@ func advance_factories(dt:float):
 		var spending:float=float(qty)*COSTS[i]
 		stock=maxf(0.,stock-spending)
 		factory_wallet=maxf(0.,factory_wallet-spending)
-		var duration:float=construction_duration(i,qty)/((1.+.65*(factory_ranks[i]-1))*pow(1.10,prestige_ranks[3]))
+		var duration:float=construction_duration(i,qty)/((1.+.65*(factory_ranks[i]-1))*pow(1.10,prestige_ranks[3])*pow(1.08,perk("convoi")))
 		factory_orders[i]={"quantity":qty,"remaining":duration,"total":duration}
 
 func can_reset() -> bool:
 	return bangs<8 and gain()>=5 and sealed==0 and construction==-1 and not finished()
 
+## Big Bang : tout repart de zéro, plans et progression compris. Restent les points,
+## les bonus permanents, les expériences résolues et les pages de l'Atlas.
 func reset_cycle() -> bool:
 	if not can_reset(): return false
+	var story:Array=comfort.get("universes",[])
+	story.append({"sent":sent,"progress":progress_text,"points":gain()})
+	comfort["universes"]=story
 	prestige_earned += gain()
 	points += gain()
 	bangs += 1
@@ -445,11 +533,38 @@ func reset_cycle() -> bool:
 	cycle_value = "0"
 	clicks.clear()
 	launches.clear()
+	researched.clear()
+	studies.clear()
+	study_events.clear()
+	known_click_rank=0
+	known_collector=0
+	known_foundry=-1
+	for list in [credited,manual_sent,automatic_sent,legacy_sent]: list.fill("0")
+	sent="0"
+	weighted_sent="0"
+	milestones.clear()
+	milestone_events.clear()
+	update_progress()
+	# Le nouvel univers attend que les points soient répartis.
+	comfort["allocate"]=true
+	return true
+
+## Vrai entre un Big Bang et la validation des bonus : rien d'autre n'est permis.
+func allocating()->bool:
+	return comfort.has("allocate")
+
+func affordable()->bool:
+	for i in PRESTIGE_NAMES.size(): if can_prestige(i): return true
+	return false
+
+func finish_allocation()->bool:
+	if affordable(): return false
+	comfort.erase("allocate")
 	return true
 
 func snapshot_save()->Dictionary:
 	var state:={}
-	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet","prestige_ranks","prestige_earned","big_bang_discovered","researched","built","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry","milestones","milestone_events","comfort"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet","prestige_ranks","prestige_earned","big_bang_discovered","researched","built","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry","milestones","milestone_events","comfort","studies"]:
 		var value=get(key)
 		if key!="visual_layout" and (value is Array or value is Dictionary): value=value.duplicate(true)
 		state[key]=value
@@ -548,6 +663,7 @@ func load_game(path := PATH):
 	if state.get("layout_format",0)==2 and visual_layout is Array: visual_layout=decode_layout(visual_layout)
 	navigation_state=state.get("navigation_state",{})
 	if state.get("comfort") is Dictionary: comfort=state.comfort
+	if state.get("studies") is Array: studies=state.studies.filter(func(item): return item is Dictionary and item.has_all(["key","cost","remaining","total"]))
 	factory_ranks=state.get("factory_ranks",factory_ranks)
 	factory_enabled=state.get("factory_enabled",factory_enabled)
 	factory_orders=state.get("factory_orders",factory_orders)
@@ -594,6 +710,8 @@ func load_game(path := PATH):
 		if missing(i)=="0" and not milestones.has(i): milestones.append(i)
 	update_progress()
 	var now := Time.get_unix_time_from_system()
+	# Une étude lancée se poursuit pendant l'absence du joueur.
+	for item in studies: item.remaining=maxf(.5,float(item.remaining)-maxf(0.,now-last_save))
 	if not challenge.is_empty() and now >= challenge.deadline:
 		sealed = 0
 		challenge.clear()

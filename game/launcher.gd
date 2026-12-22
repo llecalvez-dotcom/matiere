@@ -39,8 +39,8 @@ func _ready():
 	mechanism.position=MOUNT+Vector3.DOWN*.62
 	# Berceau de céramique, court et arrondi.
 	tube(mechanism,.02,.34,.47,.33,"e9eeee")
-	tube(mechanism,.21,.05,.485,.33,"c98a4b")
-	tube(mechanism,.29,.10,.45,.34,"6b797c")
+	tube(mechanism,.21,.05,.485,.33,"dfe3df")
+	tube(mechanism,.29,.10,.45,.34,"b9beb8")
 	add_child(flash)
 	flash.position=MUZZLE
 	var quad:=QuadMesh.new()
@@ -71,19 +71,19 @@ func _ready():
 	for j in COILS:
 		var height:=coil_height(j)
 		ring(barrel,height,.418,.026,"dce3e3")
-		var coil:=ring(barrel,height,.372,.013,"17292c")
+		var coil:=ring(barrel,height,.372,.013,"8e9790")
 		var m:=StandardMaterial3D.new()
 		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color=Color("2b5559")
+		m.albedo_color=Color("6d766f")
 		coil.material_override=m
 		charge_coils.append(coil)
 		charge_materials.append(m)
 	ring(barrel,LENGTH-.02,.425,.040,"f4f6f5")
-	ring(barrel,LENGTH-.02,.374,.014,"c98a4b")
+	ring(barrel,LENGTH-.02,.374,.014,"dfe3df")
 	add_child(glow_light)
 	glow_light.position=MUZZLE+Vector3.UP*.1
 	glow_light.omni_range=3.0
-	glow_light.light_color=Color("b8faff")
+	glow_light.light_color=Color("fff6e4")
 	glow_light.light_energy=0.
 	add_child(player)
 	player.volume_db=-9.
@@ -127,7 +127,7 @@ func update_sparks(d:float,t:float):
 		var direction_basis:=Basis.looking_at(velocity,Vector3.UP)
 		var scale_basis:=Basis.IDENTITY.scaled(Vector3(radius,radius,radius*(1.9+seed*3.)))
 		spark_mesh.set_instance_transform(i,Transform3D(direction_basis*scale_basis,pos))
-		spark_mesh.set_instance_color(i,Color("65d9e8").lerp(Color("f3ffff"),seed))
+		spark_mesh.set_instance_color(i,Color("f0c890").lerp(Color("fffdf4"),seed))
 
 func coil_height(index:int)->float:
 	return lerpf(.62,LENGTH-.30,float(index)/(COILS-1))
@@ -145,7 +145,7 @@ func part(parent:Node3D,shape:Mesh,pos:Vector3,color:String)->MeshInstance3D:
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=Color(color)
 	mat.roughness=.4
-	mat.metallic=.55 if color in ["9da9ad","7a8a8e","9faeaf","6b797c"] else .13
+	mat.metallic=.55 if color in ["9da9ad","7a8a8e","9faeaf","b9beb8"] else .13
 	item.mesh=shape
 	item.material_override=mat
 	parent.add_child(item)
@@ -253,7 +253,7 @@ func update_mechanism(t:float,first_age:float=-10000.,last_age:float=-10000.):
 		var run:=clampf((t-FIRE_TIME+.17)/.17,0.,1.)
 		var gap:=coil_height(j)-lerpf(LOAD_HEIGHT,LENGTH,run*run)
 		if run>0. and gap<.12: pulse=maxf(pulse,exp(-absf(gap)*2.2)*(1.-smoothstep(0.,.34,d)))
-		charge_materials[j].albedo_color=Color("25474c").lerp(Color("c8ffff"),clampf(pulse,0.,1.))
+		charge_materials[j].albedo_color=Color("6d766f").lerp(Color("fffdf4"),clampf(pulse,0.,1.))
 	flash.visible=t>=FIRE_TIME and d<.43
 	if flash.visible:
 		flash_material.set_shader_parameter("time_ratio",d/.43)

@@ -38,12 +38,10 @@ var show_families:Array[bool]=[true,true,true,true,true]
 func build(source:Node3D,economy,leave:Callable,observe:Callable):
 	rocks=source
 	state=economy
-	panel(self,0,0,1440,880,Color("060b0e"),CLEAR,0)
-	var top:=screen(self,26,24,1388,72,5,17)
-	var disc:=panel(top,14,13,46,46,TILE_UP,CLEAR,23)
-	icon(disc,"map",9,9,MINT,1.)
-	label(top,"Carte de l’univers",74,9,400,31,21,PALE,true)
-	stats=label(top,"",74,39,700,22,14,SOFT)
+	panel(self,0,0,1440,880,Color("0b0f0d"),CLEAR,0)
+	var top:=screen(self,26,24,1388,72,28)
+	label(top,"Carte de l’univers",28,9,400,31,21,PALE,true)
+	stats=label(top,"",28,39,700,20,13,SOFT)
 	icon_action(top,"minus",902,14,44,func(): change_zoom(1./1.35),"Zoom arrière")
 	icon_action(top,"plus",954,14,44,func(): change_zoom(1.35),"Zoom avant")
 	action(top,"Recentrer",1010,14,130,44,reset_view,false,15)
@@ -64,7 +62,7 @@ func build(source:Node3D,economy,leave:Callable,observe:Callable):
 	chart.mouse_filter=MOUSE_FILTER_STOP
 	chart.gui_input.connect(chart_input)
 	chart.draw.connect(draw_chart)
-	var side:=screen(self,1052,118,362,738,5,17)
+	var side:=screen(self,1052,118,362,738,28)
 	label(side,"Mettre une famille en avant",18,12,326,28,17,PALE,true)
 	grid=Control.new()
 	put(side,grid,18,46,332,168)
@@ -72,7 +70,7 @@ func build(source:Node3D,economy,leave:Callable,observe:Callable):
 	label(side,"Afficher",18,220,200,24,14,SOFT)
 	var names:=["Petits corps","Planètes","Étoiles","Résidus","Structures"]
 	for i in names.size():
-		var btn:=tile(side,18+(i%3)*110,248+floori(i/3.)*40,104,34,filter_family.bind(i),show_families[i],10)
+		var btn:=tile(side,18+(i%3)*110,248+floori(i/3.)*40,104,34,filter_family.bind(i),show_families[i],17)
 		label(btn,names[i],0,0,104,34,13,PALE,true,1)
 		filter_tiles.append(btn)
 	panel(side,18,338,326,1,DIM,CLEAR,0)
@@ -87,8 +85,8 @@ func build(source:Node3D,economy,leave:Callable,observe:Callable):
 	landmark_picker=OptionButton.new()
 	put(side,landmark_picker,18,648,326,42)
 	landmark_picker.mouse_filter=MOUSE_FILTER_STOP
-	dress(landmark_picker,TILE_UP,Color("33464c"),Color("3d5158"),WHITE,12)
-	for style in ["normal","hover","pressed"]: landmark_picker.get_theme_stylebox(style).content_margin_left=14.
+	dress(landmark_picker,TILE,TILE_UP,Color(1,1,1,.22),WHITE,21)
+	for style in ["normal","hover","pressed"]: landmark_picker.get_theme_stylebox(style).content_margin_left=18.
 	landmark_picker.add_theme_font_override("font",regular)
 	landmark_picker.add_theme_font_size_override("font_size",15)
 	landmark_picker.focus_mode=FOCUS_NONE
@@ -114,7 +112,7 @@ func highlight(kind:int):
 	focus_kind=-1 if kind==focus_kind else kind
 	if focus_kind>=0:
 		for i in show_families.size(): show_families[i]=true
-		for btn in filter_tiles: mark(btn,true,10)
+		for btn in filter_tiles: mark(btn,true,17)
 	build_grid()
 	chart.queue_redraw()
 
@@ -135,7 +133,7 @@ func entry_family(entry:Dictionary)->int:
 
 func filter_family(index:int):
 	show_families[index]=not show_families[index]
-	mark(filter_tiles[index],show_families[index],10)
+	mark(filter_tiles[index],show_families[index],17)
 	if not selected.is_empty() and not show_families[entry_family(selected)]:
 		selected={}
 		focus_medal.hide()
@@ -173,7 +171,7 @@ func select_landmark(index:int):
 	if index<=0 or index>landmark_entries.size(): return
 	selected=landmark_entries[index-1]
 	show_families[entry_family(selected)]=true
-	mark(filter_tiles[entry_family(selected)],true,10)
+	mark(filter_tiles[entry_family(selected)],true,17)
 	refresh_selection()
 	chart.queue_redraw()
 
@@ -190,14 +188,14 @@ func reset_view():
 func draw_chart():
 	var center:=chart.size*.5
 	var radius:=minf(chart.size.x,chart.size.y)*.45
-	chart.draw_rect(Rect2(Vector2.ZERO,chart.size),Color("090f13"))
+	chart.draw_rect(Rect2(Vector2.ZERO,chart.size),Color("0d1210"))
 	for i in 5:
 		var r:=radius*(i+1)/5.*zoom
 		if r>chart.size.length(): continue
-		chart.draw_arc(center,r,0.,TAU,128,Color("24343a"),1.,true)
+		chart.draw_arc(center,r,0.,TAU,128,Color("2a3430"),1.,true)
 	for i in 8:
 		var line:=Vector2.from_angle(i*TAU/8.)
-		chart.draw_line(center,center+line*radius,Color("1d2b31"),1.,true)
+		chart.draw_line(center,center+line*radius,Color("222b27"),1.,true)
 	var rotation:=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.UP,yaw)
 	projected_positions.clear()
 	var transforms:=PackedFloat32Array()
@@ -216,7 +214,7 @@ func draw_chart():
 			# La famille choisie ressort ; les autres deviennent un fond d'étoiles.
 			if entry.kind==focus_kind:
 				size=clampf(size*2.6,3.4,7.)
-				color=MINT.lerp(color,.25)
+				color=SAGE.lerp(color,.25)
 				color.a=1.
 			else: color.a*=.16
 		# MultiMesh 2D transform (two padded rows) + RGBA per instance.
@@ -236,17 +234,17 @@ func draw_chart():
 		transforms.resize(point_batch.instance_count*12)
 		point_batch.buffer=transforms
 		chart.draw_multimesh(point_batch,point_texture)
-	if selected_point!=Vector2.INF: chart.draw_arc(selected_point,9.,0.,TAU,32,BRASS,2.,true)
+	if selected_point!=Vector2.INF: chart.draw_arc(selected_point,9.,0.,TAU,32,SAND,2.,true)
 	for i in 5:
 		var r:=radius*(i+1)/5.*zoom
 		if r>chart.size.y*.5: continue
 		var value:=Astro.length_text(pow(10.,range_max*(i+1)/5.)-1.)
 		var width:=regular.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
 		var position:=center+Vector2(9,-r+15)
-		chart.draw_rect(Rect2(position-Vector2(4,13),Vector2(width+8,17)),Color("090f13dc"))
+		chart.draw_rect(Rect2(position-Vector2(4,13),Vector2(width+8,17)),Color("0d1210dc"))
 		chart.draw_string(regular,position,value,HORIZONTAL_ALIGNMENT_LEFT,-1,12,SOFT)
-	chart.draw_circle(center,7.,MINT,true,-1,true)
-	chart.draw_arc(center,13.,0.,TAU,32,MINT,1.,true)
+	chart.draw_circle(center,7.,SAGE,true,-1,true)
+	chart.draw_arc(center,13.,0.,TAU,32,SAGE,1.,true)
 	chart.draw_string(heavy,center+Vector2(18,6),"ARCHE",HORIZONTAL_ALIGNMENT_LEFT,-1,14,PALE)
 
 func chart_input(event:InputEvent):

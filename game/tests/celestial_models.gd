@@ -38,6 +38,16 @@ func run():
 		for slot in 12:
 			var model:Node3D=rocks.create_model(kind,false,false,slot)
 			var bounds:AABB=rocks.mesh_bounds(model)
+			if kind==15:
+				# Un système : son étoile au centre, et toutes ses planètes dans le volume réservé.
+				assert(bounds.size.x>.15 and bounds.get_center().length()<.01)
+				var parts:=[]
+				rocks.collect_meshes(model,Transform3D.IDENTITY,parts)
+				assert(parts.size()>=4)
+				for item in parts: assert(item.transform.origin.length()<.5,"Planète hors du système, rang %d" % slot)
+				model.free()
+				seen[signature(rocks,kind,slot)]=true
+				continue
 			var extent:=maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
 			assert(absf(extent-1.)<.01,"Diamètre unitaire, famille %d rang %d : %f" % [kind,slot,extent])
 			model.free()

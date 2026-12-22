@@ -17,10 +17,10 @@ func run():
 	game.refresh()
 	assert(not game.space.industry_open and not game.space.can_stand(game.space.POLE_INDUSTRY))
 	assert(not game.space.machines[5].base.visible)
-	game.study_technology("pole:industry",100.)
+	study(game,"pole:industry",100.)
 	game.refresh()
 	assert(game.space.industry_open and game.space.can_stand(game.space.POLE_INDUSTRY))
-	game.study_technology("foundry",20.)
+	study(game,"foundry",20.)
 	game.refresh()
 	assert(game.space.machines[5].base.visible and not game.state.built.has("foundry"))
 	game.quick_access(5)
@@ -62,3 +62,9 @@ func run():
 	DirAccess.remove_absolute(SAVE)
 	print("Pôles, accès rapide, déplacement, construction physique et absence de regroupement forcé validés.")
 	quit()
+
+# Lance une étude et la mène à son terme.
+func study(game,key:String,cost:float):
+	game.study_technology(key,cost)
+	game.state.advance_studies(1e9)
+	game.process_studies(0.)

@@ -5,7 +5,7 @@ uniform float power = 0.0;
 uniform bool transfer = false;
 // Arrivée : 0 petit corps, 1 planète, 2 étoile, 3 trou noir, 4 gaz et galaxies
 uniform int arrival = 0;
-uniform vec3 tint : source_color = vec3(.18,.67,.78);
+uniform vec3 tint : source_color = vec3(.62,.66,.58);
 
 float line(float d,float width){ return exp(-pow(d/width,2.)); }
 

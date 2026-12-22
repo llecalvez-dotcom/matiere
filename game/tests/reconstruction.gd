@@ -77,7 +77,7 @@ func run():
 	Pilot.click(root,Pilot.aim(game,60))
 	assert(game.dialog=="research")
 	await snapshot("arche15-feuille")
-	game.study_technology("collector:0",7.5)
+	study(game,"collector:0",7.5)
 	game.close_dialog()
 	game.refresh()
 	assert(state.known_collector==1 and game.space.machines[1].base.visible)
@@ -89,12 +89,12 @@ func run():
 	await snapshot("arche14-construction")
 	game.space.advance_station_animations(2.)
 	assert(state.level==1 and state.built.has("collector"))
-	game.study_technology("pole:industry",100.)
-	game.study_technology("foundry",20.)
+	study(game,"pole:industry",100.)
+	study(game,"foundry",20.)
 	game.close_dialog()
 	game.use_machine(5)
 	assert(state.built.has("foundry"))
-	game.study_technology("forge:0",13.75)
+	study(game,"forge:0",13.75)
 	game.close_dialog()
 	game.use_machine(5)
 	assert(state.foundry_rank==0 and game.dialog=="forge")
@@ -105,11 +105,11 @@ func run():
 	assert(state.manual_sent[0]=="10")
 	var click:float=state.click_amount()
 	var rate:float=state.rate()
-	game.study_technology("click",50.)
+	study(game,"click:0",50.)
 	game.close_dialog()
 	game.use_machine(1)
 	assert(state.click_amount()>click and state.rate()>rate)
-	game.study_technology("inertia",30.)
+	study(game,"inertia",30.)
 	game.close_dialog()
 	game.refresh()
 	assert(game.space.rocks.inertia_active)
@@ -163,8 +163,12 @@ func run():
 	state.points=5
 	state.big_bang_discovered=true
 	game.big_bang()
-	assert(game.dialog=="bang" and state.buy_prestige(0))
+	# Les points ne se dépensent que pendant la répartition qui suit un Big Bang.
+	assert(game.dialog=="bang" and not state.buy_prestige(0))
 	game.close_dialog()
+	state.comfort["allocate"]=true
+	assert(state.buy_prestige(0) and state.refund_prestige(0) and state.buy_prestige(0) and not state.finish_allocation())
+	assert(state.buy_prestige(1) and state.finish_allocation())
 	game.show_ledger()
 	assert(game.dialog=="ledger")
 	game.close_dialog()
@@ -209,3 +213,9 @@ func run():
 	DirAccess.remove_absolute(SAVE)
 	print("Reconstruction: laboratoire, plans, automatisation, inertie, prestige et sauvegarde validés.")
 	quit()
+
+# Lance une étude et la mène à son terme.
+func study(game,key:String,cost:float):
+	game.study_technology(key,cost)
+	game.state.advance_studies(1e9)
+	game.process_studies(0.)

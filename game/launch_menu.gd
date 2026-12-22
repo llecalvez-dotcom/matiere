@@ -13,14 +13,14 @@ func build(resume:bool,start:Callable,quit_game:Callable):
 	astronaut.texture=load("res://astronaut.png")
 	astronaut.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	astronaut.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	astronaut.modulate=Color("b8d5e8c8")
+	astronaut.modulate=Color("d8e0dac8")
 	put(self,astronaut,515,72,360,360)
 	var pale:=WHITE
 	var muted:=MUTED
 	label(self,"A R C H E    /    0 1",87,66,620,43,20,muted,true)
 	label(self,"MATIÈRE",86,290,730,115,91,pale,true)
-	label(self,"Reconstruire l’univers, une découverte à la fois.",91,411,670,58,24,Color("bdd4db"))
-	var card:=screen(self,892,232,452,372,8,24)
+	label(self,"Reconstruire l’univers, une découverte à la fois.",91,411,670,58,24,Color("cdd5cf"))
+	var card:=screen(self,892,232,452,372,36)
 	label(card,"Bienvenue à bord",36,26,380,46,29,pale,true)
 	paragraph(card,"Reprends ta mission et observe la naissance d’un nouvel univers." if resume else "Rejoins l’Arche pour une ultime mission. La matière sera ton premier outil.",36,82,380,84,18,muted)
 	action(card,"Reprendre la mission" if resume else "Embarquer",36,186,380,68,start,true,21)

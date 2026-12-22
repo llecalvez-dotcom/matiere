@@ -1,4 +1,4 @@
-# Données de campagne 0.20 — référence de lecture
+# Données de campagne 0.23 — référence de lecture
 
 Tableaux extraits des constantes GDScript. Après toute modification d'équilibrage, le code demeure la référence. Les quotas sont des objectifs du jeu et des extrapolations cosmologiques ; ils ne constituent pas un recensement scientifique exact.
 
@@ -132,17 +132,41 @@ Le niveau minimal n'est qu'une condition d'éligibilité. La première énigme e
 | Maturité de l'univers | × 1,08 par point de Big Bang en attente au-delà de 20 | `MATURITY`, `MATURE_FROM` (`economy.gd`) |
 | Supernova | 5 s de production, au plus une fois par minute | `process_stellar_events` (`main.gd`) |
 | Rencontre étudiée | 12 s de production, 25 au minimum ; une toutes les 130 à 230 s | `REWARD`, `WAIT` (`passages.gd`) |
-| Page du carnet de bord | 6 à 40 s de production, 20 au minimum ; 90 s avant la suivante | `TYPES`, `PAUSE` (`missions.gd`) |
+| Rencontre dangereuse | Toutes les 1 800 à 5 400 s de jeu ; 46 s pour réagir | `INTERVAL`, `WARNING` (`threats.gd`) |
+| Danger esquivé ou détruit | 45 s de production, 60 au minimum | `REWARDS` (`threats.gd`) |
+| Fissure | −12 % de production, trois au plus ; quatre clics pour la réparer, 60 s de production gagnées | `hull` (`economy.gd`), `MENDS`, `REWARDS` |
+| Défi du moment validé | 6 à 40 s de production, 20 au minimum ; 45 s avant le suivant | `TYPES`, `PAUSE` (`missions.gd`) |
+| Rythme général | Production × 12, durées de fabrication × 0,25 ; 5 s au moins à la main | `YIELD`, `WORK`, `SHOW_TIME` (`economy.gd`) |
+| Étude au laboratoire | 6 à 57 s pour le Collecteur, 10 à 61 s pour la Fonderie, 8 à 46 s pour un automate, 8 à 70 s pour le reste ; deux chambres | `study_time`, `LAW_TIME`, `STUDY_BAYS` (`economy.gd`) |
 | Première fin de vie de chaque sorte | 20 s de production et une page d'Atlas | `reveal` (`main.gd`) |
+
+## Carnet de défis
+
+28 défis au long cours, un à quatre paliers chacun. Le palier 1 donne 1 insigne, le palier 2 en donne 2, et ainsi de suite ; la victoire en donne 5. Seuils et chapitres : `LIST` dans `challenges.gd`.
+
+| Avantage | Effet par rang | Coût des rangs |
+|---|---|---|
+| Main sûre | Récolte au clic +20 % | 1, 2, 4, 6, 8 |
+| Méthode | Études 15 % plus rapides | 2, 4, 6, 8, 10 |
+| Atelier rodé | Fabrication 8 % plus rapide | 2, 4, 6, 8, 10 |
+| Convoi | Automates 8 % plus rapides | 2, 4, 6, 8, 10 |
+| Bon accueil | Matière des rencontres +40 % | 2, 5, 8 |
+| Radar | Rencontres 15 % plus fréquentes | 4, 9 |
+| Grand filtre | Filtre vidé : +5 s de production | 2, 4, 7 |
+| Établi de poche | Lots de 10 depuis la barre | 5 |
+| Nouvelle chambre | Une chambre d'étude de plus | 6 |
+| Blindage | Fissure à −8 %, puis −5 % | 3, 8 |
+
+Les avantages survivent au Big Bang.
 
 ## Durées simulées
 
 | Big Bang | Profil | Durée |
 |---:|---|---:|
-| 8 | Typique (1 clic/s, un quart du temps perdu) | 32 h |
-| 8 | Assidu (3 clics/s) | 25 h |
-| 8 | Manuel, sans automates ni améliorations de clic | 42 h |
-| 4 | Typique | 41 h |
-| 0 | Typique | 114 h |
+| 8 | Typique (1 clic/s, un quart du temps perdu) | 19,5 h |
+| 8 | Assidu (3 clics/s) | 15,5 h |
+| 8 | Manuel, sans automates ni améliorations de clic | 23,4 h |
+| 4 | Typique | 20,2 h |
+| 0 | Typique | 48,7 h |
 
-Obtenues avec `tests/pacing_full.gd`, qui compte 8 % de production en plus pour le carnet et les rencontres (15 % pour le profil assidu). Le joueur simulé ne se trompe pas : une vraie partie sera plus longue.
+Chaque Big Bang repart de zéro, plans compris. Obtenues avec `tests/pacing_full.gd`, qui compte 8 % de production en plus pour le carnet et les rencontres (15 % pour le profil assidu). Les avantages du carnet arrivent peu à peu (14 h pour tous les avoir en jouant assidûment, 26 h sinon). Les dangers ne sont pas simulés. Le joueur simulé ne se trompe pas : une vraie partie sera plus longue.

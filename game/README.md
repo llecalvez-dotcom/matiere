@@ -1,4 +1,4 @@
-# MATIÈRE · Arche 0.20.0
+# MATIÈRE · Arche 0.23.0
 
 Ce guide conserve des sections historiques par version. Pour les règles actuelles, les décisions qui remplacent les anciennes et la reprise du projet, commencer par le [README racine](../README.md), [CLAUDE.md](../CLAUDE.md) et la [direction du jeu](../docs/direction-actuelle.md). Les procédures d’export à jour sont dans le [guide de développement](../docs/developpement.md).
 
@@ -11,10 +11,11 @@ La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre.
 Utilise ZQSD (ou WASD sur un clavier QWERTY) pour marcher, Maj pour courir et Espace pour sauter. Glisse ou utilise les flèches pour tourner. Tab oriente vers la machine suivante, B revient à la baie, O ouvre l’observatoire et Échap ouvre les réglages ou ferme un panneau.
 
 - **Matière** collecte des unités par clic après la création du premier atome.
-- **Laboratoire** permet de découvrir les plans et les lois physiques. Le collecteur et les améliorations de fonderie sont ensuite construits en matière à leur emplacement.
+- **Laboratoire** permet de découvrir les plans et les lois physiques. Chaque feuille est étudiée quelques secondes à une minute dans une chambre, sans quitter l’écran ; deux études peuvent avancer en même temps. Le collecteur et les améliorations de fonderie sont ensuite construits en matière à leur emplacement.
 - **Fonderie** fabrique et lance les 18 familles, par 1, 3, 10, 50 ou le plus possible. Sélectionne une famille puis observe les billes s’assembler directement au-dessus de la machine. Une fois le modèle solide terminé, clique sur la machine pour l’envoyer. La vue se tourne vers la baie et le canon électromagnétique se déploie depuis le dessous du vaisseau.
-- **Archives** conserve les explications.
-- **Big Bang** apparaît à l’arrière à partir du niveau 6 lorsque le premier seuil de lancement est atteint. Chaque nouvelle renaissance rapporte des points utilisables dans cinq branches permanentes.
+- **L’Atlas** conserve les explications. Il se lit à sa machine, au pôle industriel.
+- **Carnet de défis** (touche C) : des défis facultatifs à valider, contre de la matière ou des insignes. Les insignes s’échangent contre des avantages permanents.
+- **Big Bang** apparaît à l’arrière à partir du niveau 6 lorsque le premier seuil de lancement est atteint. Il fait tout repartir de zéro. Après la cinématique, tu répartis tes points entre cinq bonus permanents avant de continuer.
 
 ## Déplacement d’Arche et déploiement automatique
 
@@ -56,7 +57,7 @@ La façade vitrée donne accès au bouton Observer l’univers (touche O). La mo
 
 Chaque corps visible réserve un disque angulaire conservateur avec une marge de séparation. Les nouveaux corps sont répartis autour du vaisseau et, si nécessaire, déployés plus loin pour que les silhouettes restent distinctes. Les distances, orientations et quantités des représentations sont sauvegardées dans la version 0.8. Les représentations historiques restent présentes lors des nouvelles salves. Au chargement, les populations absentes des anciennes sauvegardes visuelles sont reconstruites par groupes. La sauvegarde 0.11 est reprise automatiquement. Les compteurs de campagne conservent leur précision indépendamment des représentations visuelles.
 
-L’accueil reprend le ciel étoilé animé, les halos cyan et cuivre, le panneau translucide et l’astronaute fourni dans le prompt de design. Le bouton de reprise charge la sauvegarde locale. La station de Big Bang et sa fenêtre présentent le métier temporel, une animation 3D de filaments convergents, de cage et de tressage inspirée du premier prompt.
+L’accueil reprend le ciel étoilé animé, les halos sauge et cuivre, le panneau translucide et l’astronaute fourni dans le prompt de design. Le bouton de reprise charge la sauvegarde locale. La station de Big Bang et sa fenêtre présentent le métier temporel, une animation 3D de filaments convergents, de cage et de tressage inspirée du premier prompt.
 
 ## Règles de campagne 0.10
 
@@ -159,7 +160,7 @@ Jusqu’à 192 représentants sont intégrés dynamiquement : des corps libres s
 
 Le champ est reconstruit toutes les 0,35 secondes de jeu. Douze représentants sont traités au maximum par image et la mise à jour des métadonnées des points lointains se fait par tranches de 1 800. Les quantités exactes continuent d’être comptabilisées indépendamment de la résolution graphique. Le test numérique `tests/gravity_field.gd` vérifie l’accélération solaire à la distance terrestre, la force d’un troisième corps, les distances cosmiques et compare un arbre de 1 000 masses au calcul direct.
 
-Le laboratoire est un bureau physique à l’arrière, avec plans et feuilles de physique sur un panneau, des feuilles posées sur le bureau, un microscope affichant les échantillons des familles découvertes et une lampe à interrupteur. Chaque feuille de recherche comporte un schéma, un coût et un bouton de validation. Les gestes de recherche et construction gardent les mêmes prérequis que la version précédente.
+Le laboratoire est un bureau physique à l’arrière, avec plans et feuilles de physique sur un panneau, un microscope affichant les échantillons des familles découvertes et une lampe à interrupteur. Chaque feuille de recherche comporte un schéma, un coût et un bouton de validation. Les gestes de recherche et construction gardent les mêmes prérequis que la version précédente.
 
 Références : [Barnes & Hut, Nature 324, 446–449 (1986)](https://doi.org/10.1038/324446a0), [Dehnen & Read, N-body simulations of gravitational dynamics (2011)](https://arxiv.org/abs/1105.1082), [Trajectoires des particules autour de Bennu](https://doi.org/10.1029/2019JE006363).
 

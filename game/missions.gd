@@ -1,9 +1,10 @@
 extends "res://interface.gd"
-## Carnet de bord : trois petits objectifs à la fois, tirés de ce que le joueur
-## peut vraiment faire maintenant. Aucun n'est obligatoire. Ils ne proposent
-## jamais d'expérience : elles restent des invitations rares.
+## Défis du moment : trois petits objectifs à la fois, tirés de ce que le joueur
+## peut vraiment faire maintenant, à valider dans le carnet (logbook.gd). Aucun
+## n'est obligatoire. Ils ne proposent jamais d'expérience : elles restent des
+## invitations rares. Les défis au long cours sont dans challenges.gd.
 const C=preload("campaign.gd")
-const PAUSE:=90. # Secondes avant qu'une page tournée soit remplacée.
+const PAUSE:=45. # Secondes avant qu'un défi validé soit remplacé.
 const RANKS:=[[0,"Passager"],[4,"Observateur"],[12,"Navigateur"],[28,"Cartographe"],[55,"Astronome"],[100,"Cosmologue"]]
 ## Secondes de production offertes et machine où cela se passe (-1 : ailleurs).
 const TYPES:={
@@ -13,7 +14,7 @@ const TYPES:={
 ## Une page par thème : fabriquer, regarder, et l'un ou l'autre.
 const SHELVES:=[["canon","premier","palier","automate","loi"],["etude","regard","fond","cherche"],["pause","recolte","canon","regard","etude","automate","palier"]]
 var game
-var pages:Array=[] # {type, kind, goal, have, shelf} ou {rest, shelf}
+var pages:Array=[] # {type, kind, goal, have, shelf, won} ou {rest, shelf}
 var done:=0
 var recent:Array=[]
 var memory:Dictionary={}
@@ -23,48 +24,23 @@ var cycle:=-1
 var strip:Panel
 var strip_icon:Control
 var strip_name:Label
-var strip_note:Label
+var cover:Button
 var strip_gauge:Gauge
-var book:Panel
-var rows:Array=[]
-var title:Label
-var subtitle:Label
-var opened:=false
-var toast:Dictionary={} # Page qui vient d'être tournée.
+var toast:Dictionary={} # Défi qui vient d'être réussi : {text, age}.
 var shown_glyph:=""
 
 func build(owner_game):
 	game=owner_game
 	random.randomize()
-	strip=screen(self,1040,122,318,54,4,14)
+	strip=screen(self,1108,94,306,44,22)
 	strip_icon=Control.new()
-	put(strip,strip_icon,0,0,40,54)
-	strip_name=label(strip,"",46,5,236,24,15,WHITE,true)
+	put(strip,strip_icon,4,-5,40,54)
+	strip_name=label(strip,"",50,0,236,42,14,WHITE)
 	strip_name.clip_text=true
-	strip_note=label(strip,"",46,26,236,18,13,MUTED)
-	strip_note.clip_text=true
-	strip_gauge=gauge(strip,46,46,226,3.,0.,MINT)
-	icon(strip,"right",286,13,MUTED,.7).rotation=0.
-	var cover:=tile(strip,0,0,318,54,toggle,false,14)
-	dress(cover,CLEAR,Color(1,1,1,.05),CLEAR,WHITE,14)
-	cover.tooltip_text="Carnet de bord"
-	book=screen(self,1040,122,318,318,5,17)
-	title=label(book,"",18,10,240,26,17,WHITE,true)
-	subtitle=label(book,"",18,36,286,20,13,MUTED)
-	icon_action(book,"close",280,10,28,toggle,"Refermer").get_child(0).scale=Vector2.ONE*.62
-	for i in SHELVES.size():
-		var row:=tile(book,10,66+i*82,298,76,go.bind(i),false,13)
-		var item:={"row":row,"icon":Control.new(),"glyph":""}
-		put(row,item.icon,0,0,40,40)
-		item.name=label(row,"",46,6,244,24,15,WHITE,true)
-		item.name.clip_text=true
-		item.note=label(row,"",46,29,244,18,13,MUTED)
-		item.note.clip_text=true
-		item.gauge=gauge(row,46,55,150,4.,0.,MINT)
-		item.gift=label(row,"",200,46,88,20,13,BRASS,true,2)
-		rows.append(item)
+	strip_gauge=gauge(strip,50,36,226,2.)
+	cover=tile(strip,0,0,306,44,func(): game.open_log(),false,22)
+	dress(cover,CLEAR,Color(1,1,1,.07),CLEAR,WHITE,22)
 	strip.hide()
-	book.hide()
 	restore()
 
 func restore():
@@ -78,7 +54,7 @@ func restore():
 		for item in kept:
 			if not item is Dictionary or not TYPES.has(item.get("type","")): continue
 			var shelf:=clampi(int(item.get("shelf",0)),0,SHELVES.size()-1)
-			pages[shelf]={"type":item.type,"kind":int(item.get("kind",0)),"goal":str(item.get("goal","1")),"have":str(item.get("have","0")),"shelf":shelf}
+			pages[shelf]={"type":item.type,"kind":int(item.get("kind",0)),"goal":str(item.get("goal","1")),"have":str(item.get("have","0")),"shelf":shelf,"won":bool(item.get("won",false))}
 	cycle=game.state.bangs
 	remember()
 
@@ -162,7 +138,7 @@ func fits(page:Dictionary)->bool:
 		"premier": return s.bodies[page.kind]=="0" and buildable().has(page.kind)
 		"palier": return s.level<C.PRICE.size()
 		"automate": return s.built.has("automates")
-		"loi": return not game.laboratory_options().is_empty()
+		"loi": return not s.studies.is_empty() or not game.laboratory_options().is_empty()
 		"regard","cherche": return s.bodies[page.kind]!="0"
 		"fond": return game.space.rocks.horizon.active
 		"recolte": return not s.finished()
@@ -192,6 +168,7 @@ func remember():
 	memory={"manual":s.manual_sent.duplicate(),"level":s.level,"ranks":s.factory_ranks.duplicate(),"laws":s.researched.size()}
 
 func add(page:Dictionary,quantity:String):
+	if page.get("won",false): return
 	page.have=C.plus(page.have,quantity)
 	if not C.less(page.have,page.goal): complete(page)
 
@@ -215,7 +192,7 @@ func step(dt:float):
 		if page.has("rest"):
 			page.rest-=dt
 			if page.rest<=0. and game.dialog=="" and s.challenge.is_empty(): turn(page.shelf)
-		elif page.type=="pause" and game.space.seated and game.dialog=="":
+		elif page.type=="pause" and not page.get("won",false) and game.space.seated and game.dialog=="":
 			page.time=float(page.get("time",float(page.have)))+dt
 			page.have=str(floori(page.time))
 			if page.time>=float(page.goal): complete(page)
@@ -226,7 +203,7 @@ func step(dt:float):
 		cycle=s.bangs
 		remember()
 	for page in pages.duplicate():
-		if not page.has("type"): continue
+		if not page.has("type") or page.get("won",false): continue
 		match page.type:
 			"canon","premier":
 				var sent:String=C.plus(s.manual_sent[page.kind],memory.manual[page.kind],-1)
@@ -243,28 +220,41 @@ func step(dt:float):
 				if is_instance_valid(game.observatory) and is_instance_valid(game.observatory.close_view) and int(game.observatory.selected.get("kind",-1))==page.kind: add(page,"1")
 			"fond":
 				if is_instance_valid(game.observatory) and int(game.observatory.backdrop.get("kind",-1)) in [16,17]: add(page,"1")
-		if page.has("type") and pages[page.shelf]==page and not fits(page): pages[page.shelf]={"rest":3.,"shelf":page.shelf}
+		if pages[page.shelf]==page and not page.get("won",false) and not fits(page): pages[page.shelf]={"rest":3.,"shelf":page.shelf}
 	remember()
 
 func gift(page:Dictionary)->float:
 	return maxf(20.,game.state.rate()*float(TYPES[page.type][0]))
 
+## Le défi est réussi : il attend que le joueur le valide.
 func complete(page:Dictionary):
-	if pages[page.shelf]!=page: return
+	if pages[page.shelf]!=page or page.get("won",false): return
+	page["won"]=true
+	page.have=page.goal
+	celebrate(words(page)[0])
+	store()
+	refresh()
+
+func celebrate(text:String):
+	toast={"text":text,"age":0.}
+	game.play(659)
+
+func ready_count()->int:
+	return pages.filter(func(page): return page.get("won",false)).size()
+
+func claim(index:int)->float:
+	var page:Dictionary=pages[index]
+	if not page.get("won",false): return 0.
 	var amount_won:=gift(page)
 	var before:=rank()
 	game.state.earn(amount_won)
 	done+=1
 	recent.append(page.type)
 	if recent.size()>4: recent.pop_front()
-	pages[page.shelf]={"rest":PAUSE,"shelf":page.shelf}
-	toast={"page":page,"age":0.,"text":"+%s matière" % game.number(amount_won)}
+	pages[index]={"rest":PAUSE,"shelf":page.shelf}
 	store()
-	game.play(659)
-	game.space.works.pulse_click()
-	refresh()
-	if rank()!=before: game.notify_science("Carnet de bord · "+rank(),"%d pages remplies. L’équipage te nomme %s." % [done,rank().to_lower()])
-	game.save()
+	if rank()!=before: game.notify_science("Carnet de défis · "+rank(),"%d défis du moment validés. L’équipage te nomme %s." % [done,rank().to_lower()])
+	return amount_won
 
 # ---- Montrer ----
 
@@ -290,7 +280,7 @@ func share(page:Dictionary)->float:
 # Réduit un titre trop long au lieu de le couper.
 func write(target:Label,text:String,width:float):
 	if target.text==text: return
-	var chosen:=15
+	var chosen:=14
 	while chosen>11 and heavy.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,chosen).x>width-4.: chosen-=1
 	target.add_theme_font_size_override("font_size",chosen)
 	target.text=text
@@ -301,7 +291,7 @@ func count(page:Dictionary)->String:
 func headline()->Dictionary:
 	var best:={}
 	for page in pages:
-		if page.has("type") and (best.is_empty() or share(page)>share(best)): best=page
+		if page.has("type") and not page.get("won",false) and (best.is_empty() or share(page)>share(best)): best=page
 	return best
 
 func paint(holder:Control,glyph:String,color:Color):
@@ -311,64 +301,31 @@ func paint(holder:Control,glyph:String,color:Color):
 func refresh():
 	if strip==null: return
 	var page:=headline()
-	var showing:bool=active() and (not page.is_empty() or not toast.is_empty())
-	strip.visible=showing and not opened
-	book.visible=opened and active()
-	if strip.visible:
-		var glyph:String="check" if not toast.is_empty() else TYPES[page.type][2]
-		if glyph!=shown_glyph:
-			shown_glyph=glyph
-			paint(strip_icon,glyph,MINT)
-		if not toast.is_empty():
-			write(strip_name,words(toast.page)[0],236.)
-			strip_note.text=toast.text
-			strip_note.add_theme_color_override("font_color",MINT)
-			strip_gauge.set_value(1.,MINT)
-		else:
-			var text:=words(page)
-			write(strip_name,text[0],236.)
-			strip_note.text=(count(page)+"   ·   " if count(page)!="" else "")+text[1]
-			strip_note.add_theme_color_override("font_color",MUTED)
-			strip_gauge.set_value(share(page),BRASS)
-	if not book.visible: return
-	title.text="Carnet de bord"
-	var studied:int=game.state.comfort.get("studied",{}).size()
-	subtitle.text="%s   ·   %s   ·   %d / 18 rencontres" % [rank(),"1 page" if done==1 else "%d pages" % done,studied]
-	for i in rows.size():
-		var item:Dictionary=rows[i]
-		var here:Dictionary=pages[i]
-		var ready:=here.has("type")
-		item.row.disabled=not ready
-		var glyph:String=TYPES[here.type][2] if ready else "check"
-		if item.glyph!=glyph:
-			item.glyph=glyph
-			paint(item.icon,glyph,MINT if ready else MUTED)
-		item.gauge.visible=ready
-		if ready:
-			var text:=words(here)
-			write(item.name,text[0],244.)
-			item.note.text=(count(here)+"   ·   " if count(here)!="" else "")+text[1]
-			item.gauge.set_value(share(here),BRASS)
-			item.gift.text="+"+game.number(gift(here))
-		else:
-			write(item.name,"Page suivante",244.)
-			item.note.text="Dans %d s" % maxi(1,ceili(here.rest))
-			item.gift.text=""
-
-func toggle():
-	opened=not opened
-	if opened: game.toast_time=0.
-	refresh()
+	var waiting:int=ready_count()+game.feats.ready.size()
+	strip.visible=active() and (not page.is_empty() or waiting>0 or not toast.is_empty())
+	if not strip.visible: return
+	var win:=waiting>0 or not toast.is_empty()
+	var glyph:String="check" if win else TYPES[page.type][2]
+	if glyph!=shown_glyph:
+		shown_glyph=glyph
+		paint(strip_icon,glyph,SAGE)
+	strip_gauge.visible=not win and share(page)>0.
+	if win:
+		write(strip_name,toast.text if not toast.is_empty() else ("1 défi à valider" if waiting==1 else "%d défis à valider" % waiting),236.)
+		cover.tooltip_text="Carnet de défis   ·   C"
+	else:
+		var text:=words(page)
+		write(strip_name,text[0],236.)
+		cover.tooltip_text=(count(page)+"   ·   " if count(page)!="" else "")+text[1]
+		strip_gauge.set_value(share(page))
 
 ## Hauteur où peuvent s'afficher les annonces sans cacher le carnet.
 func bottom()->float:
-	return 190. if strip!=null and strip.visible else 122.
+	return 148. if strip!=null and strip.visible else 94.
 
 func go(index:int):
 	var page:Dictionary=pages[index]
 	if not page.has("type") or game.dialog!="": return
-	opened=false
-	refresh()
 	var place:int=TYPES[page.type][1]
 	if place>=0: return game.quick_access(place)
 	match page.type:
@@ -381,6 +338,4 @@ func go(index:int):
 		"pause": game.space.face_station(-1)
 
 func covers(point:Vector2)->bool:
-	for item in [strip,book]:
-		if item!=null and item.visible and Rect2(item.position-Vector2(6,6),item.size+Vector2(12,12)).has_point(point): return true
-	return false
+	return strip!=null and strip.visible and Rect2(strip.position-Vector2(6,6),strip.size+Vector2(12,12)).has_point(point)

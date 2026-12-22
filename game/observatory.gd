@@ -101,11 +101,9 @@ func follow():
 
 func build(view:Node3D,leave:Callable):
 	space=view
-	var top:=screen(self,26,24,1388,72,5,17)
-	var disc:=panel(top,14,13,46,46,TILE_UP,CLEAR,23)
-	icon(disc,"telescope",9,9,MINT,1.)
-	label(top,"Observatoire",74,9,260,31,21,PALE,true)
-	subtitle=label(top,"Télescope de l’Arche",74,39,260,22,14,SOFT)
+	var top:=screen(self,26,24,1388,72,28)
+	label(top,"Observatoire",28,9,300,31,21,PALE,true)
+	subtitle=label(top,"Télescope de l’Arche",28,39,300,20,13,SOFT)
 	system_button=action(top,"Systèmes",352,14,150,44,cycle_system,false,15)
 	close_button=action(top,"Voir de près",512,14,190,44,toggle_close,false,15)
 	icon_action(top,"minus",726,14,44,func(): zoom_by(1./1.5),"Zoom arrière   ·   −")
@@ -114,11 +112,11 @@ func build(view:Node3D,leave:Callable):
 	action(top,"Vue large",914,14,130,44,overview,false,15)
 	action(top,"Retour à bord",1214,14,160,44,leave,true,16)
 	# Une famille choisie s'illumine et devient la seule parcourue.
-	strip=screen(self,196,606,1048,50,4,15)
+	strip=screen(self,196,606,1048,50,25)
 	label(strip,"Mettre en avant",16,0,150,50,14,SOFT)
 	strip_tiles=Control.new()
 	put(strip,strip_tiles,150,3,860,44)
-	var bottom:=screen(self,26,678,1388,178,5,17)
+	var bottom:=screen(self,26,678,1388,178,28)
 	focus_medal=medallion(bottom,0,16,12,84)
 	focus_name=label(bottom,"",108,12,820,36,23,PALE,true)
 	details=label(bottom,"",108,49,900,24,16,SOFT)
@@ -139,8 +137,8 @@ func build(view:Node3D,leave:Callable):
 	put(self,reticle,700,420,40,40)
 	reticle.draw.connect(func():
 		for axis in [Vector2.RIGHT,Vector2.DOWN]:
-			reticle.draw_line(Vector2(20,20)+axis*8.,Vector2(20,20)+axis*18.,Color("bce7e5aa"),1.,true)
-			reticle.draw_line(Vector2(20,20)-axis*8.,Vector2(20,20)-axis*18.,Color("bce7e5aa"),1.,true))
+			reticle.draw_line(Vector2(20,20)+axis*8.,Vector2(20,20)+axis*18.,Color(1,1,1,.6),1.,true)
+			reticle.draw_line(Vector2(20,20)-axis*8.,Vector2(20,20)-axis*18.,Color(1,1,1,.6),1.,true))
 	reticle.queue_redraw()
 	instructions=label(self,HELP,25,566,1390,28,15,PALE,false,1)
 	instructions.add_theme_color_override("font_outline_color",Color("05080a"))
@@ -411,7 +409,7 @@ func draw_ruler():
 	for i in distance_bins.size():
 		if distance_bins[i]==0: continue
 		var x:=lerpf(5.,width-5.,float(i)/511.)
-		ruler.draw_line(Vector2(x,7),Vector2(x,17),MINT,1.5,true)
+		ruler.draw_line(Vector2(x,7),Vector2(x,17),SAGE,1.5,true)
 	if not selected.is_empty():
 		var x:=lerpf(5.,width-5.,fraction(selected.distance_m,span))
-		ruler.draw_line(Vector2(x,2),Vector2(x,24),BRASS,3.,true)
+		ruler.draw_line(Vector2(x,2),Vector2(x,24),SAND,3.,true)

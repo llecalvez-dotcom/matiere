@@ -1,6 +1,6 @@
 # MATIÈRE — contexte permanent pour Claude Code
 
-Tu reprends un jeu Godot existant et jouable, version 0.20.0. Le créateur s'appelle Léon. Les échanges et les textes du jeu sont en français. Dépôt : https://github.com/llecalvez-dotcom/matiere.
+Tu reprends un jeu Godot existant et jouable, version 0.23.0. Le créateur s'appelle Léon. Les échanges et les textes du jeu sont en français. Dépôt : https://github.com/llecalvez-dotcom/matiere.
 
 ## Au début d'une session
 
@@ -14,15 +14,16 @@ Tu reprends un jeu Godot existant et jouable, version 0.20.0. Le créateur s'app
 
 - L'avancement global et le prestige sont fondés sur les objets effectivement envoyés. Les familles plus importantes ont une valeur de lancement supérieure. Les compteurs de population restent des entiers décimaux exacts.
 - Le premier atome neutre d'hydrogène-1 est une énigme obligatoire. Les autres expériences arrivent par invitations rares, jamais par un catalogue accessible à volonté.
-- Le Big Bang reste facultatif, utilisable plusieurs fois et de plus en plus rentable si on attend. Il apparaît tardivement sous forme de buzzer physique au centre de l'Arche. Les points permettent plusieurs choix permanents.
-- Le laboratoire découvre les plans avant leur construction physique. Les machines, les améliorations, les pôles et les lois physiques se débloquent progressivement. La barre d'accès rapide sert surtout à rejoindre les machines ; les actions importantes nécessitent leur utilisation sur place.
-- Le canon tire les constructions manuelles. Les automates déploient leurs productions par les ouvertures périphériques de l'Arche et exigent des lancements manuels préalables.
-- L'Arche est en déplacement continu. L'univers doit entourer le joueur, avec distances et dimensions cohérentes. Les nouveaux lancements préservent les anciens représentants.
+- Le Big Bang reste facultatif, utilisable plusieurs fois et de plus en plus rentable si on attend. Il apparaît tardivement sous forme de buzzer physique au centre de l'Arche. Il fait tout repartir de zéro, progression et plans compris. Une cinématique le montre, puis le joueur répartit ses points : c'est le seul moment où il le peut, et il ne peut rien faire d'autre avant.
+- Le laboratoire découvre les plans avant leur construction physique. Une étude prend du temps, se voit dans une chambre et ne ferme jamais le laboratoire. Les machines, les améliorations, les pôles et les lois physiques se débloquent progressivement. La barre du bas, petite et sans texte, sert surtout à rejoindre les machines ; les actions importantes nécessitent leur utilisation sur place. L'Atlas (ancienne machine « Archives », clé interne `archives`) n'y figure pas.
+- Le canon tire les constructions manuelles. Les automates déploient leurs productions par les ouvertures périphériques de l'Arche et exigent des lancements manuels préalables. Leurs productions ne déclenchent aucun message à l'écran.
+- Le carnet propose des défis facultatifs, que le joueur valide lui-même contre des insignes et des avantages permanents.
+- L'Arche est en déplacement continu. L'univers doit entourer le joueur, avec distances et dimensions cohérentes. Les nouveaux lancements préservent les anciens représentants. Rien ne traverse jamais l'Arche, sauf un impact annoncé que le joueur a laissé venir. Pas de lignes ni de tracés d'orbite dans le ciel.
 - Les orbites apparaissent lorsque les conditions physiques les permettent. Éviter la création forcée de systèmes. Le temps peut être accéléré pour rendre les mouvements visibles. L'évolution stellaire apporte des découvertes et des récompenses sans freiner la progression.
 - Chaque nouvelle découverte explique la science au joueur. Les premiers objets de chaque famille portent des noms historiques appropriés, accessibles dans la carte et l'Atlas.
-- Direction artistique : habitat scientifique clair et épuré, blanc cassé, gris, accents turquoise et orange discrets, formes arrondies. Inspiration des bases sous-marines et machines de science-fiction ; identité propre à MATIÈRE.
+- Direction artistique : « une Arche blanche et calme, un univers spectaculaire ». Habitat blanc cassé, lisse, formes arrondies, très peu de détails ; la couleur vient de la matière et du ciel. Un peu de chêne (anneau du sol, banquette, laboratoire, Atlas). Interfaces en verre dépoli, boutons en pilule, peu de texte. Couleur secondaire : vert sauge pâle, sable avec parcimonie. Jamais de bleu ou de turquoise électrique dans l'interface ni dans l'Arche.
 - Objectif de fluidité sur Mac et Windows avec des quantités astronomiques. Utiliser les représentations échantillonnées, l'instanciation GPU et les budgets de simulation existants.
-- Le jeu doit viser 30–50 h à vitesse normale avec un parcours typique utilisant plusieurs Big Bang. La victoire sans Big Bang reste possible, avec une durée nettement supérieure.
+- Le jeu doit viser 15–25 h à vitesse normale avec un parcours typique utilisant plusieurs Big Bang. La victoire sans Big Bang reste possible, avec une durée nettement supérieure.
 
 Les quantités, coûts unitaires, temps et récompenses actuellement codés sont aussi regroupés dans [docs/donnees-actuelles.md](docs/donnees-actuelles.md).
 

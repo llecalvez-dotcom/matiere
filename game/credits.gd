@@ -18,15 +18,15 @@ func build():
 	size=Vector2(1440,880)
 	var shade:=panel(self,0,0,1440,880,Color("04080acc"),CLEAR,0)
 	shade.mouse_filter=MOUSE_FILTER_STOP
-	var card:=screen(self,220,90,1000,700,9,24,1.)
+	var card:=screen(self,220,90,1000,700,36,.74)
 	label(card,"Crédits",36,20,500,50,29,WHITE,true)
 	icon_action(card,"close",930,24,44,func(): closed.emit(); queue_free(),"Fermer   ·   Échap")
 	panel(card,24,84,952,1,DIM,CLEAR,0)
 	for i in LINES.size():
 		var y:=98.+i*45.
-		label(card,LINES[i][0],36,y,160,40,15,BRASS,true)
+		label(card,LINES[i][0],36,y,160,40,15,SAND,true)
 		label(card,LINES[i][1],200,y,300,40,16,WHITE,true)
-		label(card,LINES[i][2],506,y,460,40,14,Color("c6d0cf"))
+		label(card,LINES[i][2],506,y,460,40,14,Color("cdd5cf"))
 	paragraph(card,"La NASA et l’ESO n’ont ni produit ni approuvé ce jeu. Les autres planètes, étoiles et galaxies sont dessinées par le jeu.",36,556,928,44,14)
 	action(card,"Licences des logiciels inclus",36,618,320,48,show_licences.bind(card),false,16)
 	action(card,"Fermer",664,618,300,48,func(): closed.emit(); queue_free(),true,17)
@@ -37,11 +37,11 @@ func show_licences(card:Control):
 		licences.get_parent().queue_free()
 		licences=null
 		return
-	var sheet:=panel(card,24,92,952,512,Color("0b1113"),DIM,14)
+	var sheet:=panel(card,24,92,952,512,Color("121816"),DIM,14)
 	licences=RichTextLabel.new()
 	licences.add_theme_font_override("normal_font",regular)
 	licences.add_theme_font_size_override("normal_font_size",13)
-	licences.add_theme_color_override("default_color",Color("c6d0cf"))
+	licences.add_theme_color_override("default_color",Color("cdd5cf"))
 	var text:="GODOT ENGINE\n\n"+Engine.get_license_text()+"\n\nCOMPOSANTS TIERS DU MOTEUR\n"
 	for item in Engine.get_copyright_info():
 		text+="\n"+str(item.name)

@@ -3,6 +3,7 @@ extends Node3D
 ## peut cliquer dessus pour l'étudier. Le manquer ne coûte rien.
 ## Le modèle est celui de l'astre choisi : même forme, mêmes couleurs, même nom.
 const C=preload("campaign.gd")
+const Keepout=preload("keepout.gd")
 const FIRST_WAIT:=75.
 const WAIT:=[130.,230.]
 const LIFE:=44.
@@ -72,6 +73,8 @@ func begin(kind:=-1,style:=""):
 		elif kind==13 and game.state.bodies[13]!="1" and random.randf()<.35: style="onde"
 	var twin:Dictionary=rocks.represented({"kind":kind,"index":random.randi_range(0,40)})
 	var slot:int=twin.get("slot",0)
+	# Le passage se déroule là où regarde le joueur, s'il a une vitre devant lui.
+	var yaw:float=game.space.yaw if game.space.through_glass(-game.space.camera.global_basis.z) else 0.
 	var body:=Node3D.new()
 	add_child(body)
 	var look:Array=LOOKS[kind]
@@ -88,10 +91,8 @@ func begin(kind:=-1,style:=""):
 			else:
 				model=rocks.create_model(kind,false,kind not in [13,14],slot)
 				body.add_child(model)
-			if kind==2: tails(body)
+			if kind==2: tails(body,deg_to_rad(yaw))
 			body.scale=Vector3.ONE*float(look[0])
-	# Le passage se déroule là où regarde le joueur, s'il a une vitre devant lui.
-	var yaw:float=game.space.yaw if game.space.through_glass(-game.space.camera.global_basis.z) else 0.
 	var title:String=twin.get("landmark","")
 	if title=="": title=C.NAMES[kind]
 	current={"kind":kind,"style":style,"node":body,"age":0.,"life":14. if style=="onde" else LIFE,"yaw":deg_to_rad(yaw),"side":-1. if random.randf()<.5 else 1.,
@@ -109,14 +110,17 @@ func begin(kind:=-1,style:=""):
 func sample(kind:int,style:String)->Node3D:
 	var body:=Node3D.new()
 	if style=="essaim": swarm(body,kind)
-	elif kind==2: tails(body)
+	elif kind==2: tails(body,0.)
 	elif kind>=16:
 		var galaxy:=preload("galaxy_view.gd").new()
 		body.add_child(galaxy)
 		galaxy.build(kind,0,rocks)
 	return body
 
-func tails(body:Node3D):
+func tails(body:Node3D,yaw:float):
+	# Vers le large et à l'opposé de l'étoile : une queue ne balaie jamais l'Arche.
+	var bright:Vector3=rocks.navigation.world_to_ship(rocks.sun_direction).rotated(Vector3.UP,yaw)
+	var side:=-1. if bright.x>0. else 1.
 	for dusty in 2:
 		var cone:=CylinderMesh.new()
 		cone.bottom_radius=.42
@@ -132,8 +136,8 @@ func tails(body:Node3D):
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(node)
 		node.name="Queue"
-		# À l'opposé de la lumière ; la poussière prend du retard.
-		var away:Vector3=(Vector3(.80,.30,-.52) if dusty else Vector3(.94,.22,-.26)).normalized()
+		# La poussière prend du retard sur le gaz.
+		var away:Vector3=(Vector3(.80*side,.22,-.62) if dusty else Vector3(.88*side,.16,-.46)).normalized().rotated(Vector3.UP,-yaw)
 		node.quaternion=Quaternion(Vector3.UP,away)
 		node.position=away*cone.height*.5
 
@@ -202,7 +206,9 @@ func place(dt:float):
 		var rows:Array=body.get_child(0).get_meta("rows")
 		for i in rows.size():
 			var row:Array=rows[i]
-			cloud.set_instance_transform(i,Transform3D(Basis(row[1],row[4]+current.age*row[2]).scaled(Vector3.ONE*row[3]),row[0]+across*(current.age-current.life*.5)*row[2]*.30))
+			var rock:Vector3=body.position+row[0]+across*(current.age-current.life*.5)*row[2]*.30
+			rock=Keepout.push(rock,row[3]*.6+.9,forward)-body.position
+			cloud.set_instance_transform(i,Transform3D(Basis(row[1],row[4]+current.age*row[2]).scaled(Vector3.ONE*row[3]),rock))
 	elif current.kind!=13:
 		var model:Node3D=body.get_child(0)
 		model.rotate_y(dt*current.spin*(2.4 if current.kind<=2 else 1.))
@@ -244,7 +250,7 @@ func step(dt:float):
 	if game.dialog!="" or game.state.credited[0]=="0": return
 	wait-=dt
 	if wait<=0.:
-		wait=random.randf_range(WAIT[0],WAIT[1])
+		wait=random.randf_range(WAIT[0],WAIT[1])*pow(.85,game.state.perk("radar"))
 		begin()
 
 ## Clic du joueur. Vrai si le passage l'a reçu.
@@ -272,7 +278,7 @@ func study():
 	var first:=not book.has(str(kind))
 	book[str(kind)]=studied(kind)+1
 	state.comfort["studied"]=book
-	var gift:float=maxf(25.,state.rate()*REWARD)
+	var gift:float=maxf(25.,state.rate()*REWARD)*(1.+.4*state.perk("glane"))
 	state.earn(gift)
 	for salvo in game.signs.salvos.duplicate():
 		if salvo.entries[0]==current.sign: game.signs.salvos.erase(salvo)

@@ -162,41 +162,21 @@ func pole(parent:Node3D,side:float):
 	var root:=Node3D.new()
 	parent.add_child(root)
 	root.position.x=side*POLE_X
-	space.drum(root,-1.62,3.05,.22,"@sol0" if side<0. else "@sol1")
+	space.drum(root,-1.62,3.05,.22,"@sol")
 	space.drum(root,1.9,3.05,.18,"@voute")
 	band(root,side,WALL.slice(0,4),space.PAPER)
 	band(root,side,WALL.slice(4),space.PAPER)
-	# Lisse de chêne entre deux filets de laiton, au-dessus de la plinthe.
-	band(root,side,[Vector2(3.150,-1.385),Vector2(3.196,-1.270),Vector2(3.205,-1.200)],"@lisse")
-	rail(root,side,-1.387,3.146,.009,"@laiton")
-	rail(root,side,-1.196,3.205,.009,"@laiton")
 	glazing(root,side)
-	# Feuillures arrondies qui reçoivent la tranche des vitres.
-	rail(root,side,-1.10,3.215,.034,space.DARK)
-	rail(root,side,1.17,3.215,.034,space.DARK)
-	rail(root,side,-1.145,3.205,.022,space.PAPER)
-	rail(root,side,1.215,3.205,.022,space.PAPER)
-	# Éclairage indirect et raccords du sol et du plafond.
-	rail(root,side,1.69,2.77,.035,space.DARK)
-	rail(root,side,1.66,2.75,.026,"#d3f0ed")
-	rail(root,side,-1.50,2.965,.030,space.DARK)
-	space.drum(root,1.78,1.20,.09,space.SHELL)
-	space.hoop(root,1.735,1.20,.020,"@laiton")
-	space.hoop(root,1.72,1.12,.025,space.DARK)
-	space.hoop(root,1.70,.96,.012,"#d3f0ed")
-	for j in 12:
-		var angle:=TAU*j/12.
-		if absf(sin(angle))>.88 or -side*sin(angle)>.8: continue
-		var utility:=Node3D.new()
-		root.add_child(utility)
-		utility.rotation.y=angle
-		utility.position=Vector3(sin(angle)*2.97,-1.29,cos(angle)*2.97)
-		space.box(utility,Vector3.ZERO,Vector3(.62,.21,.10),space.PAPER,.045)
-		space.box(utility,Vector3(0,0,-.071),Vector3(.46,.11,.025),space.DARK,.018)
-		for vent in 5:
-			space.box(utility,Vector3((vent-2)*.08,0,-.09),Vector3(.020,.075,.014),"@laiton",.006)
+	# Feuillures rondes qui reçoivent la tranche des vitres.
+	rail(root,side,-1.10,3.215,.036,space.PAPER)
+	rail(root,side,1.17,3.215,.036,space.PAPER)
+	# Une seule lumière indirecte, et un plafonnier rond.
+	rail(root,side,1.66,2.75,.024,space.GLOW)
+	rail(root,side,-1.50,2.965,.022,space.PAPER)
+	space.drum(root,1.78,1.02,.06,space.PAPER)
+	space.hoop(root,1.745,.96,.012,space.GLOW)
 	furnish(root,side)
-	space.lamp(root,Vector3(0,1.38,0),"e9ffff",.72,5.)
+	space.lamp(root,Vector3(0,1.38,0),"fff9ee",.62,5.)
 	space.lamp(root,Vector3(-1.5,.7,-1.2),"fff9ee",.18,3.6)
 
 # ---- Mobilier ----
@@ -204,7 +184,8 @@ func pole(parent:Node3D,side:float):
 # Angle mesuré depuis la baie avant ; les zones devant les machines restent libres.
 func furnish(root:Node3D,side:float):
 	bench(root,-BENCH_ANGLE,BENCH_ANGLE)
-	for angle in [-side*90.-39.,-side*90.+39.]: planter(root,angle,int(angle)+400)
+	# Une seule plante par pôle.
+	planter(root,-side*90.+39.,int(-side*90.)+439)
 
 func arc_sweep(root:Node3D,from:float,to:float,profile:Array,color:String):
 	var rows:Array=[]
@@ -240,7 +221,6 @@ func bench(root:Node3D,from:float,to:float):
 	for share in [.16,.84]:
 		var middle:=lerpf(from,to,share)
 		arc_sweep(root,middle-2.6,middle+2.6,[Vector2(2.08,-1.51),Vector2(2.08,top-.11),Vector2(2.32,top-.11),Vector2(2.32,-1.51)],"@gres")
-	arc_sweep(root,from+2.,to-2.,[Vector2(2.10,-1.40),Vector2(2.10,-1.375),Vector2(2.30,-1.375),Vector2(2.30,-1.40),Vector2(2.10,-1.40)],"@laiton")
 	arc_sweep(root,from,to,[Vector2(BENCH_IN,top-.11),Vector2(BENCH_IN-.012,top-.095),Vector2(BENCH_IN,top-.07),Vector2(BENCH_OUT,top-.07),Vector2(BENCH_OUT+.012,top-.095),Vector2(BENCH_OUT,top-.11),Vector2(BENCH_IN,top-.11)],"@lisse")
 	for k in 3:
 		var a:=lerpf(from+.8,to-.8,k/3.)+.4
@@ -249,14 +229,13 @@ func bench(root:Node3D,from:float,to:float):
 
 func planter(root:Node3D,angle:float,seed_value:int):
 	arc_sweep(root,angle-6.5,angle+6.5,[Vector2(2.66,-1.51),Vector2(2.64,-1.30),Vector2(2.63,-1.225),Vector2(2.65,-1.215),Vector2(2.675,-1.225),Vector2(2.68,-1.265),Vector2(2.95,-1.265),Vector2(2.955,-1.225),Vector2(2.98,-1.215),Vector2(2.99,-1.51)],"@gres")
-	arc_sweep(root,angle-6.6,angle+6.6,[Vector2(2.645,-1.40),Vector2(2.632,-1.395),Vector2(2.632,-1.380),Vector2(2.645,-1.375)],"@laiton")
 	arc_sweep(root,angle-6.3,angle+6.3,[Vector2(2.67,-1.245),Vector2(2.97,-1.245)],"3a2c22")
 	var random:=RandomNumberGenerator.new()
 	random.seed=seed_value
 	var surface:=SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for plant in 5:
-		var turn:=deg_to_rad(angle-5.+plant*2.5)
+	for plant in 3:
+		var turn:=deg_to_rad(angle-3.6+plant*3.6)
 		var foot:=Vector3(sin(turn),0,-cos(turn))*random.randf_range(2.75,2.88)+Vector3.UP*-1.25
 		var tint:=Color("4f8a4a").lerp(Color("8fb35a"),random.randf()).lerp(Color("2f6f5e"),random.randf()*.6)
 		var tall:=random.randf_range(.26,.44)
@@ -290,8 +269,8 @@ func planter(root:Node3D,angle:float,seed_value:int):
 
 # ---- Frise des rencontres ----
 
-# Au-dessus de la grande baie : un médaillon par famille, éclairé dès que le
-# joueur a étudié un astre de passage.
+# Au-dessus de la grande baie : un médaillon par famille, posé dès que le
+# joueur a étudié un astre de passage. Rien avant : le mur reste nu.
 var badges:Array=[]
 func show_collection(book:Dictionary,portraits:Node,fresh:bool):
 	if badges.is_empty():
@@ -309,11 +288,13 @@ func show_collection(book:Dictionary,portraits:Node,fresh:bool):
 			add_child(node)
 			node.position=Vector3(-POLE_X+sin(angle)*3.165,1.385,-cos(angle)*3.165)
 			node.rotation=Vector3(.20,-angle,0)
+			node.hide()
 			badges.append({"node":node,"lit":false})
 	for kind in 18:
 		var badge:Dictionary=badges[kind]
 		if badge.lit or not book.has(str(kind)): continue
 		badge.lit=true
+		badge.node.show()
 		var skin:ShaderMaterial=badge.node.material_override
 		skin.set_shader_parameter("portrait",portraits.image(kind))
 		if fresh:
@@ -372,13 +353,12 @@ func glazing(root:Node3D,side:float):
 # ---- Jonctions ----
 
 func junction(parent:Node3D,side:float):
-	# Collerette posée sur la paroi du pôle, avec son joint et son liseré.
+	# Collerette posée sur la paroi du pôle, avec son joint.
 	wall_sweep(parent,side,[Vector2(-.012,-.10),Vector2(-.022,.030),Vector2(-.008,.060),Vector2(.018,.074),Vector2(.105,.074),Vector2(.132,.060),Vector2(.146,.030),Vector2(.148,-.06)],space.PAPER)
-	wall_sweep(parent,side,[Vector2(.140,-.02),Vector2(.143,.030),Vector2(.160,.042),Vector2(.178,.030),Vector2(.186,-.03)],space.DARK)
-	wall_sweep(parent,side,[Vector2(.048,.070),Vector2(.052,.079),Vector2(.068,.079),Vector2(.072,.070)],"#a9e4e0")
+	wall_sweep(parent,side,[Vector2(.140,-.02),Vector2(.143,.030),Vector2(.160,.042),Vector2(.178,.030),Vector2(.186,-.03)],space.SHELL)
 	# Soufflet : il rattrape la courbe entre la paroi et l'anneau plan.
 	var rows:Array=[]
-	var folds:=5
+	var folds:=3
 	for k in folds*8+1:
 		var w:=float(k)/(folds*8)
 		var ridge:=.052*pow(absf(sin(PI*folds*w)),.65)
@@ -388,20 +368,10 @@ func junction(parent:Node3D,side:float):
 			var at:Vector2=item[0]+item[1]*offset
 			row.append(Vector3(side*lerpf(LOCK_X-.01,wall_x(item[0].x,item[0].y,0.)+lerpf(.06,.01,item[2]),w),at.x+.004*(1.-item[2]),at.y))
 		rows.append(row)
-	skin(rows,true,space.DARK,parent)
+	skin(rows,true,space.SHELL,parent)
 
 func lock_ring(side:float):
 	tube_sweep(self,side,[Vector2(.075,RIGID_X-.03),Vector2(.085,RIGID_X),Vector2(-.028,RIGID_X-.02),Vector2(-.046,RIGID_X+.005),Vector2(-.052,RIGID_X+.03),Vector2(-.052,LOCK_X-.03),Vector2(-.044,LOCK_X-.008),Vector2(-.026,LOCK_X+.012),Vector2(.085,LOCK_X+.012),Vector2(.095,LOCK_X-.02),Vector2(.075,RIGID_X-.03)],space.PAPER)
-	tube_sweep(self,side,[Vector2(-.050,RIGID_X+.062),Vector2(-.057,RIGID_X+.065),Vector2(-.057,RIGID_X+.077),Vector2(-.050,RIGID_X+.080)],"#a9e4e0",0.)
-	# Verrous répartis autour de l'anneau, hors du sol.
-	for share in [.04,.13,.22,.28,.37,.46]:
-		var item:Array=loop[int(share*LOOP_STEPS)]
-		var latch:=Node3D.new()
-		add_child(latch)
-		latch.position=Vector3(side*(LOCK_X+.004),item[0].x+item[1].x*.004,item[0].y+item[1].y*.004)
-		latch.rotation.x=atan2(item[1].y,item[1].x)
-		space.box(latch,Vector3.ZERO,Vector3(.10,.070,.17),space.STEEL,.016)
-		space.box(latch,Vector3(0,-.036,0),Vector3(.052,.014,.10),"@laiton",.006)
 
 # ---- Corridor ----
 
@@ -428,16 +398,14 @@ func corridor():
 	for side in [-1.,1.]: porthole(side)
 	# Plancher technique et lumières rasantes, limités à la partie rigide.
 	space.box(self,Vector3(0,FLOOR_Y+.004,0),Vector3(1.24,.012,1.34),"@gres",.006)
-	for z in [-.45,-.15,.15,.45]: space.box(self,Vector3(0,FLOOR_Y+.011,z),Vector3(1.24,.006,.010),"@laiton",.002)
 	for z in [-1.,1.]:
 		space.box(self,Vector3(0,-1.41,z*.955),Vector3(1.28,.13,.10),"@email",.03)
-		space.box(self,Vector3(0,-1.35,z*.915),Vector3(1.16,.020,.030),"#83b7b7",.008)
-		space.box(self,Vector3(0,1.435,z*.60),Vector3(1.24,.036,.085),"#d7f0ed",.015)
+		space.box(self,Vector3(0,1.435,z*.60),Vector3(1.24,.030,.060),space.GLOW,.012)
 	for side in [-1.,1.]:
-		space.box(self,Vector3(side*.60,1.39,0),Vector3(.07,.16,.98),"@noyer",.03)
-		var sign:Label3D=space.print_on(self,Vector3(side*.60-side*.039,1.39,0),"INDUSTRIE" if side>0. else "RECHERCHE",.070,"fff6df")
+		space.box(self,Vector3(side*.60,1.39,0),Vector3(.05,.15,.92),"@email",.024)
+		var sign:Label3D=space.print_on(self,Vector3(side*.60-side*.027,1.39,0),"INDUSTRIE" if side>0. else "RECHERCHE",.064,"5d6a62")
 		sign.rotation.y=-side*PI*.5
-	space.lamp(self,Vector3(0,1.25,0),"e8ffff",.62,3.5)
+	space.lamp(self,Vector3(0,1.25,0),"fff9ee",.34,3.5)
 
 func porthole(side:float):
 	# Contour arrondi du hublot, suivi par un cadre blanc et son joint.
@@ -502,16 +470,11 @@ func plate(inset:float,x:float,color:String):
 
 func build_gate():
 	add_child(gate)
-	plate(.0,LOCK_X-.02,space.DARK)
-	plate(.10,LOCK_X-.055,"dce4e1")
-	plate(.26,LOCK_X-.075,space.DARK)
-	plate(.285,LOCK_X-.095,space.SHELL)
-	var face:=LOCK_X-.10
-	space.box(gate,Vector3(face,.42,0),Vector3(.02,.24,1.05),"@noyer",.012)
-	# Les deux vantaux se séparent au milieu, de part et d'autre de la signalétique.
-	space.box(gate,Vector3(face+.008,-.62,0),Vector3(.012,1.24,.016),space.DARK,.004)
-	space.box(gate,Vector3(face+.008,.85,0),Vector3(.012,.60,.016),space.DARK,.004)
-	space.box(gate,Vector3(face,-.62,0),Vector3(.05,.055,.62),"@laiton",.020)
-	for z in [-.27,.27]: space.box(gate,Vector3(face+.01,-.62,z),Vector3(.07,.12,.07),space.DARK,.018)
-	space.print_on(gate,Vector3(face-.014,.43,0),"PÔLE INDUSTRIEL",.075,"fff6df").rotation.y=-PI*.5
-	space.print_on(gate,Vector3(face-.014,.15,0),"ACCÈS VERROUILLÉ",.045,"53656a").rotation.y=-PI*.5
+	plate(.0,LOCK_X-.02,space.SHELL)
+	plate(.10,LOCK_X-.055,space.PAPER)
+	var face:=LOCK_X-.06
+	# Deux vantaux et une poignée.
+	space.box(gate,Vector3(face,-.10,0),Vector3(.012,2.50,.010),space.STEEL,.004)
+	space.box(gate,Vector3(face-.01,-.42,0),Vector3(.05,.050,.50),"@satin",.022)
+	space.print_on(gate,Vector3(face-.014,.43,0),"PÔLE INDUSTRIEL",.075,"4b5750").rotation.y=-PI*.5
+	space.print_on(gate,Vector3(face-.014,.29,0),"VERROUILLÉ",.042,"7d8a82").rotation.y=-PI*.5

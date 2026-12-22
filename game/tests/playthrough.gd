@@ -97,7 +97,7 @@ func run():
 			game.close_dialog()
 	assert(not game.space.machines[1].base.visible and not game.space.machines[3].base.visible)
 	while s.stock<50: game.harvest_click()
-	game.study_technology("collector:0",7.5)
+	study("collector:0",7.5)
 	game.refresh()
 	Pilot.reach(game,1)
 	click_at(Pilot.aim(game,1))
@@ -110,12 +110,12 @@ func run():
 	await process_frame
 	assert(game.dialog=="")
 	game.lot=1
-	game.study_technology("pole:industry",100.)
-	game.study_technology("foundry",20.)
+	study("pole:industry",100.)
+	study("foundry",20.)
 	game.refresh()
 	game.use_machine(5)
 	game.space.advance_station_animations(4.)
-	game.study_technology("forge:0",s.C.COST[0]*.05)
+	study("forge:0",s.C.COST[0]*.05)
 	game.use_machine(5)
 	game.close_dialog()
 	game.space.advance_station_animations(4.)
@@ -129,7 +129,7 @@ func run():
 	assert(s.construction==0 and s.launch()==-1 and s.sent=="0" and game.dialog=="")
 	var assembly = game.space.assembly
 	assert(assembly.kind==0 and assembly.phase=="assembling")
-	s.advance(s.construction_total*.72)
+	s.advance(s.construction_total*.65)
 	for j in 150: game.space.update_fabrication(s.construction,s.remaining,s.construction_total,0.016)
 	assert(assembly.mesh.visible_instance_count==assembly.COUNT+assembly.FLUX_COUNT and not assembly.model.visible)
 	assert(s.save_game(SAVE))
@@ -179,7 +179,7 @@ func run():
 	for i in range(1,8):
 		while s.level<Research.LEVELS[i]:
 			s.advance(ceil(s.collector_total_price()/s.rate()/s.speed())+1)
-			game.study_technology("collector:"+str(s.level),s.collector_total_price()*.15)
+			study("collector:"+str(s.level),s.collector_total_price()*.15)
 			game.upgrade()
 			game.space.advance_station_animations(4.)
 		game.open_puzzle(i)
@@ -205,12 +205,12 @@ func run():
 		s.advance(s.remaining+1.)
 		assert(s.launch()==0)
 	assert(s.category_unlocked(1))
-	game.study_technology("forge:1",s.C.COST[1]*.05)
+	study("forge:1",s.C.COST[1]*.05)
 	game.use_machine(5)
 	game.close_dialog()
 	game.space.advance_station_animations(4.)
 	game.build_or_launch(1)
-	assert(is_equal_approx(s.remaining,62.*.45))
+	assert(is_equal_approx(s.remaining,62.*s.WORK))
 	s.advance(s.remaining*.70)
 	Pilot.reach(game,5)
 	for j in 120: game.space.update_fabrication(s.construction,s.remaining,s.construction_total,.016)
@@ -235,7 +235,7 @@ func run():
 	game.space.rocks._process(0.)
 	assert(is_equal_approx(asteroid_entry.body.scale.x/asteroid_entry.render_depth/asteroid_entry.size_factor,asteroid_entry.diameter_m/asteroid_entry.distance_m))
 	s.advance(ceil(s.collector_total_price()/s.rate()/s.speed())+1)
-	game.study_technology("collector:"+str(s.level),s.collector_total_price()*.15)
+	study("collector:"+str(s.level),s.collector_total_price()*.15)
 	game.upgrade()
 	game.space.advance_station_animations(4.)
 	assert(s.level==4)
@@ -264,7 +264,7 @@ func run():
 	assert(s.gain()>=5)
 	while s.level<6:
 		s.advance(ceil(s.collector_total_price()/s.rate())+1)
-		game.study_technology("collector:"+str(s.level),s.collector_total_price()*.15)
+		study("collector:"+str(s.level),s.collector_total_price()*.15)
 		game.upgrade()
 		game.space.advance_station_animations(4.)
 	game.in_flight=0.
@@ -275,7 +275,17 @@ func run():
 	game.big_bang()
 	await snapshot("bang")
 	game.reset_universe()
-	assert(s.bangs==1 and s.knowledge()==18 and s.stock==0 and s.multiplier()==3 and s.sent==before and s.progress_text==before_progress and s.gain()==0)
+	# Tout repart de zéro ; seuls restent les bonus, l'Atlas et les expériences résolues.
+	assert(s.bangs==1 and s.knowledge()==18 and s.stock==0 and s.multiplier()==3 and s.gain()==0)
+	assert(before!="0" and before_progress!="0 %" and s.sent=="0" and s.progress_text=="0 %" and s.researched.is_empty() and s.level==0)
+	assert(game.dialog=="genesis" and s.allocating() and s.affordable())
+	game.genesis.finish()
+	while s.affordable():
+		for category in 5: if s.can_prestige(category): game.genesis.spend(category)
+	assert(s.prestige_ranks.max()>=1)
+	game.genesis.leave(false)
+	await create_timer(1.2).timeout
+	assert(game.dialog=="" and not s.allocating() and not s.buy_prestige(0))
 	game.atlas()
 	game.read_entry("Débris")
 	await create_timer(.28).timeout
@@ -304,7 +314,7 @@ func run():
 	assert(s.sealed==0 and s.stock==800)
 	var restored = load("res://economy.gd").new()
 	restored.load_game(SAVE)
-	assert(restored.knowledge()==18 and restored.stock==800 and restored.bangs==1 and restored.sent==before and restored.puzzle_wait>0 and restored.offered.has(1))
+	assert(restored.knowledge()==18 and restored.stock==800 and restored.bangs==1 and restored.sent=="0" and restored.puzzle_wait>0 and restored.offered.has(1))
 	restored.sealed = 400
 	restored.challenge = Research.generate_atoms()
 	assert(restored.save_game(SAVE))
@@ -327,7 +337,8 @@ func run():
 		var astro = preload("res://astronomy.gd")
 		var sample = game.space.rocks.create_model(i)
 		var bounds:AABB = game.space.rocks.mesh_bounds(sample)
-		assert(is_equal_approx(maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)),1.))
+		# Un système garde de la place pour ses planètes, contrôlées dans celestial_models.
+		assert(i==15 or is_equal_approx(maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)),1.))
 		game.space.assembly.begin(i,sample,game.space.rocks)
 		game.space.assembly.step(.016,0.,10.)
 		assert(game.space.assembly.model.visible)
@@ -457,3 +468,9 @@ func test_salvo():
 	assert(salvo.shots.is_empty() and not salvo.mechanism.visible)
 	game.space.rocks.clear_all()
 	print("OK : cinq objets tirés séparément et quantités astronomiques exactes")
+
+# Lance une étude et la mène à son terme.
+func study(key:String,cost:float):
+	game.study_technology(key,cost)
+	game.state.advance_studies(1e9)
+	game.process_studies(0.)

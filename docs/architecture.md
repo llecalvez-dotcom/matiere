@@ -1,4 +1,4 @@
-# Architecture technique (0.20)
+# Architecture technique (0.23)
 
 ## Exécution et responsabilités
 
@@ -13,7 +13,7 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `experiments.gd`, `experiment_view.gd` | Données et validation des 64 expériences à manipuler ; plan de travail interactif et schémas |
 | `hull.gd`, `glass.gdshader` | Coque des deux pôles, corridor, jonctions, porte industrielle et vitres bombées |
 | `machines.gd` | Corps des machines, pupitres, récipients, vitrines ; affichage du rang, de l'activité et de la matière à partir de l'état du jeu |
-| `finish.gdshader` | Matériaux des machines et du mobilier (grès, chêne, laiton, cuivre, sol incrusté, planisphère du plafond) et reflets de la cabine |
+| `finish.gdshader` | Matériaux des machines et du mobilier (blanc lisse, métal satiné, chêne, cuivre du bain, laiton de l'Atlas, sol à anneau de chêne) et reflets de la cabine |
 | `leaf.gdshader` | Feuillage des jardinières |
 | `vessel`, `grains`, `gauge`, `specimens`, `pool` (`.gdshader`) | Verre et matière, microbilles, segments de rang, miniatures des 18 familles, bain de la Fonderie |
 | `space.gd` | Arche, caméra, décor procédural, stations, déplacements, interactions, animations et accès rapide |
@@ -27,12 +27,18 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `horizon_lens.gd`, `horizon_lens.gdshader` | Repeint net la zone visée quand le télescope grossit |
 | `nozzles.gd` | Douze buses des automates : iris, recul, éclair |
 | `passages.gd`, `passage_tail.gdshader`, `passage_wave.gdshader` | Rencontres : astres qui frôlent l'Arche |
-| `missions.gd` | Carnet de bord : choix, suivi, récompense et affichage des trois pages |
-| `badge.gdshader` | Médaillons de la frise des rencontres (`hull.show_collection`) |
+| `keepout.gd` | Enveloppe de la coque : distance (`gap`), écartement (`push`), distance minimale des petits corps (`berth`) |
+| `threats.gd`, `alert.gd`, `breach.gdshader`, `leak.gdshader` | Rencontres dangereuses : approche, esquive, tir, fissures, réparation ; bandeau, viseurs et aiguille |
+| `genesis.gd` | Cinématique du Big Bang (hérite de `finale.gd`) et répartition obligatoire des points |
+| `missions.gd` | Défis du moment : choix, suivi, récompense, rappel en haut à droite |
+| `challenges.gd` | Défis au long cours, paliers, insignes, avantages permanents (`comfort.feats`, lus par `economy.perk`) |
+| `logbook.gd` | Écran du carnet de défis |
+| `study_room.gd` | Chambres d'étude du laboratoire ; la chambre du bureau est dans `space.build_study_case` |
+| `badge.gdshader` | Médaillons des familles étudiées, posés un à un au-dessus de la baie (`hull.show_collection`) |
 | `warmup.gd` | Premier rendu de toutes les matières au chargement |
 | `credits.gd` | Crédits et licences affichés dans le jeu |
 | `variety.gd` | Apparence déterministe de chaque corps selon sa famille et son rang |
-| `celestial_common.gdshaderinc`, `mineral`, `celestial`, `rings`, `star_surface`, `star_corona`, `pulsar_beam`, `nebula`, `orbit_tracks` (`.gdshader`), `orrery.gd` | Matières célestes : bruit, cratères, lumière commune, atmosphères, anneaux, couronnes, gaz |
+| `celestial_common.gdshaderinc`, `mineral`, `celestial`, `rings`, `star_surface`, `star_corona`, `pulsar_beam`, `nebula` (`.gdshader`), `orrery.gd` | Matières célestes : bruit, cratères, lumière commune, atmosphères, anneaux, couronnes, gaz |
 | `assembly.gd`, `bead.gdshader`, `assembly_solid.gdshader` | Assemblage par microbilles, transition vers le solide |
 | `launcher.gd`, `launch_glow.gdshader`, `launch_trail.gdshader` | Catapulte à rails, sillage et effets d'arrivée |
 | `observatory.gd`, `close_observation.gd`, `system_observation.gd` | Observation optique, exploration rapprochée, systèmes |
@@ -40,12 +46,12 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `black_hole_*.gdshader*`, `accretion_disk.gdshader`, `photon_ring.gdshader` | Modèles et effets des trous noirs |
 | `universe_map.gd`, `launch_ledger.gd` | Carte, recherche historique, registre des quantités |
 | `atlas_data.gd`, `atlas_art.gd`, `landmarks.gd` | Catalogue illustré de découvertes, noms historiques |
-| `interface.gd` | Palette et composants communs à tous les écrans |
-| `dock.gd` | Barre du bas : une case par machine, tiroirs de petites actions, recherche |
-| `tally.gd` | Compteurs du haut, feuille suivie et fil des envois |
+| `interface.gd`, `frost.gdshader` | Palette et composants communs à tous les écrans : verre dépoli, boutons en pilule, icônes rondes |
+| `dock.gd` | Barre du bas : une icône par machine (sauf l'Atlas), nom au survol, tiroirs de petites actions, recherche |
+| `tally.gd` | Compteurs du haut, feuille suivie et fil des envois manuels |
 | `signs.gd` | Repères sur la vue : nouveaux astres, famille recherchée, loupe |
 | `portraits.gd`, `medallion.gdshader` | Portraits des 18 familles et anneaux d'avancement |
-| `launch_menu.gd`, `lab_schematic.gd`, `temporal_loom.gd` | Menu, schémas de recherche, animation du Big Bang |
+| `launch_menu.gd`, `lab_schematic.gd`, `temporal_loom.gd` | Menu, schémas de recherche, animation de l'écran du Big Bang |
 
 ## Contrats de l'économie
 
@@ -54,13 +60,15 @@ L'identifiant numérique d'une famille indexe plusieurs tableaux. Dans l'ordre :
 `Campaign.plus`, `less` et `launch_value` opèrent sur des chaînes entières décimales canoniques. Les quotas dépassent les limites d'un entier 64 bits. `stock` et les calculs de prix utilisent des floats ; les populations utilisent des chaînes. `credited` compte les lancements cumulés, `bodies` les lancements du cycle courant. `manual_sent`, `automatic_sent`, `legacy_sent` sont les sous-totaux par origine. Les données anciennes non ventilées sont enregistrées dans la troisième catégorie. `sent` est le total brut accumulé ; `weighted_sent` est la somme des quantités multipliées par 10^index de famille. `update_progress` affiche le ratio pondéré. La victoire exige le total exact.
 
 Fabrication :
-1. `main.laboratory_options` et `study_technology` gèrent les plans et prérequis, `build_station` la construction sur place.
+1. `main.laboratory_options` et `study_technology` gèrent les plans et prérequis, `economy.begin_study`, `advance_studies` et `learn` leur durée (`study_time`), `main.process_studies` leurs annonces, `build_station` la construction sur place.
 2. `economy.available` calcule le lot en fonction du stock, de la capacité (10^(niveau−1)) et du quota moins les ordres réservés.
 3. `build` paie et réserve ; `advance` fait évoluer le temps restant.
 4. `launch` ou `advance_factories` appelle `record_launch`. Celui-ci ventile les quantités, crédite le quota, actualise la progression et déclenche les récompenses.
 5. Le rendu manuel et le rendu automatique suivent deux circuits visuels distincts. Les salves visuelles sont une représentation des quantités déjà comptabilisées.
 
-Le premier seuil de Big Bang vaut 25 unités pondérées, multiplié par 10^4 à chaque renaissance (maximum huit). Le gain est de cinq points au seuil, puis un point par doublement. Les points sont ajoutés lors de `reset_cycle` et dépensés dans cinq branches (coût 2 + 2 × rang, maximum 5). Le multiplicateur de base vaut 3^bangs. Le reset conserve les plans, les énigmes, atlas, totaux cumulés et prestige.
+Le premier seuil de Big Bang vaut 25 unités pondérées, multiplié par 10^4 à chaque renaissance (maximum huit). Le gain est de cinq points au seuil, puis un point par doublement. Les points sont ajoutés lors de `reset_cycle` et dépensés dans cinq branches (coût 2 + 2 × rang, maximum 5). Le multiplicateur de base vaut 3^bangs. `reset_cycle` remet tout à zéro : matière, collecteur, plans, machines, automates, quotas, totaux et pourcentage. Restent les points, les bonus, les expériences résolues, l'Atlas, les rencontres étudiées et l'historique `comfort["universes"]`. `comfort["allocate"]` marque la répartition en cours : `can_prestige` ne vaut vrai que pendant cette phase, et `main._process` la rouvre si le jeu a été fermé entre-temps.
+
+`economy.hull()` retire 12 % de production par fissure de `comfort["breaches"]` (trois au plus).
 
 `economy.maturity` multiplie la production d'un univers qu'on laisse grandir : 1,08 par point de Big Bang en attente au-delà de 20 ; toujours 1 après le huitième.
 
@@ -76,7 +84,7 @@ Les lois physiques sont `inertia` (niveau 1), `gravity` et `angular` (premier as
 
 Les compteurs et représentations visuelles sont indépendants. `rocks.objects` contient des représentants pondérés en mémoire. L'enveloppe supplémentaire est de 24 000 positions (limite nominale du catalogue 25 000) et les grands groupes sont agrégés ; l'expansion visuelle est progressive. Les objets dynamiques et certaines représentations supplémentaires peuvent dépasser cette limite. Les points lointains sont regroupés sur GPU ; garder les meshes détaillés pour les objets proches ou sélectionnés. Les diamètres et distances physiques sont distincts des coordonnées de rendu compressées.
 
-`rocks.launch`, `reserve_position`, `free_direction` et l'index spatial séparent les silhouettes au moment du déploiement. À long terme, des occultations peuvent survenir physiquement. La navigation recalcule la perspective avec le déplacement du vaisseau. Les 12 buses ont un budget de vols distinct du canon manuel ; chaque sortie visible est un vrai modèle, au plus 30 à la fois, sans représenter la quantité totale produite.
+`rocks.launch`, `reserve_position`, `free_direction` et l'index spatial séparent les silhouettes au moment du déploiement. À long terme, des occultations peuvent survenir physiquement. La navigation recalcule la perspective avec le déplacement du vaisseau. Les 12 buses ont un budget de vols distinct du canon manuel ; chaque sortie visible est un vrai modèle, au plus 30 à la fois, sans représenter la quantité totale produite. Le réglage « Buses » (`comfort["nozzles"]`, `rocks.set_nozzle_rest`) espace ou supprime ces vols ; les objets rejoignent alors directement leur place et les compteurs ne changent pas.
 
 Le champ gravitationnel utilise un octree de Barnes–Hut, une reconstruction toutes les 0,35 secondes et jusqu'à 192 représentants dynamiques, avec 12 mises à jour par image. Les populations agrégées ont des champs étendus. Les orbites analytiques et la perturbation différentielle sont adaptées aux échelles spatiales, avec une horloge accélérée. La version 0.18 a retiré l'affectation forcée de systèmes ; les anciennes orbites chargées restent conservées. Les relations observables dépendent des conditions initiales et des budgets. La résolution numérique individuelle de milliards d'objets est hors du modèle actuel. Rechercher un compromis mesurable et explicite entre stabilité, plausibilité et FPS.
 

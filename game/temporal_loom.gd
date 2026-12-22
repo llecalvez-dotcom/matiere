@@ -1,6 +1,6 @@
 extends Node3D
 ## The time loom gathers chaotic filaments through a narrow core and braids them.
-const PALETTE=[Color("77dedc"),Color("eeb47b"),Color("b1a6ed"),Color("f7f0d7"),Color("74abc7")]
+const PALETTE=[Color("b4cfb9"),Color("eeb47b"),Color("b1a6ed"),Color("f7f0d7"),Color("9fb8a6")]
 
 func _ready():
 	var shader:=ShaderMaterial.new()

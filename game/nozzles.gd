@@ -1,13 +1,13 @@
 extends Node3D
 ## Buses de lancement des automates : douze tubes posés sur le pourtour extérieur
-## des deux pôles. Douze lamelles de laiton s'ouvrent, les bobines montent en charge,
+## des deux pôles. Douze lamelles claires s'ouvrent, un anneau monte en charge,
 ## l'objet sort, le tube recule puis se referme.
-## Tout est instancié : une douzaine d'appels de dessin pour l'ensemble.
+## Tout est instancié : une dizaine d'appels de dessin pour l'ensemble.
 const PETALS:=12
-const COILS:=[.17,.27,.37]
+const COILS:=[.37]
 const LIP:=.525
 const OPENING:=.50 # Avance de l'ouverture sur la sortie de l'objet, en secondes.
-const IDLE:=Color("1f4a4f")
+const IDLE:=Color("aab1aa")
 var space:Node3D
 var places:Array[Transform3D]=[]
 var fixed:Array[MultiMesh]=[]
@@ -40,14 +40,9 @@ func build(owner_space:Node3D):
 	add_child(draft)
 	# Embase vissée à la coque.
 	fixed.append(field(works.turned(draft,[Vector2(.02,-.05),Vector2(.31,-.05),Vector2(.318,-.03),Vector2(.310,.0),Vector2(.262,.055),Vector2(.225,.06)],"@email"),count))
-	fixed.append(field(works.turned(draft,[Vector2(.272,.018),Vector2(.292,.030),Vector2(.272,.046)],"@laiton"),count))
-	var braces:=field(works.pipe(draft,[Vector3(.292,.0,0),Vector3(.287,.12,0),Vector3(.262,.25,0),Vector3(.232,.33,0)],.017,"@laiton"),count*3)
-	for i in count:
-		for k in 3: braces.set_instance_transform(i*3+k,places[i]*Transform3D(Basis(Vector3.UP,TAU*(k+.25)/3.),Vector3.ZERO))
 	# Tube fuselé, qui recule au départ de l'objet.
 	sliding.append(field(works.turned(draft,[Vector2(.226,.0),Vector2(.214,.13),Vector2(.205,.30),Vector2(.214,.43),Vector2(.236,.495),Vector2(.238,.525),Vector2(.214,.535),Vector2(.196,.520),Vector2(.180,.46),Vector2(.176,.10)],"@email"),count))
 	sliding.append(field(works.turned(draft,[Vector2(.177,.47),Vector2(.170,.30),Vector2(.170,.02),Vector2(.0,.02)],"@joint"),count))
-	sliding.append(field(works.turned(draft,[Vector2(.232,.482),Vector2(.247,.497),Vector2(.232,.512)],"@laiton"),count))
 	petals=field(petal(draft),count*PETALS)
 	coils=field(space.hoop(draft,0.,.213,.0105,"#ffffff"),count*COILS.size(),true)
 	throats=field(works.turned(draft,[Vector2(.168,.0),Vector2(.0,.0)],"#ffffff"),count,true)
@@ -103,7 +98,7 @@ func petal(parent:Node3D)->MeshInstance3D:
 				row.append(Vector3(-inward-across*across*width*.13-.004*face,up,across*width))
 			rows.append(row)
 	rows.append(rows[0])
-	return space.shell.skin(rows,false,"@laiton",parent)
+	return space.shell.skin(rows,false,"@satin",parent)
 
 ## L'objet arrive dans le tube : la buse s'ouvre et se met en charge.
 func prepare(index:int,tint:Color):
@@ -125,17 +120,20 @@ func pose(i:int):
 	var back:=kick[i]*kick[i]*(3.-2.*kick[i])*.105
 	var tube:=place*Transform3D(Basis.IDENTITY,Vector3(0.,-back,0.))
 	for list in sliding: list.set_instance_transform(i,tube)
-	var swing:=smoothstep(0.,1.,opened[i])*deg_to_rad(96.)
+	# Les lamelles rentrent dans la lèvre : ouverte, la buse n'est qu'un anneau lisse.
+	var folded:=smoothstep(0.,1.,opened[i])
+	var swing:=folded*deg_to_rad(18.)
+	var length:=lerpf(1.,.04,folded)
 	for k in PETALS:
 		var turn:=Basis(Vector3.UP,TAU*k/PETALS)
-		petals.set_instance_transform(i*PETALS+k,tube*Transform3D(turn*Basis(Vector3.BACK,-swing),turn*Vector3(.204,LIP+.006+.003*(k%2),0.)))
+		petals.set_instance_transform(i*PETALS+k,tube*Transform3D((turn*Basis(Vector3.BACK,-swing)).scaled_local(Vector3(length,length,1.)),turn*Vector3(.204,LIP+.006+.003*(k%2),0.)))
 	var charge:=clampf(opened[i]*1.15,0.,1.)
 	for k in COILS.size():
-		var lit:=clampf(charge*3.-k*.8,0.,1.)*(.55+.45*heat[i])
+		var lit:=clampf(charge*1.6-k*.8,0.,1.)*(.55+.45*heat[i])
 		coils.set_instance_transform(i*COILS.size()+k,tube*Transform3D(Basis.IDENTITY,Vector3(0.,COILS[k],0.)))
-		coils.set_instance_color(i*COILS.size()+k,IDLE.lerp(tints[i].lerp(Color.WHITE,.30+.45*heat[i]),lit))
+		coils.set_instance_color(i*COILS.size()+k,IDLE.lerp(tints[i].lerp(Color("fff6e4"),.70+.25*heat[i]),lit))
 	throats.set_instance_transform(i,tube*Transform3D(Basis.IDENTITY,Vector3(0.,.06,0.)))
-	throats.set_instance_color(i,Color("0c1719").lerp(tints[i].lerp(Color.WHITE,.25+.6*heat[i]),charge*(.35+.65*heat[i])))
+	throats.set_instance_color(i,Color("151b18").lerp(tints[i].lerp(Color.WHITE,.25+.6*heat[i]),charge*(.35+.65*heat[i])))
 
 func step(dt:float,eye:Vector3):
 	if not visible: return

@@ -27,10 +27,10 @@ var pointed:Dictionary={} # Objet du fond sous le curseur du télescope.
 
 func build(owner_game):
 	game=owner_game
-	banner=screen(self,392,24,600,62,5,16)
+	banner=screen(self,392,24,600,62,31)
 	banner_portrait=medallion(banner,0,9,7,48)
 	banner_name=label(banner,"",68,6,300,29,18,WHITE,true)
-	banner_note=label(banner,"",68,33,300,21,14,MINT)
+	banner_note=label(banner,"",68,33,300,21,14,SAGE)
 	icon_action(banner,"left",364,10,42,func(): step(-1),"Précédent")
 	icon_action(banner,"right",412,10,42,func(): step(1),"Suivant",true)
 	icon_action(banner,"telescope",460,10,42,func(): game.observe_family(),"Observer au télescope   ·   O")
@@ -214,15 +214,15 @@ func magnify(center:Vector2,reach:float,title:String,note:String):
 	var middle:=Vector2(center.x+side*(reach+128.),clampf(center.y-96.,196.,560.))
 	var toward:=(middle-center).normalized()
 	var across:=toward.orthogonal()
-	for edge in [-1.,1.]: draw_line(center+across*edge*reach*.8,middle+across*edge*62.,Color(BRASS,.75),1.5,true)
+	for edge in [-1.,1.]: draw_line(center+across*edge*reach*.8,middle+across*edge*62.,Color(SAND,.75),1.5,true)
 	draw_circle(middle,70.,Color(BG,.95),true,-1.,true)
 	lens.position=middle-Vector2(66,66)
 	lens.show()
 	var width:=maxf(heavy.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x,regular.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+30.
 	var corner:=Vector2(clampf(middle.x-width*.5,16.,1424.-width),middle.y+76.)
-	draw_style_box(box(Color(BG,.93),BRASS,11),Rect2(corner,Vector2(width,50)))
+	draw_style_box(box(Color(BG,.93),SAND,11),Rect2(corner,Vector2(width,50)))
 	draw_string(heavy,corner+Vector2(15,22),title,HORIZONTAL_ALIGNMENT_LEFT,-1,17,WHITE)
-	draw_string(regular,corner+Vector2(15,41),note,HORIZONTAL_ALIGNMENT_LEFT,-1,14,BRASS)
+	draw_string(regular,corner+Vector2(15,41),note,HORIZONTAL_ALIGNMENT_LEFT,-1,14,SAND)
 
 func title_of(entry:Dictionary)->String:
 	return entry.landmark if entry.get("landmark","")!="" else C.NAMES[entry.kind]
@@ -238,10 +238,10 @@ func _draw():
 			var center:=Vector2(720.+ray.x*focal/-ray.z,440.-ray.y*focal/-ray.z)
 			var reach:float=clampf(pointed.size*focal*.40,13.,300.)
 			if not Rect2(0,60,1440,560).has_point(center): return draw_marks()
-			bracket(center,reach,Color(MINT,.85),2.2,clock*.25)
+			bracket(center,reach,Color(SAGE,.85),2.2,clock*.25)
 			var width:=heavy.get_string_size(C.NAMES[pointed.kind],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+24.
 			var corner:=Vector2(clampf(center.x-width*.5,12.,1428.-width),clampf(center.y+reach+10.,112.,566.))
-			draw_style_box(box(Color(BG,.93),Color(MINT,.8),9),Rect2(corner,Vector2(width,28)))
+			draw_style_box(box(Color(BG,.93),Color(SAGE,.8),9),Rect2(corner,Vector2(width,28)))
 			draw_string(heavy,corner+Vector2(12,19),C.NAMES[pointed.kind],HORIZONTAL_ALIGNMENT_LEFT,-1,15,WHITE)
 	draw_marks()
 
@@ -261,15 +261,15 @@ func draw_marks():
 			if spot[1]<9.:
 				var tint:Color=game.space.rocks.launch_tint(family).lightened(.25)
 				for layer in 4: draw_circle(spot[0],3.+layer*3.4,Color(tint,.26*pulse),true,-1.,true)
-			bracket(spot[0],maxf(12.,spot[1]+7.),Color(MINT,pulse if in_view.size()<60 else pulse*.7),2.2,clock*.25)
+			bracket(spot[0],maxf(12.,spot[1]+7.),Color(SAGE,pulse if in_view.size()<60 else pulse*.7),2.2,clock*.25)
 		if not current.is_empty() and not game.space.observing:
 			var spot:=place(current)
 			if not spot.is_empty():
 				var reach:=maxf(15.,spot[1]+12.)
-				bracket(spot[0],reach,BRASS,3.,-clock*.4)
+				bracket(spot[0],reach,SAND,3.,-clock*.4)
 				var note:="À %s   ·   Ø %s" % [Astro.length_text(current.distance_m),Astro.length_text(current.diameter_m)]
 				if spot[1]<48.: magnify(spot[0],reach,title_of(current),note)
-				else: tag(spot[0],reach,title_of(current),note,BRASS,1.)
+				else: tag(spot[0],reach,title_of(current),note,SAND,1.)
 	for salvo in salvos: draw_salvo(salvo)
 
 func draw_salvo(salvo:Dictionary):

@@ -2,7 +2,7 @@
 
 ## Point de référence
 
-Version 0.20.0, branche `refonte-visuelle`. Dépôt GitHub : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `527064c`).
+Version 0.23.0, branche `refonte-visuelle`, poussée sur GitHub le 22 décembre 2026 (un seul commit pour les 0.21, 0.22 et 0.23). Dépôt GitHub : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `527064c`).
 
 La 0.20 a été exportée pour macOS (application universelle, signature locale) et lancée sans erreur dans un dossier utilisateur isolé. L'export Windows est configuré, mais aucun fichier `.exe` n'a été produit : le modèle d'export Windows de Godot 4.5.1 n'est pas installé sur le Mac du créateur.
 
@@ -41,7 +41,7 @@ Principe : corps blancs, couleur réservée à la matière derrière du verre. C
 | Collecteur | 35 paliers | Niveau = part du prochain palier déjà en stock ; teinte et débit suivent le palier ; réservoirs ajoutés aux paliers 6, 13, 20 et 28 |
 | Automates | Familles équipées sur 18 | Une vitrine par famille : miniature, rang sur 5, avancement, éclairage si active |
 | Big Bang | Cycles accomplis sur 8 | Chambre sous le bouton, plus intense quand le cycle prend de la valeur |
-| Archives | Familles lancées sur 18 | Arche de spécimens ; globe plus dense avec les pages |
+| Atlas (ancien nom : Archives) | Familles lancées sur 18 | Arche de spécimens ; globe plus dense avec les pages |
 | Fonderie | Plans construits sur 18 | Réservoirs vidés pendant l'assemblage ; bain teinté selon l'objet |
 
 - Un nœud portant la métadonnée `matter` n'est pas copié par l'animation de construction ; les microbilles sont masquées sur les machines fantômes.
@@ -61,9 +61,9 @@ Vérifié : `movement.gd`, `fabrication_lots.gd` et `machine_states.gd` (nouveau
 
 Demande du créateur : moins de bois à la Fonderie, aux Automates et dans l'Arche (« mais il faut quand même en garder »), bancs sur lesquels on peut s'asseoir, toutes les interfaces refaites, barre du bas avec de petites actions « dans l'idée de Minecraft », envois visibles immédiatement, possibilité de retrouver une famille d'astres.
 
-- **Langage visuel.** Toutes les interfaces reprennent les pupitres : cadre d'émail ivoire, écran noir, texte clair. Turquoise = agir, laiton = rang ou action sur place, orange = ce qui manque. Les feuilles du laboratoire et l'Atlas restent en papier. Palette et composants dans `interface.gd` (`screen`, `tile`, `segments`, `gauge`, `pips`, `medallion`, `family_grid`, `icon`).
+- **Langage visuel.** Toutes les interfaces reprennent les pupitres : cadre d'émail ivoire, écran noir, texte clair. Turquoise = agir, laiton = rang ou action sur place, orange = ce qui manque. (Remplacé en 0.23.) Palette et composants dans `interface.gd` (`screen`, `tile`, `segments`, `gauge`, `pips`, `medallion`, `family_grid`, `icon`).
 - **Portraits.** `portraits.gd` photographie une fois chaque famille avec le vrai modèle du jeu ; `medallion.gdshader` l'affiche avec un anneau d'avancement.
-- **Barre du bas.** `dock.gd`. Un emplacement par machine connue, puis Chercher (F), Observer (O), Carte (M), Registre (L). Touches 1 à 7 pour les tiroirs, double clic pour rejoindre la machine. Règle à conserver : **à distance, petites quantités, réglages et état ; sur place, gros lots, grands corps, constructions, plans et Big Bang.**
+- **Barre du bas.** `dock.gd`. Depuis la 0.22 : icônes seules, sans l'Atlas. Un emplacement par machine connue, puis Chercher (F), Observer (O), Carte (M), Registre (L). Touches 1 à 6 pour les tiroirs, double clic pour rejoindre la machine. Règle à conserver : **à distance, petites quantités, réglages et état ; sur place, gros lots, grands corps, constructions, plans et Big Bang.**
 
 | Machine | À distance | Sur place |
 |---|---|---|
@@ -72,7 +72,6 @@ Demande du créateur : moins de bois à la Fonderie, aux Automates et dans l'Arc
 | Collecteur | Vider le filtre (5 s de production, une fois par minute), alerte « finançable » | Construire le palier |
 | Fonderie | Débris, astéroïde, comète, satellite, par 1 ou 3, et leur lancement | Tout le reste, lots de 10, 50 et Max |
 | Automates | Arrêter, relancer, budget | Installer, améliorer |
-| Archives | Relire une page | Atlas complet |
 | Big Bang | Voir le gain, alerte à chaque point | Déclencher, dépenser les points |
 
 - **État ajouté à la sauvegarde.** `state.comfort` : alertes et feuille suivie. Absent d'une ancienne sauvegarde, il vaut un dictionnaire vide. `purge_wait` : attente du filtre.
@@ -100,7 +99,7 @@ Demande du créateur : « continue sur le plan fait 100% de ce qu'il y avait à 
 
 ## Buses, ciel de mi-partie, zoom et vie à bord (22 décembre 2026)
 
-Demande du créateur : nouvelles buses pour les automates, uniquement de vrais objets lancés, un ciel de mi-partie moins noir, un zoom net qui attrape les galaxies, et un joueur qui ne s'ennuie jamais. Rien de tout cela n'est encore validé par le créateur.
+Demande du créateur : nouvelles buses pour les automates, uniquement de vrais objets lancés, un ciel de mi-partie moins noir, un zoom net qui attrape les galaxies, et un joueur qui ne s'ennuie jamais. Le créateur a validé les rencontres ; le reste attend son avis.
 
 - **Buses.** `nozzles.gd` : douze buses instanciées sur la coque (six par pôle, places dans `rocks.PORTS`), à iris de douze lamelles de laiton. `rocks.take_port()` alterne et préfère une buse visible du joueur.
 - **Vrais objets.** Les billes blanches ont disparu. `rocks.deliver()` envoie le modèle réel d'un astre de la famille vers sa place ; `deploy()` règle la trajectoire, `floodlight()` l'éclairage. Au plus `DELIVERY_LIMIT` (30) sorties à la fois : le nombre de modèles visibles n'est pas la quantité produite.
@@ -115,12 +114,50 @@ Mesuré sur une copie de la partie du créateur (83 286 astres, Mac du créateur
 
 Vérifié : les vingt-trois tests sans affichage, dont `encounters.gd`. Non vérifié : Windows, Mac modeste, et l'agrément réel des rencontres et du carnet sur une longue partie.
 
+## Version 0.21 : dangers, Big Bang et ciel sans traits (22 décembre 2026)
+
+Demande du créateur : rien ne doit toucher l'Arche, sauf une rencontre « problématique » toutes les 30 à 90 minutes, avec deux ou trois façons de s'en sortir ; une cinématique du Big Bang, qui repart de zéro et impose de répartir les points ; une option pour les buses ; plus de traits bleus. Rien n'est encore validé par le créateur.
+
+- **Coque respectée.** L'objet vu dans la cabine était une livraison d'automate destinée à l'autre côté du ciel : elle coupait par l'intérieur. `keepout.gd` décrit la coque ; livraisons, vols, essaims et queues de comètes la contournent, et une buse est choisie du côté de la destination. Les petits corps libres gardent une distance minimale (`berth`, même formule dans `navigating_points.gdshader`).
+- **Traits supprimés.** Tracés d'orbite, anneaux concentriques des systèmes et rubans des vols automatiques. Le sillage bref du canon manuel reste.
+- **Option « Buses ».** Toujours, parfois (une volée toutes les 75 s) ou jamais. Les quantités sont identiques.
+- **Dangers.** `threats.gd` : les corps viennent des familles 0 à 2 déjà lancées et visent une baie du pôle où se trouve le joueur. Esquive au levier (un par pôle, aiguille à arrêter dans la zone claire), tir en cliquant sur les roches, ou impact. Une fissure coûte 12 % de production jusqu'à sa réparation sur place. L'approche est suspendue par un écran ouvert ou le télescope. Aucun danger ne commence si la coque porte déjà trois fissures.
+- **Big Bang.** `genesis.gd` : contraction des astres du joueur, point, expansion (19,5 s, on peut passer), puis répartition. Aucune touche ne la contourne ; elle reprend après une fermeture du jeu. L'ancienne partie du créateur garde ses points, qui se dépenseront au prochain Big Bang.
+- **Sons.** Huit effets calculés par `tools/effets_sonores.py` puis importés par `tools/import_sons.gd`. Personne ne les a encore jugés à l'oreille.
+
+Vérifié : vingt-six tests sans affichage, dont `clearance.gd`, `threats.gd` et `genesis.gd` ; images des trois issues, du film, des réglages et du ciel. Sur la copie de 83 286 astres : 60 images/s en cabine, 59 pendant une alerte ; le déclenchement coûte une image d'environ 50 ms. Non vérifié : Windows, Mac modeste, sons, fréquence et difficulté des dangers en vraie partie.
+
+## Version 0.22 : études visibles, carnet de défis et rythme (22 décembre 2026)
+
+Demande du créateur : étudier sans sortir du laboratoire et sans effet immédiat, avec un compartiment où l'on voit l'étude ; barre du bas petite, en icônes, sans les Archives ; plus aucun message de création d'automate ; carnet de bord transformé en défis à valider, avec des avantages ; 15 à 25 heures de jeu ; « Archives » devient « Atlas ». Rien n'est encore validé par le créateur.
+
+- **Études.** Le coût part au début et revient si la feuille est retirée. `economy.studies` est sauvegardé ; une étude continue quand le jeu est fermé. `main.study_places` garde chaque étude dans sa chambre. Une loi s'annonce à la sortie du laboratoire, un plan s'affiche dans sa chambre avec « Y aller ». La clé de l'amplificateur est `click:<rang>` partout.
+- **Barre.** 50 px de haut. Le nom et l'état apparaissent au survol, un point de laiton signale une action possible.
+- **Automates muets.** `process_factory_launches` n'appelle plus `tally.report` et les arrivées automatiques n'allument plus de repère. Les astres sortent toujours des buses, selon le réglage « Buses ». L'écran « Population reconstruite » demeure à la fin d'une famille.
+- **Carnet.** Touche C ou clic en haut à droite. Les trois défis du moment attendent maintenant d'être validés. Les défis au long cours reprennent les compteurs existants : une ancienne partie en trouve plusieurs déjà réussis. Les autres compteurs partent de zéro.
+- **Rythme.** `YIELD` 5 → 12 et `WORK` 0,45 → 0,25. Coûts, quotas et sauvegardes inchangés. Un assemblage manuel dure au moins 5 s pour rester visible.
+
+Vérifié : vingt-huit tests sans affichage, dont `studies.gd` et `challenges.gd` ; images du laboratoire, de la barre, du carnet, des avantages et de l'Atlas ; 60 images/s en cabine sur la copie de 83 286 astres. Non vérifié : Windows, Mac modeste, durée et intérêt des défis en vraie partie.
+
+## Version 0.23 : simplification visuelle (22 décembre 2026)
+
+Demande du créateur, avec une image de référence pour les boutons : rendre le jeu « beaucoup plus simple visuellement », car « il y a trop de détail dans l'arche » ; reprendre la simplicité de l'image dans toutes les interfaces ; remplacer le bleu électrique. Rien n'est encore validé par le créateur. Cette section remplace les descriptions de matériaux, de décor et de langage visuel des sections plus anciennes.
+
+- **Interface.** `frost.gdshader` floute la scène derrière chaque panneau. `interface.gd` : `screen` (panneau), `floating` (bouton posé sur la scène), `action`, `tile`, `segments`, `icon_action`. Palette : `WHITE`, `MUTED`, `SAGE` (agir, avancer), `SAND` (rang, récompense), `GOLD` (ce qui manque). Un seul bouton plein par écran.
+- **Écrans allégés.** Sous-titres, encadrés et fiches techniques retirés de la Fonderie, des Automates, du laboratoire, du Big Bang, des réglages, du registre et des tiroirs. L'Atlas et les feuilles du laboratoire ne sont plus en papier. Le registre n'affiche plus l'ancien historique ni le ciel actuel par famille ; les données restent sauvegardées.
+- **Arche.** Murs, plafond et sol unis. Retirés : grilles, laiton, planisphère, motifs incrustés, verrous, liserés lumineux, une jardinière par pôle. La frise n'apparaît qu'avec les familles étudiées. Chêne conservé : anneau du sol, banquette, plan du laboratoire, Atlas.
+- **Machines.** Mêmes informations (rang, activité, matière), corps blancs sans ornement, pupitres en plaque arrondie (`machines.slab`). L'Atlas, que le créateur adore, garde son arche, son laiton et son livre. `space.CYAN` devient `space.GLOW`, une lumière chaude.
+- **Buses.** Les lamelles rentrent dans la lèvre du tube ; ouverte, une buse est un anneau lisse.
+- **Bleus conservés.** Ceux du ciel et des astres (étoiles massives, planètes, nébuleuses) : ils sont physiques.
+
+Vérifié : vingt-huit tests sans affichage ; images de tous les écrans, des deux pôles, du corridor et de chaque machine ; 60 images/s en cabine sur la copie de 83 286 astres, verre dépoli compris. Non vérifié : Windows, Mac modeste, coût du flou sur une carte graphique faible.
+
 ## État fonctionnel
 
 | Domaine | Présent dans le prototype | Reste à confirmer ou améliorer |
 |---|---|---|
 | Intro | Menu, destruction, faille, premier atome | Mise en scène, audio, immersion, rythme et tutoriel |
-| Vie à bord | Rencontres, carnet de bord, frise de 18 familles | Fréquence et récompenses à juger en jouant |
+| Vie à bord | Rencontres, dangers et réparations, carnet de défis et avantages, frise de 18 familles | Fréquence et difficulté des dangers, à juger en jouant |
 | Arche | Deux pôles, corridor, baie panoramique, bureaux et machines, accès progressif | Finitions, cohérence visuelle de tous les angles, collisions et lisibilité des stations |
 | Économie | 35 technologies, 18 quotas, fabrication par lots, prestige en cinq branches, automatisation | Durée réelle avec des joueurs ; seule la simulation est conforme |
 | Énigmes | 82 expériences en sept façons de jouer, par invitations ; réserve hors ligne chronométrée | Difficulté et clarté réelles, à observer avec des joueurs |
@@ -137,7 +174,7 @@ Il n'existe pas d'audit complet donnant un pourcentage fiable d'achèvement comm
 
 ## Priorités de reprise
 
-1. **Retours du créateur** sur la 0.20 : énigmes, supernovae, final, musique, rencontres et carnet de bord.
+1. **Retours du créateur** sur la 0.23 (simplification de l'Arche et des écrans), la 0.22 (études, carnet, rythme) et la 0.21 : dangers, cinématique et répartition du Big Bang, sons, puis énigmes, supernovae, final et musique.
 2. **Windows.** Installer le modèle d'export, produire le `.exe`, jouer sur un vrai PC, dont un modèle modeste.
 3. **Partie complète.** Faire jouer une ou plusieurs personnes du début à la fin et comparer aux durées simulées.
 4. **Relecture scientifique** des fiches, des énigmes et des quantités, avec une source pour chacune.

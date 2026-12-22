@@ -4,14 +4,15 @@ extends SceneTree
 ## godot --headless --path game --script res://tests/pacing_full.gd -- 4 typique (un seul)
 ## Ce n'est pas une partie humaine : le joueur simulé ne se trompe pas et ne
 ## s'absente pas. « extra » : part de production gagnée avec le carnet de bord et
-## les rencontres. Le profil « typique » clique moins et perd un quart du temps.
+## les rencontres ; « perks » : heures pour gagner tous les avantages du carnet.
+## Le profil « typique » clique moins et perd un quart du temps.
 const Economy=preload("res://economy.gd")
 const C=preload("res://campaign.gd")
 const R=preload("res://research.gd")
 const PROFILES:={
-	"assidu":{"clicks":3.,"waste":0.,"extra":.15,"invest":true,"automate":true},
-	"typique":{"clicks":1.,"waste":.25,"extra":.08,"invest":true,"automate":true},
-	"manuel":{"clicks":3.,"waste":0.,"extra":.08,"invest":false,"automate":false}}
+	"assidu":{"clicks":3.,"waste":0.,"extra":.15,"perks":14.,"invest":true,"automate":true},
+	"typique":{"clicks":1.,"waste":.25,"extra":.08,"perks":26.,"invest":true,"automate":true},
+	"manuel":{"clicks":3.,"waste":0.,"extra":.08,"perks":26.,"invest":false,"automate":false}}
 var elapsed:=0.
 var research_time:=480.
 var profile:Dictionary
@@ -25,6 +26,8 @@ func advance(s,seconds:float):
 	s.advance(seconds)
 	s.earn((profile.clicks*s.click_amount()+profile.extra*s.rate())*seconds)
 	elapsed+=seconds*(1.+profile.waste)
+	var rank:=mini(5,floori(elapsed/3600./profile.perks*5.))
+	if rank!=s.perk("atelier"): s.comfort["feats"]={"perks":{"main":rank,"methode":rank,"atelier":rank,"convoi":rank}}
 	while elapsed>=research_time:
 		for i in R.SEQUENCE:
 			if s.level>=R.LEVELS[i] and not s.solved.has(i):
@@ -41,7 +44,9 @@ func fund(s,cost:float):
 func study(s,key:String,cost:float):
 	if s.researched.has(key): return
 	fund(s,s.laboratory_cost(cost))
-	assert(s.study(key,cost))
+	assert(s.begin_study(key,cost))
+	while s.studying(key): advance(s,minf(2.,s.studies[-1].remaining+.001))
+	s.study_events.clear()
 
 func raise_station(s,key:String,cost:float):
 	study(s,key,cost)
@@ -56,7 +61,6 @@ func open_forges(s):
 			if i==7: study(s,"fusion",C.COST[7]*.02)
 			if i==13: study(s,"relativity",C.COST[13]*.02)
 			study(s,"forge:"+str(i),C.COST[i]*.05)
-			s.known_foundry=i
 		fund(s,C.COST[i]*.05)
 		s.stock-=C.COST[i]*.05
 		s.foundry_rank=i
@@ -65,7 +69,6 @@ func climb(s,level:int):
 	while s.level<level:
 		if s.known_collector==s.level:
 			study(s,"collector:"+str(s.level),s.collector_total_price()*.15)
-			s.known_collector+=1
 		fund(s,s.collector_build_price())
 		assert(s.upgrade())
 		if s.level==1: study(s,"pole:industry",100.)
@@ -75,7 +78,6 @@ func climb(s,level:int):
 			var cost:float=s.click_upgrade_price(s.click_rank)*.5
 			if s.known_click_rank==s.click_rank:
 				study(s,"click:"+str(s.click_rank),cost)
-				s.known_click_rank+=1
 			fund(s,cost)
 			s.stock-=cost
 			s.click_rank+=1
@@ -170,10 +172,11 @@ func run():
 		print("%d Big Bang · %s : %.1f h   (renaissances à %s h)" % [item[0],item[1],hours,", ".join(journal.map(func(value): return str(value)))])
 	var sound:=true
 	if args.is_empty():
-		# Objectif du créateur : 30 à 50 h avec plusieurs Big Bang ; sans aucun,
+		# Objectif du créateur : 15 à 25 h avec plusieurs Big Bang ; sans aucun,
 		# nettement plus long, mais possible.
-		sound=results["8 typique"]>=30. and results["8 typique"]<=50. and results["4 typique"]<=50.
-		sound=sound and results["0 typique"]>2.5*results["8 typique"] and results["0 typique"]<200.
+		for name in results:
+			if name!="0 typique": sound=sound and results[name]>=15. and results[name]<=25.
+		sound=sound and results["0 typique"]>2.*results["8 typique"] and results["0 typique"]<80.
 		sound=sound and maturity_rules()
 		print("Rythme de campagne conforme" if sound else "Rythme de campagne hors objectif")
 	quit(0 if sound else 1)
