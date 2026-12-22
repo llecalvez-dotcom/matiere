@@ -8,7 +8,7 @@ La version 0.19 a été exportée et lancée sur le Mac du créateur ; la signat
 
 ## Refonte visuelle des objets et du lancement (22 décembre 2026)
 
-Direction validée par le créateur : « une Arche blanche et calme, un univers spectaculaire ». Ordre convenu : objets lancés, assemblage et lancement (faits), puis machines, puis coque et décoration de l'Arche (à faire).
+Direction validée par le créateur : « une Arche blanche et calme, un univers spectaculaire ». Ordre convenu : objets lancés, assemblage et lancement (faits), jonctions et vitres de l'Arche (faites, voir plus bas), puis machines et décoration (à faire).
 
 - **Apparence propre à chaque corps.** `variety.gd` déduit forme, couleurs, relief, anneaux et type de monde de la famille et du rang (`slot`). Rien n'est ajouté à la sauvegarde. Le rang 0 garde l'aspect de l'objet historique (Bennu, Cérès, Lune, Mars, Jupiter, Soleil, Andromède…). Changer l'ordre des tirages de `variety.gd` modifierait l'aspect des corps des parties existantes.
 - **Modèles.** `rocks.create_model(kind, laboratory, detail, slot)`. Le relief est calculé dans les shaders, qui partagent `celestial_common.gdshaderinc`. L'uniforme `quality` règle le détail : 0 ciel, 1 laboratoire, 2 exploration. Un halo ou un faisceau porte la métadonnée `effect` et ne compte pas dans les dimensions ; anneaux et planètes d'un système portent `rings`. Tout shader d'un modèle doit déclarer `assembly_reveal` et `assembly_center`.
@@ -19,6 +19,17 @@ Direction validée par le créateur : « une Arche blanche et calme, un univers 
 Vérifié le 22 décembre : `celestial_models.gd` (nouveau), `two_poles.gd`, `gravity_field.gd`, `planetary_systems.gd`, `observatory.gd`, `pacing_full.gd` et `atlas_preview.gd`. Sur une copie d'une partie de 83 286 positions, 53 à 54 images/s avant comme après (Apple M5, sans synchronisation verticale).
 
 `playthrough.gd` (l. 74), `universe.gd` (l. 47), `navigation.gd` (l. 45) et `reconstruction.gd` (l. 33) échouent au même endroit sur le code du dépôt avant ces changements ; `interior.gd` ne se termine pas non plus. Ils sont à adapter au parcours à deux pôles. Non vérifié : Windows, Mac moins puissant, export de l'application.
+
+## Jonctions et vitres de l'Arche (22 décembre 2026)
+
+Demande du créateur : améliorer les jointures entre les modules et poser de vraies vitres bombées, invisibles quand on est devant.
+
+- **Coque.** `hull.gd` remplace l'ancienne construction de `space.gd`. Le corridor a une section unique (`loop`, superellipse à fond plat). Chaque pôle est découpé à cette section, et les pièces de jonction suivent la ligne où le tube rencontre la paroi : collerette blanche, joint, liseré, soufflet, anneau de verrouillage. Modifier `HALF_WIDTH`, `TOP` ou `BOTTOM` déplace l'ensemble.
+- **Vitres.** Six panneaux galbés par pôle, verre contre verre, sans montant ; un hublot galbé de chaque côté du corridor. `glass.gdshader` est additif : aucun voile de face, reflets et tranche visibles seulement de biais. Les reflets sont calculés à partir d'une pièce simplifiée, ils ne montrent ni les machines ni le joueur.
+- **Porte industrielle.** Elle ferme désormais l'anneau de verrouillage. Limite de marche porte fermée : x = 0,34 au lieu de 1,05.
+- **Sortie automatique 0** déplacée à 0,72 rad pour dégager la collerette.
+
+Vérifié : `hull_joints.gd` (nouveau, étanchéité par lancers de rayons), `two_poles.gd`, `celestial_models.gd`, `gravity_field.gd`, `planetary_systems.gd`, `observatory.gd`, `pacing_full.gd`, et planches `ship_gallery.gd -- <dossier> coque`. Sur la copie de 83 286 positions : 54 images/s avant, 53 après. Non vérifié : Windows, Mac moins puissant, export.
 
 ## État fonctionnel
 

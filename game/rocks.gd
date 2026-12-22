@@ -924,6 +924,7 @@ func port_direction(index:int)->Vector3:
 	var port:=posmod(index,AUTO_PORT_COUNT)
 	if port<8:
 		var angle:=port*TAU/8.+PI/8.
+		if port==0: angle=.72 # Écarté de la collerette du corridor.
 		return Vector3(cos(angle),-.16 if port%2==0 else .16,sin(angle)).normalized()
 	var angle:=(port-8)*TAU/4.+PI/4.
 	return Vector3(cos(angle)*.58,.82 if port%2==0 else -.82,sin(angle)*.58).normalized()

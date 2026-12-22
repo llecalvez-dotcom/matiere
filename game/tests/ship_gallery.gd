@@ -1,6 +1,6 @@
 extends SceneTree
 ## Vues réelles de l'Arche : pôles, machines, assemblages et tir du canon.
-## godot --path game --script res://tests/ship_gallery.gd -- <dossier absolu> [poles|assemblage|tir]
+## godot --path game --script res://tests/ship_gallery.gd -- <dossier absolu> [poles|coque|assemblage|tir]
 const SAVE="user://test-ship-gallery.json"
 var out:=""
 var game
@@ -46,6 +46,23 @@ func run():
 			space.player_position=pose[0]
 			space.turn(float(pose[1])-space.yaw,-7.-space.pitch)
 			await shot(pose[2])
+	# Jointures entre modules et baies : regards rasants, plafond, sol et vitres.
+	if wanted in ["","coque"]:
+		for kind in 18:
+			for i in (14 if kind<13 else 5): space.rocks.launch(kind,false)
+		for i in 60: await process_frame
+		for pose in [[space.POLE_HOME,90.,-7.,"pole-vers-corridor"],[Vector3(-3.1,0,.5),75.,-7.,"seuil"],[Vector3(-3.0,0,0),90.,-38.,"seuil-sol"],[Vector3(-3.0,0,0),90.,32.,"seuil-plafond"],[Vector3(0,0,0),90.,-7.,"corridor-est"],[Vector3(0,0,.1),180.,-7.,"corridor-hublot"],[Vector3(-.6,0,0),-90.,-7.,"corridor-vers-recherche"],[space.POLE_HOME,-20.,0.,"baie-recherche"],[Vector3(-4.35,0,-1.5),0.,0.,"baie-de-pres"],[Vector3(-3.2,0,-1.0),-62.,2.,"baie-oblique"],[space.POLE_INDUSTRY+Vector3(-.9,0,1.0),40.,4.,"baie-industrie"],[space.POLE_INDUSTRY,-60.,-7.,"industrie-vers-corridor"]]:
+			space.player_position=pose[0]
+			space.target=null
+			space.turn(float(pose[1])-space.yaw,float(pose[2])-space.pitch)
+			await shot(pose[3])
+		# Avant la recherche du pôle industriel : porte fermée.
+		game.state.researched.erase("pole:industry")
+		game.refresh()
+		for pose in [[space.POLE_HOME,90.,-7.,"porte-fermee"],[Vector3(-.8,0,0),90.,-4.,"porte-de-pres"],[Vector3(-4.35,0,-1.3),62.,0.,"porte-dehors"]]:
+			space.player_position=pose[0]
+			space.turn(float(pose[1])-space.yaw,float(pose[2])-space.pitch)
+			await shot(pose[3])
 	if wanted in ["","assemblage"]:
 		space.player_position=space.POLE_INDUSTRY
 		space.turn(space.station_heading(5)-space.yaw,-7.-space.pitch)

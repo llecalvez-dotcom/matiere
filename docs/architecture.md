@@ -10,6 +10,7 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `economy.gd` | État persistant, production, clics, quotas, compteurs, fabrication, automate, prestige, sérialisation |
 | `campaign.gd` | 18 familles, cibles, coûts, niveaux, temps et 35 collecteurs ; arithmétique décimale |
 | `research.gd` | 18 expériences, solutions, indices et générateur du défi hors ligne |
+| `hull.gd`, `glass.gdshader` | Coque des deux pôles, corridor, jonctions, porte industrielle et vitres bombées |
 | `space.gd` | Arche, caméra, décor procédural, stations, déplacements, interactions, animations et accès rapide |
 | `rocks.gd` | Modèles célestes, positions, lancement, groupes, niveau de détail, mouvements, orbites et gravité |
 | `astronomy.gd` | Diamètres, masses/distances de référence et unités astronomiques |
