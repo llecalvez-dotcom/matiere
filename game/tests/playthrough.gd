@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Research = preload("res://research.gd")
+const Pilot = preload("res://tests/pilot.gd")
 const SAVE = "user://test-cycle.json"
 var game
 
@@ -71,7 +72,10 @@ func run():
 	press.pressed=false
 	press.position=drag.position
 	root.push_input(press,true)
-	assert(s.stock==0 and game.space.hit(origin)==0)
+	assert(s.stock==0)
+	Pilot.reach(game,0)
+	origin=Pilot.aim(game,0)
+	assert(origin.x>0.)
 	await snapshot("matiere")
 	click_at(origin)
 	assert(s.stock==1 and s.progress_text=="0 %" and s.gain()==0)
@@ -85,18 +89,18 @@ func run():
 	root.push_input(press,true)
 	assert(s.stock>5 and game.hold==0)
 	for id in [0,6]:
-		game.space.turn(game.space.ANGLES[id]-game.space.yaw,0)
-		assert(game.space.hit(origin)==id and game.space.camera.global_position==Vector3.ZERO)
-		if id==6:
-			click_at(origin)
+		Pilot.reach(game,id)
+		if id==0: assert(game.space.hit(origin)==id)
+		else:
+			click_at(Pilot.aim(game,60))
 			assert(game.dialog=="research")
 			game.close_dialog()
 	assert(not game.space.machines[1].base.visible and not game.space.machines[3].base.visible)
 	while s.stock<50: game.harvest_click()
 	game.study_technology("collector:0",7.5)
 	game.refresh()
-	game.space.turn(102.-game.space.yaw,0)
-	click_at(origin)
+	Pilot.reach(game,1)
+	click_at(Pilot.aim(game,1))
 	assert(s.level==1)
 	game.space.advance_station_animations(4.)
 	s.advance(1000.)
@@ -105,7 +109,8 @@ func run():
 	await process_frame
 	await process_frame
 	assert(game.dialog=="")
-	game.bulk=false
+	game.lot=1
+	game.study_technology("pole:industry",100.)
 	game.study_technology("foundry",20.)
 	game.refresh()
 	game.use_machine(5)
@@ -115,10 +120,12 @@ func run():
 	game.close_dialog()
 	game.space.advance_station_animations(4.)
 	game.refresh()
-	game.space.turn(-51.-game.space.yaw,0)
+	Pilot.reach(game,5)
+	origin=Pilot.aim(game,5)
 	click_at(origin)
 	assert(game.dialog=="forge")
-	click_at(Vector2(951,344))
+	await process_frame
+	Pilot.press(root,game.launch_button)
 	assert(s.construction==0 and s.launch()==-1 and s.sent=="0" and game.dialog=="")
 	var assembly = game.space.assembly
 	assert(assembly.kind==0 and assembly.phase=="assembling")
@@ -129,7 +136,7 @@ func run():
 	var pending=load("res://economy.gd").new()
 	pending.load_game(SAVE)
 	assert(pending.construction==0 and is_equal_approx(pending.construction_total,s.construction_total) and is_equal_approx(pending.remaining,s.remaining))
-	game.space.turn(-51.-game.space.yaw,0)
+	Pilot.reach(game,5)
 	await snapshot("billes-debris")
 	s.advance(s.remaining-.72)
 	game.space.update_fabrication(s.construction,s.remaining,s.construction_total,.016)
@@ -176,19 +183,19 @@ func run():
 			game.upgrade()
 			game.space.advance_station_animations(4.)
 		game.open_puzzle(i)
-		for j in Research.SOLUTIONS[i].size():
-			if i==4: game.adjust(Research.SOLUTIONS[i][j],1)
+		for j in Research.FIRST_SOLUTIONS[i].size():
+			if i==4: game.adjust(Research.FIRST_SOLUTIONS[i][j],1)
 			else:
-				for n in Research.SOLUTIONS[i][j]: game.adjust(j,1)
+				for n in Research.FIRST_SOLUTIONS[i][j]: game.adjust(j,1)
 		if i==7: await snapshot("puzzle")
 		game.validate_puzzle()
 		assert(s.solved.has(i))
 		game.close_dialog()
 	assert(s.knowledge()==18 and s.click_amount()==7. and is_equal_approx(s.bonus(),1.90))
 	assert(game.space.click_icons[2].visible and game.space.auto_icons[4].visible)
-	game.space.turn(51.-game.space.yaw,0)
+	Pilot.reach(game,0)
 	await snapshot("icone-matiere-evolution")
-	game.space.turn(102.-game.space.yaw,0)
+	Pilot.reach(game,1)
 	await snapshot("icone-collecteur-evolution")
 	assert(not s.category_unlocked(1))
 	s.advance(12000)
@@ -205,7 +212,7 @@ func run():
 	game.build_or_launch(1)
 	assert(is_equal_approx(s.remaining,62.*.45))
 	s.advance(s.remaining*.70)
-	game.space.turn(-51.-game.space.yaw,0)
+	Pilot.reach(game,5)
 	for j in 120: game.space.update_fabrication(s.construction,s.remaining,s.construction_total,.016)
 	await snapshot("billes-asteroide")
 	s.advance(s.remaining+1.)
@@ -223,6 +230,9 @@ func run():
 	asteroid_entry.age=game.space.launcher.TRANSFER_TIME+.22
 	game.space.rocks._process(0.)
 	assert(not asteroid_entry.payload.visible and asteroid_entry.body.visible and asteroid_entry.portal.visible)
+	# L’astre arrive agrandi, puis reprend sa taille réelle.
+	asteroid_entry.age=game.space.launcher.TRANSFER_TIME+4.6
+	game.space.rocks._process(0.)
 	assert(is_equal_approx(asteroid_entry.body.scale.x/asteroid_entry.render_depth/asteroid_entry.size_factor,asteroid_entry.diameter_m/asteroid_entry.distance_m))
 	s.advance(ceil(s.collector_total_price()/s.rate()/s.speed())+1)
 	game.study_technology("collector:"+str(s.level),s.collector_total_price()*.15)
@@ -238,17 +248,17 @@ func run():
 	await process_frame
 	await snapshot("echelle-univers")
 	var visible_object = game.space.rocks.objects[-1]
-	var relative:Vector3 = game.space.camera.global_basis.inverse()*visible_object.body.position
+	var relative:Vector3 = game.space.camera.global_basis.inverse()*(visible_object.body.global_position-game.space.camera.global_position)
 	var focal := 440./tan(deg_to_rad(game.space.camera.fov*.5))
 	var screen := Vector2(720.+relative.x*focal/-relative.z,440.-relative.y*focal/-relative.z)
 	assert(game.space.rocks.inspect_at(screen,game.space.camera).kind==1)
 	game.observe_body(screen)
 	assert(game.notice.get_child_count()>0)
 	assert(s.gain()==0)
-	game.bulk=true
+	game.lot=0
 	for i in 3:
 		s.advance(100)
-		assert(s.build(0,true))
+		assert(s.build(0,0))
 		s.advance(s.remaining+1.)
 		s.launch()
 	assert(s.gain()>=5)
@@ -321,6 +331,9 @@ func run():
 		game.space.assembly.begin(i,sample,game.space.rocks)
 		game.space.assembly.step(.016,0.,10.)
 		assert(game.space.assembly.model.visible)
+		# Certaines familles se tassent brièvement avant de se stabiliser.
+		game.space.assembly.step(game.space.assembly.SETTLE_SECONDS,0.,10.)
+		game.space.assembly.step(.016,0.,10.)
 		assert(is_equal_approx(game.space.assembly.model.scale.x,game.space.assembly.LAB_DIAMETER))
 		game.space.assembly.clear()
 		game.space.rocks.launch(i,false)
@@ -347,7 +360,7 @@ func test_no_reset():
 		var rounds:=0
 		while s.missing(i)!="0" and rounds<20:
 			s.advance(ceil((float(s.missing(i))*s.COSTS[i])/s.rate()/s.speed())+1)
-			assert(s.build(i,true))
+			assert(s.build(i,0))
 			s.advance(s.remaining+1)
 			assert(s.launch()==i)
 			rounds+=1
@@ -379,7 +392,7 @@ func test_early_pacing():
 	seconds+=wait_budget(s,s.PRICES[1])
 	assert(s.upgrade())
 	seconds+=wait_budget(s,s.COSTS[0]*9)
-	assert(s.build(0,true))
+	assert(s.build(0,0))
 	seconds+=s.remaining
 	s.advance(s.remaining)
 	assert(s.launch()==0 and s.sent=="10")

@@ -2,7 +2,7 @@
 
 Jeu vidéo incrémental scientifique en 3D dans lequel le joueur recrée les populations de l'univers observable depuis l'Arche, un vaisseau-laboratoire. Objectif commercial : Steam, sur macOS et Windows. Langue actuelle : français.
 
-**Version jouable de référence : 0.19.0 (Godot 4.5.1).** La dernière évolution du jeu est la refonte de l'Arche en deux modules scientifiques pressurisés. Le dépôt contient les sources, les données, les tests et les réglages d'export.
+**Version jouable de référence : 0.20.0 (Godot 4.5.1).** Elle apporte la refonte visuelle complète, la barre du bas, 82 énigmes, les fins de vie des étoiles et le grand final. Le dépôt contient les sources, les données, les tests et les réglages d'export.
 
 ## Démarrer
 
@@ -27,6 +27,7 @@ Lancer Claude Code dans la racine de ce dépôt. [CLAUDE.md](CLAUDE.md) contient
 | [Données de campagne](docs/donnees-actuelles.md) | Tableau des 18 familles, quotas, coûts et énigmes actuellement codés |
 | [Architecture technique](docs/architecture.md) | Cartographie du code, flux de jeu, simulation, sauvegarde et performances |
 | [État et feuille de route](docs/reprise.md) | Fonctionnalités présentes, preuves, limites, priorités et tâches de reprise |
+| [Préparation Steam](docs/steam.md) et [crédits](docs/credits.md) | Ce qui est prêt, ce que le créateur doit faire, licences des images |
 | [Développement](docs/developpement.md) | Installation, tests, profils, export, sauvegardes et diffusion |
 | [Guide du prototype](game/README.md) | Guide joueur et historique technique des versions |
 

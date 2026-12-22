@@ -38,6 +38,21 @@ static func explanation(kind:int,phase:int)->String:
 		return ["","Les couches externes peuvent se dilater en supergéante.","Le cœur de certaines étoiles massives s’effondre, déclenchant une explosion qui disperse des éléments.","Le cœur survivant forme une étoile à neutrons ou un trou noir selon sa masse et son évolution."][phase]
 	return ["","Lorsque l’hydrogène central est épuisé, une étoile de masse comparable au Soleil peut se dilater en géante rouge.","Elle peut expulser ses couches externes et éclairer le gaz environnant.","Le cœur compact restant devient une naine blanche qui se refroidit progressivement."][phase]
 
+# Dilatation visible de l'étoile à chaque phase. Une naine rouge ne devient pas géante.
+static func swell(kind:int,phase:int)->float:
+	if kind==7 or phase==0: return 1.
+	return [1.,2.3,1.5,.34][phase] if kind<10 else [1.,2.8,3.,.02][phase]
+
+# Découvertes supplémentaires, liées à ce que l'étoile laisse derrière elle.
+const LEGACY:={
+	"Naissance d’un pulsar":{"kind":12,"body":"Le cœur effondré tourne plusieurs fois par seconde, comme une patineuse qui ramène ses bras. Ses pôles magnétiques émettent deux faisceaux qui balaient l’espace. Quand l’un d’eux passe sur nous, on reçoit un battement."},
+	"Naissance d’un trou noir":{"kind":13,"body":"Le cœur était trop lourd pour être retenu, même par les neutrons. Il s’effondre sur lui-même, et plus rien ne sort d’en deçà de son horizon, pas même la lumière. L’enveloppe de l’étoile, elle, continue sa route."},
+	"Poussière d’étoiles":{"kind":14,"body":"Chaque supernova disperse de l’oxygène, du silicium et du fer. Ces éléments se mêlent au gaz voisin et entrent dans la composition d’autres étoiles, de planètes et d’êtres vivants. Le calcium de tes os vient de là."},
+}
+
+static func legacy(kind:int,slot:int)->String:
+	return "Naissance d’un trou noir" if remnant_kind(kind,slot)==13 else "Naissance d’un pulsar"
+
 static func phase_color(kind:int,phase:int)->Color:
 	if phase==1: return Color("ff8664")
 	if phase==2: return Color("fbd6a3")

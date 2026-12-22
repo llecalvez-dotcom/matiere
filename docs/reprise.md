@@ -2,13 +2,13 @@
 
 ## Point de référence
 
-Prototype 0.19.0, commit de code `527064c` (refonte de l'Arche à deux modules pressurisés). La présente passation est documentaire et peut être située dans un commit ultérieur. Dépôt GitHub : https://github.com/llecalvez-dotcom/matiere.
+Version 0.20.0, branche `refonte-visuelle`. Dépôt GitHub : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `527064c`).
 
-La version 0.19 a été exportée et lancée sur le Mac du créateur ; la signature locale a été vérifiée. Le test `two_poles.gd` a été exécuté en mode headless et en rendu réel. Les captures des deux pôles et du corridor ont été examinées. Ces vérifications couvrent la refonte récente ; elles ne certifient pas l'ensemble du jeu.
+La 0.20 a été exportée pour macOS (application universelle, signature locale) et lancée sans erreur dans un dossier utilisateur isolé. L'export Windows est configuré, mais aucun fichier `.exe` n'a été produit : le modèle d'export Windows de Godot 4.5.1 n'est pas installé sur le Mac du créateur.
 
 ## Refonte visuelle des objets et du lancement (22 décembre 2026)
 
-Direction validée par le créateur : « une Arche blanche et calme, un univers spectaculaire ». Ordre convenu : objets lancés, assemblage et lancement (faits), jonctions et vitres de l'Arche (faites, voir plus bas), puis machines et décoration (à faire).
+Direction validée par le créateur : « une Arche blanche et calme, un univers spectaculaire ». Ordre convenu : objets lancés, assemblage et lancement (faits), jonctions et vitres de l'Arche (faites, voir plus bas), machines, décoration de l'Arche et interfaces (faites, voir plus bas).
 
 - **Apparence propre à chaque corps.** `variety.gd` déduit forme, couleurs, relief, anneaux et type de monde de la famille et du rang (`slot`). Rien n'est ajouté à la sauvegarde. Le rang 0 garde l'aspect de l'objet historique (Bennu, Cérès, Lune, Mars, Jupiter, Soleil, Andromède…). Changer l'ordre des tirages de `variety.gd` modifierait l'aspect des corps des parties existantes.
 - **Modèles.** `rocks.create_model(kind, laboratory, detail, slot)`. Le relief est calculé dans les shaders, qui partagent `celestial_common.gdshaderinc`. L'uniforme `quality` règle le détail : 0 ciel, 1 laboratoire, 2 exploration. Un halo ou un faisceau porte la métadonnée `effect` et ne compte pas dans les dimensions ; anneaux et planètes d'un système portent `rings`. Tout shader d'un modèle doit déclarer `assembly_reveal` et `assembly_center`.
@@ -31,39 +31,123 @@ Demande du créateur : améliorer les jointures entre les modules et poser de vr
 
 Vérifié : `hull_joints.gd` (nouveau, étanchéité par lancers de rayons), `two_poles.gd`, `celestial_models.gd`, `gravity_field.gd`, `planetary_systems.gd`, `observatory.gd`, `pacing_full.gd`, et planches `ship_gallery.gd -- <dossier> coque`. Sur la copie de 83 286 positions : 54 images/s avant, 53 après. Non vérifié : Windows, Mac moins puissant, export.
 
+## Machines (22 décembre 2026)
+
+Principe : corps blancs, couleur réservée à la matière derrière du verre. Chaque pupitre montre le rang en segments et la progression en filet orange. `main.refresh()` appelle `space.works.update(state, pages)` ; `machines.gd` ne modifie jamais l'état du jeu.
+
+| Machine | Rang (segments) | Matière et activité |
+|---|---|---|
+| Matière | Améliorations de clic (8 affichées au plus) | Nuage d'hydrogène, contracté à chaque clic |
+| Collecteur | 35 paliers | Niveau = part du prochain palier déjà en stock ; teinte et débit suivent le palier ; réservoirs ajoutés aux paliers 6, 13, 20 et 28 |
+| Automates | Familles équipées sur 18 | Une vitrine par famille : miniature, rang sur 5, avancement, éclairage si active |
+| Big Bang | Cycles accomplis sur 8 | Chambre sous le bouton, plus intense quand le cycle prend de la valeur |
+| Archives | Familles lancées sur 18 | Arche de spécimens ; globe plus dense avec les pages |
+| Fonderie | Plans construits sur 18 | Réservoirs vidés pendant l'assemblage ; bain teinté selon l'objet |
+
+- Un nœud portant la métadonnée `matter` n'est pas copié par l'animation de construction ; les microbilles sont masquées sur les machines fantômes.
+- L'accès rapide s'arrête plus loin des machines, l'assemblage est descendu de 12 cm et la barre d'aide a rejoint la ligne du bas, pour laisser voir les pupitres.
+
+**Matériaux (demande du créateur : « change totalement les matières des machines »).** `machines.gd` décrit les recettes dans `FINISHES` ; une couleur commençant par `@` désigne l'une d'elles dans `space.material()`. Retour du créateur : il adore les Archives, n'aime pas le carbone, trouve les autres machines « bien, sans plus ». Toutes reprennent donc le langage des Archives : chêne, laiton gradué, grès émaillé. Automates : cabinet de naturaliste à neuf tiroirs, en grès et émail, seul le plateau est en chêne. Matière : globe à méridien gradué. Collecteur : colonne à réglettes. Fonderie : cuve de cuivre dans un fût de grès, un seul anneau de chêne. Ne pas réintroduire le carbone. Les reflets sont calculés à partir d'une pièce simplifiée, ils ne montrent ni les autres machines ni le joueur.
+
+**Décoration de l'Arche.** `hull.gd` : `furnish()` pose une banquette devant chaque baie et deux jardinières près du corridor. Sol : granit clair incrusté de laiton (système planétaire côté recherche, galaxie côté industrie) et mince couronne de parquet. Plafond : planisphère. Lisse de chêne au-dessus de la plinthe. Rien ne dépasse devant l'horizon des vitres, sauf quelques feuilles près du corridor.
+
+**Déplacements.** `space.walk(direction, dt, sprint)`, `space.jump()` et `space.advance_body(dt)`. Marche 2,15 m/s, course 4,3 m/s, saut d'environ 43 cm. `lift` ne modifie que la caméra : `player_position.y` reste à 0 et le saut n'est pas sauvegardé. Contre une limite, `slide()` fait glisser le joueur.
+
+**Quantités de fabrication.** `state.LOTS` (1, 3, 10, 50, 0 = maximum), `state.lot_size(i, quantité)` et `state.build(i, quantité)`. Le choix revient à 1 au lancement du jeu.
+
+Vérifié : `movement.gd`, `fabrication_lots.gd` et `machine_states.gd` (nouveaux), `hull_joints.gd`, `celestial_models.gd`, `two_poles.gd`, `gravity_field.gd`, `planetary_systems.gd`, `observatory.gd`, `pacing_full.gd`, planches `ship_gallery.gd -- <dossier> machines`. Sur la copie de 83 286 positions : 53 à 54 images/s avant les machines, 50 à 51 avec leurs nouveaux matériaux. Avec peu d'objets, 60 images/s devant chaque machine (plafond de l'écran). Non vérifié : Windows, Mac moins puissant, export.
+
+## Interface, barre du bas, envois visibles et recherche d'astres (22 décembre 2026)
+
+Demande du créateur : moins de bois à la Fonderie, aux Automates et dans l'Arche (« mais il faut quand même en garder »), bancs sur lesquels on peut s'asseoir, toutes les interfaces refaites, barre du bas avec de petites actions « dans l'idée de Minecraft », envois visibles immédiatement, possibilité de retrouver une famille d'astres.
+
+- **Langage visuel.** Toutes les interfaces reprennent les pupitres : cadre d'émail ivoire, écran noir, texte clair. Turquoise = agir, laiton = rang ou action sur place, orange = ce qui manque. Les feuilles du laboratoire et l'Atlas restent en papier. Palette et composants dans `interface.gd` (`screen`, `tile`, `segments`, `gauge`, `pips`, `medallion`, `family_grid`, `icon`).
+- **Portraits.** `portraits.gd` photographie une fois chaque famille avec le vrai modèle du jeu ; `medallion.gdshader` l'affiche avec un anneau d'avancement.
+- **Barre du bas.** `dock.gd`. Un emplacement par machine connue, puis Chercher (F), Observer (O), Carte (M), Registre (L). Touches 1 à 7 pour les tiroirs, double clic pour rejoindre la machine. Règle à conserver : **à distance, petites quantités, réglages et état ; sur place, gros lots, grands corps, constructions, plans et Big Bang.**
+
+| Machine | À distance | Sur place |
+|---|---|---|
+| Matière | Récolter un clic | Récolte continue |
+| Laboratoire | Suivre une feuille, microscope, lampe | Étudier |
+| Collecteur | Vider le filtre (5 s de production, une fois par minute), alerte « finançable » | Construire le palier |
+| Fonderie | Débris, astéroïde, comète, satellite, par 1 ou 3, et leur lancement | Tout le reste, lots de 10, 50 et Max |
+| Automates | Arrêter, relancer, budget | Installer, améliorer |
+| Archives | Relire une page | Atlas complet |
+| Big Bang | Voir le gain, alerte à chaque point | Déclencher, dépenser les points |
+
+- **État ajouté à la sauvegarde.** `state.comfort` : alertes et feuille suivie. Absent d'une ancienne sauvegarde, il vaut un dictionnaire vide. `purge_wait` : attente du filtre.
+- **Envois visibles.** `space.launch_body` place les 12 premiers astres d'un envoi manuel devant le joueur (`rocks.gaze`). À l'arrivée, ils sont montrés agrandis puis reviennent à leur taille réelle en 4,3 s (`rocks.swelling`) : c'est un choix de mise en scène, pas une taille physique. Ils ne dérivent qu'après 16 s (`LOOK_TIME`), car le temps accéléré les emportait hors de vue. `signs.gd` les cercle et les nomme ; `tally.gd` les annonce à gauche, clic pour les voir. La caméra ne se tourne que si le joueur n'a pas bougé la vue.
+- **Chercher une famille.** `game.find_family(kind)` éclaire la famille et assombrit les autres (globale de shader `celestial_focus`), dans la baie, au télescope et sur la carte. Les flèches passent d'un astre à l'autre ; une loupe montre ceux qui sont trop petits. Échap arrête.
+- **Banquettes.** À environ 75 cm des vitres. Clic ou E pour s'asseoir, Espace ou marche pour se lever.
+
+Vérifié : `quick_bar.gd` (nouveau) et les dix tests cités plus haut ; planches `interface_gallery.gd -- <dossier> [écran…]`. Sur la copie de 83 286 positions, mesures alternées avec la version précédant les machines : immobile 53 images/s contre 54 ; en marchant 49 à 50 contre 52 à 53. La « saccade d'environ 0,3 s » signalée alors venait de l'outil de mesure, pas du jeu ; les vraies saccades ont été supprimées en 0.20 (voir plus bas). Non vérifié : Windows, Mac moins puissant, export.
+
+## Version 0.20 : fluidité, énigmes, étoiles, final, équilibrage (22 décembre 2026)
+
+Demande du créateur : « continue sur le plan fait 100% de ce qu'il y avait à faire ».
+
+- **Fluidité.** Dans `rocks.gd`, les points lointains sont répartis en blocs de 4 096 (`PointBlock`) et seuls les blocs modifiés sont renvoyés à la carte graphique. Le tri des niveaux de détail et la recherche d'orbites sont étalés sur plusieurs images. Copie de 83 286 positions, pire image : 193 ms avant, 31 ms après ; 99 % des images sous 18,2 ms (47 ms avant).
+- **Énigmes.** 82 expériences jouables : les 18 d'origine et 64 autres (`experiments.gd`, sept façons de jouer, plan de travail dans `experiment_view.gd`). Les IDs 18 à 81 sont enregistrés dans les sauvegardes : **ne jamais réordonner `LIST`**. L'ordre des invitations suit `Research.SEQUENCE`, par niveau. La fréquence n'a pas changé et il n'y a toujours pas de catalogue libre.
+- **Fin de vie des étoiles.** `stellar_show.gd` : géantes qui gonflent, nébuleuse planétaire, supernova avec éclair dans la cabine, pulsar ou trou noir au centre. Au plus six enveloppes à la fois et une annonce toutes les 40 s. Une supernova rapporte cinq secondes de production, au plus une fois par minute. Trois nouvelles pages d'Atlas (`Stellar.LEGACY`). La taille des enveloppes est agrandie pour rester visible : c'est une mise en scène.
+- **Grand final.** `finale.gd` : sept tableaux (92 s) avec les quantités du joueur, puis un bilan. Passable, revisible depuis les réglages, et l'univers reste ouvert. Musique originale synthétisée par `tools/finale_music.py` ; changer une durée de `CHAPTERS` impose de la régénérer.
+- **Ciel de l'univers achevé.** Demande du créateur : être dans l'Arche après le film, « que tout l'univers est là ». `horizon.gd` ajoute la lumière des astres trop nombreux pour être dessinés : bande d'étoiles, poussières, nébuleuses, 430 galaxies et amas. Ce décor n'est jamais compté. Le créateur le trouve magnifique et demande de **ne rien y changer** : `tests/finished_sky.gd` vérifie ses réglages. Depuis, il se remplit pendant la partie et se sélectionne au télescope, voir la section suivante.
+- **Équilibrage.** Maturité de l'univers (`economy.maturity`) : au-delà de 20 points de Big Bang en attente, chaque point ajoute 8 % de production, remis à zéro par le Big Bang. Elle rend la partie sans Big Bang possible. Durées simulées, profil « typique », carnet et rencontres compris : 8 Big Bang 32 h, 4 Big Bang 41 h, aucun 114 h (52 000 h avant la 0.20). **Ce sont des simulations, pas des parties jouées.**
+- **Sauvegarde.** Copie `.secours` à chaque chargement réussi, reprise automatique si le fichier est illisible ; le fichier abîmé est gardé en `.abimee`.
+- **Réglages.** Volume doux, éclairs adoucis, crédits et licences dans le jeu. Voir [credits.md](credits.md) et [steam.md](steam.md).
+- **Tests.** Les cinq anciens tests qui échouaient (`playthrough`, `universe`, `navigation`, `reconstruction`, `interior`) sont adaptés aux deux pôles et passent.
+
+À cette étape : les vingt-deux tests sans affichage et les 152 pages de l'Atlas en rendu réel. Non vérifié : Windows, Mac moins puissant, partie complète jouée par une personne, musique du final jugée à l'oreille.
+
+## Buses, ciel de mi-partie, zoom et vie à bord (22 décembre 2026)
+
+Demande du créateur : nouvelles buses pour les automates, uniquement de vrais objets lancés, un ciel de mi-partie moins noir, un zoom net qui attrape les galaxies, et un joueur qui ne s'ennuie jamais. Rien de tout cela n'est encore validé par le créateur.
+
+- **Buses.** `nozzles.gd` : douze buses instanciées sur la coque (six par pôle, places dans `rocks.PORTS`), à iris de douze lamelles de laiton. `rocks.take_port()` alterne et préfère une buse visible du joueur.
+- **Vrais objets.** Les billes blanches ont disparu. `rocks.deliver()` envoie le modèle réel d'un astre de la famille vers sa place ; `deploy()` règle la trajectoire, `floodlight()` l'éclairage. Au plus `DELIVERY_LIMIT` (30) sorties à la fois : le nombre de modèles visibles n'est pas la quantité produite.
+- **Ciel progressif.** `horizon.grow()` déduit des quantités envoyées cinq niveaux : nuages, étoiles, bande, nébuleuses, galaxies. `horizon_mix.gdshaderinc` les mélange. Les teintes et l'orientation changent à chaque Big Bang (`PALETTES`). Au-delà du film, tous les niveaux valent 1 et les nuages 0 : c'est exactement l'ancien ciel achevé.
+- **Zoom net.** `horizon_paint.gdshaderinc` contient la peinture du ciel, partagée par le jeu et `tools/horizon.gd`. Au-delà de × 1,35, `horizon_lens.gd` repeint la zone visée en 2560 × 1600, par quarante bandes, puis fond les deux images. Les galaxies sont peintes en direct dès qu'elles sont grandes à l'écran.
+- **Sélection.** `rocks.choose()` pèse les familles : un clic prend la galaxie ou la nébuleuse, sauf si un astre réellement grand passe devant. `observatory.aim_at()` cadre l'objet. Le catalogue du télescope est trié par morceaux (`advance_catalogue`) : le faire d'un coup figeait l'image 0,4 s.
+- **Rencontres.** `passages.gd` : toutes les deux à quatre minutes, un astre déjà lancé frôle l'Arche (essaim, comète, planète, étoile, trou noir, galaxie, onde gravitationnelle). Cliquer dessus donne un fait scientifique et 12 s de production. Le manquer ne coûte rien. L'astre attend si un écran est ouvert. Les familles étudiées s'allument sur une frise de 18 médaillons au-dessus de la baie du pôle de recherche.
+- **Carnet de bord.** `missions.gd` : trois petits objectifs, tirés de ce qui est faisable tout de suite, jamais une expérience. Une page remplie rapporte 6 à 40 s de production et se renouvelle après 90 s. Sauvegarde dans `comfort["log"]` et `comfort["studied"]`, conservés au Big Bang ; aucune migration nécessaire.
+- **Préparation au chargement.** `warmup.gd` dessine une fois chaque matière dans de minuscules vues invisibles. Le lancement prend environ 0,8 s de plus et les à-coups de 50 à 110 ms à la première apparition d'un objet disparaissent. Tout nouveau modèle ou shader visible en jeu doit y figurer.
+
+Mesuré sur une copie de la partie du créateur (83 286 astres, Mac du créateur, 1440 × 880) : 60 images/s tenues, pire image 35 ms sur 38 s de jeu (pendant l'enregistrement) ; sans plafond, 11 ms par image en cabine et 9 ms au télescope × 8. Un clic au télescope répond en 20 ms environ.
+
+Vérifié : les vingt-trois tests sans affichage, dont `encounters.gd`. Non vérifié : Windows, Mac modeste, et l'agrément réel des rencontres et du carnet sur une longue partie.
+
 ## État fonctionnel
 
 | Domaine | Présent dans le prototype | Reste à confirmer ou améliorer |
 |---|---|---|
 | Intro | Menu, destruction, faille, premier atome | Mise en scène, audio, immersion, rythme et tutoriel |
+| Vie à bord | Rencontres, carnet de bord, frise de 18 familles | Fréquence et récompenses à juger en jouant |
 | Arche | Deux pôles, corridor, baie panoramique, bureaux et machines, accès progressif | Finitions, cohérence visuelle de tous les angles, collisions et lisibilité des stations |
-| Économie | 35 technologies, 18 quotas, fabrication par lots, prestige en cinq branches, automatisation | Recalibrage sur la progression actuelle avec tous les verrouillages, parcours zéro Big Bang |
-| Énigmes | 18 expériences effectives s'échelonnant selon niveaux et invitations ; réserve hors ligne chronométrée | Variété, difficulté réelle, rythme tardif, adaptation des bonnes idées du catalogue historique (72) |
-| Animation | Assemblage GPU, modèle solide, canon manuel, sorties automatiques, mouvements des corps | Animations des machines, cohérence visuelle des gros lots |
-| Univers | Positions sphériques, rendu multi-échelle, carte, télescope, observation 3D, galaxies et trous noirs procéduraux | Événements stellaires, occultations, diversité des systèmes spontanés |
+| Économie | 35 technologies, 18 quotas, fabrication par lots, prestige en cinq branches, automatisation | Durée réelle avec des joueurs ; seule la simulation est conforme |
+| Énigmes | 82 expériences en sept façons de jouer, par invitations ; réserve hors ligne chronométrée | Difficulté et clarté réelles, à observer avec des joueurs |
+| Animation | Assemblage GPU, modèle solide, canon manuel, sorties automatiques, mouvements des corps | Cohérence visuelle des gros lots |
+| Univers | Positions sphériques, rendu multi-échelle, carte, télescope, observation 3D, galaxies et trous noirs procéduraux | Occultations, diversité des systèmes spontanés |
 | Gravitation | Inertie, gravité à résolution variable, octree, orbites liées ou libres, perturbations, anciennes orbites restaurées | Captures spontanées observables, validation sur des conditions physiques réalistes et performance à grande population |
-| Évolution stellaire | Phases accélérées, récompenses, modèles de résidus, fiches scientifiques | Amélioration du réalisme et contrôle des cas limites sans pénaliser le joueur |
-| Atlas et patrimoine | Pages illustrées, découvertes nommées, carte et registre | Exhaustivité, rigueur scientifique, crédits et licences |
-| Final | Huit fiches illustrées, écran 100 %, retour à l'observatoire | Final cinématique spectaculaire demandé par le créateur |
-| Sauvegarde | Reprise versions antérieures, snapshot compact, écriture atomique | Tests de migration exhaustifs, interruption d'écriture, performance sur grosses parties |
-| Livraison | Application macOS jouable, sources GitHub, réglages d'export | Windows, Steam, tests matériels, signature commerciale et QA |
+| Évolution stellaire | Géantes, nébuleuses, supernovae, résidus, récompenses et fiches | Relecture scientifique |
+| Atlas et patrimoine | Pages illustrées, découvertes nommées, carte et registre | Relecture scientifique ; origine de `astronaut.png` à confirmer |
+| Final | Film de sept tableaux, bilan, retour à l'observatoire | Avis du créateur, musique comprise |
+| Sauvegarde | Reprise versions antérieures, snapshot compact, écriture atomique, copie de secours | Tests de migration exhaustifs |
+| Livraison | Application macOS exportée, préréglage Windows, crédits | Fichier Windows, signature Apple, compte Steam, tests matériels |
 
 Il n'existe pas d'audit complet donnant un pourcentage fiable d'achèvement commercial. Le prototype permet une boucle de jeu jusqu'à une victoire fonctionnelle, mais la qualité finale et la durée cible ne sont pas validées.
 
 ## Priorités de reprise
 
-1. **Réalisme et fluidité de l'univers.** Mesurer une partie représentative avec beaucoup d'objets. Évaluer la distribution 3D, la préservation des représentants, le mouvement autour de l'Arche, les captures et orbites libres. Contrôler les approximations physiques et les niveaux de détail. Corriger les limitations avec des tests numériques et graphiques.
-2. **Animations et Arche.** Polir les machines, les transitions d'assemblage, l'accélération des billes et les tirs, les animations des paliers, la sortie des automates et la visibilité des orbites. Vérifier que les machines et passages restent interactifs selon les prérequis.
-3. **Énigmes et science.** Diversifier les expériences facultatives sans les multiplier en fréquence. Calibrer leurs récompenses et la difficulté du défi hors ligne. Relire les fiches et les noms historiques.
-4. **Évolution stellaire et final.** Renforcer les animations et le caractère spectaculaire des transitions, en préservant les quotas et récompenses. Concevoir le final comme un récit visuel de l'univers créé.
-5. **Équilibrage et tests.** Rejouer de zéro à vitesse normale jusqu'au premier débris, aux premiers astéroïdes et à l'automatisation. Actualiser le simulateur Godot pour les dépendances des deux pôles. Comparer un parcours typique à plusieurs Big Bang et un parcours sans Big Bang. Mesurer la durée réelle, en particulier le temps de lecture/interactions.
-6. **Préparation Steam.** Finitions UX, accessibilité, réglages, compatibilité Windows/macOS, plateformes de test, gestion des erreurs, crédits/licences, pipeline d'export, intégration et publication Steam.
+1. **Retours du créateur** sur la 0.20 : énigmes, supernovae, final, musique, rencontres et carnet de bord.
+2. **Windows.** Installer le modèle d'export, produire le `.exe`, jouer sur un vrai PC, dont un modèle modeste.
+3. **Partie complète.** Faire jouer une ou plusieurs personnes du début à la fin et comparer aux durées simulées.
+4. **Relecture scientifique** des fiches, des énigmes et des quantités, avec une source pour chacune.
+5. **Sortie Steam.** Suivre [steam.md](steam.md).
 
 Les priorités s'adaptent à la prochaine consigne du créateur. Ce document décrit le travail restant, sans présumer de nouvelles exigences.
 
 ## Attention aux documents historiques
 
-Le README de jeu contient plusieurs sections datées. Par exemple, la section 0.17 explique la formation de systèmes attribués, remplacée en 0.18 par des conditions orbitales libres. L'ancien texte de campagne explique un coût de cinq points au Big Bang, alors que le script actuel crédite les points et les dépense dans les branches. Les simulations Python 0.2/0.3 et les durées Godot 0.10/0.14 sont des références historiques. L'ancienne proposition de 72 énigmes n'est pas entièrement implémentée. Consulter le code et [direction-actuelle.md](direction-actuelle.md) avant de reprendre une mécanique.
+Le README de jeu contient plusieurs sections datées. Par exemple, la section 0.17 explique la formation de systèmes attribués, remplacée en 0.18 par des conditions orbitales libres. L'ancien texte de campagne explique un coût de cinq points au Big Bang, alors que le script actuel crédite les points et les dépense dans les branches. Les simulations Python 0.2/0.3 et les durées Godot 0.10/0.14 sont des références historiques. Les 72 énigmes historiques sont reprises en 0.20 sous une forme jouable adaptée ; leurs règles de déblocage et de points d'origine ne s'appliquent pas. Consulter le code et [direction-actuelle.md](direction-actuelle.md) avant de reprendre une mécanique.
 
 ## Démarrage conseillé pour une nouvelle instance
 

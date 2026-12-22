@@ -42,7 +42,7 @@ func run():
 	assert(not is_equal_approx(near.distance_m,initial_distance))
 	assert(is_equal_approx(near.distance_m,anchor.distance_to(rocks.navigation.position)))
 	assert(not initial_direction.is_equal_approx(distant.direction))
-	assert(near.anchor==anchor and game.space.camera.position==Vector3.ZERO)
+	assert(near.anchor==anchor)
 	await snapshot("arche12-navigation-apres")
 	# A manual shot may run concurrently, but factory traffic never uses its queue.
 	game.state.record_launch(0,"12")

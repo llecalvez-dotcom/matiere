@@ -32,5 +32,10 @@ static func length_text(metres:float) -> String:
 		return ("%.2f" % (metres/AU)).rstrip("0").rstrip(".").replace(".",",")+" UA"
 	if metres>=1000.0:
 		if metres>=1e9: return ("%.2f" % (metres/1e9)).replace(".",",")+" M km"
+		# Au-delà de mille kilomètres, l'entier groupé par milliers se lit mieux.
+		if metres>=1e6:
+			var digits:=str(roundi(metres/1000.0))
+			for cut in range(digits.length()-3,0,-3): digits=digits.insert(cut," ")
+			return digits+" km"
 		return ("%.2f" % (metres/1000.0)).rstrip("0").rstrip(".").replace(".",",")+" km"
 	return ("%.2f" % metres).rstrip("0").rstrip(".").replace(".",",")+" m"

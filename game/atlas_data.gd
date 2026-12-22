@@ -100,6 +100,8 @@ static func entry(key:String)->Dictionary:
 		return {"title":key,"type":"LOI PHYSIQUE","body":"La première loi de Newton décrit le mouvement rectiligne uniforme d’un corps lorsque la résultante des forces est nulle. Dans l’espace, un fragment conserve ainsi sa vitesse en l’absence de perturbation.","art":"celestial","kind":0,"caption":"Débris en mouvement libre","source":"NASA · Gravity & Mechanics"}
 	if key=="Gravitation universelle":
 		return {"title":key,"type":"LOI PHYSIQUE","body":"Deux masses s’attirent avec une force F = G m₁ m₂ / r². Autour de Bennu, OSIRIS-REx a observé des grains en orbite temporaire, en retombée et en fuite. La vitesse d’évasion sépare les trajectoires liées des trajectoires non liées.","art":"celestial","kind":1,"caption":"Géométrie des petits corps","source":"Lauretta et al. · Science 2019 · aay3544"}
+	if Stellar.LEGACY.has(key):
+		return {"title":key,"type":"ÉVOLUTION STELLAIRE","body":Stellar.LEGACY[key].body,"art":"celestial","kind":Stellar.LEGACY[key].kind,"caption":"Ce que laisse une étoile massive","source":"NASA · Cycle de vie des étoiles"}
 	var landmark_kind:=Landmarks.kind_of(key)
 	if landmark_kind>=0:
 		return {"title":key,"type":"HISTOIRE DE L’ASTRONOMIE","body":Landmarks.history(key),"art":"celestial","kind":landmark_kind,"caption":"Illustration de la famille céleste","source":"NASA · Histoire de l’astronomie"}
@@ -118,6 +120,8 @@ static func entry(key:String)->Dictionary:
 	if module>=0:
 		return {"title":key,"type":"TECHNOLOGIE","body":MODULE_TEXT[module],"art":MODULE_ART[module],"kind":module,"caption":MODULE_CAPTIONS[module],"source":"Principe scientifique · application du jeu"}
 	var experiment:=R.NAMES.find(key)
+	if experiment>=R.FIRST_SET:
+		return {"title":key,"type":"EXPÉRIENCE","body":R.NOTES[experiment],"art":"celestial","kind":R.experiment(experiment).art,"caption":"Un astre lié à cette expérience","source":"Notion de physique · modèle simplifié pour le jeu"}
 	if experiment>=0:
 		if experiment>=RESEARCH_TEXT.size():
 			var illustration:int=[15,9,16,11,12,9,10,13,16,17][experiment-8]

@@ -1,4 +1,4 @@
-# Architecture technique (0.19)
+# Architecture technique (0.20)
 
 ## Exécution et responsabilités
 
@@ -9,13 +9,28 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `main.gd` | Orchestration de la partie, menus, prologue, HUD, saisie, calendrier des énigmes, achats, final, sauvegardes |
 | `economy.gd` | État persistant, production, clics, quotas, compteurs, fabrication, automate, prestige, sérialisation |
 | `campaign.gd` | 18 familles, cibles, coûts, niveaux, temps et 35 collecteurs ; arithmétique décimale |
-| `research.gd` | 18 expériences, solutions, indices et générateur du défi hors ligne |
+| `research.gd` | Noms, niveaux, indices, solutions et ordre d'invitation des 82 expériences ; générateur du défi hors ligne |
+| `experiments.gd`, `experiment_view.gd` | Données et validation des 64 expériences à manipuler ; plan de travail interactif et schémas |
 | `hull.gd`, `glass.gdshader` | Coque des deux pôles, corridor, jonctions, porte industrielle et vitres bombées |
+| `machines.gd` | Corps des machines, pupitres, récipients, vitrines ; affichage du rang, de l'activité et de la matière à partir de l'état du jeu |
+| `finish.gdshader` | Matériaux des machines et du mobilier (grès, chêne, laiton, cuivre, sol incrusté, planisphère du plafond) et reflets de la cabine |
+| `leaf.gdshader` | Feuillage des jardinières |
+| `vessel`, `grains`, `gauge`, `specimens`, `pool` (`.gdshader`) | Verre et matière, microbilles, segments de rang, miniatures des 18 familles, bain de la Fonderie |
 | `space.gd` | Arche, caméra, décor procédural, stations, déplacements, interactions, animations et accès rapide |
 | `rocks.gd` | Modèles célestes, positions, lancement, groupes, niveau de détail, mouvements, orbites et gravité |
 | `astronomy.gd` | Diamètres, masses/distances de référence et unités astronomiques |
 | `orbital_dynamics.gd`, `gravity_tree.gd`, `navigation.gd` | Dynamique orbitale, octree Barnes–Hut et déplacement d'Arche |
 | `stellar.gd` | Cohortes, phases stellaires et données d'évolution |
+| `stellar_show.gd`, `stellar_shell.gdshader`, `stellar_flash.gdshader` | Fins de vie visibles : enveloppes, supernovae, éclair et résidus |
+| `finale.gd`, `finale_points.gdshader`, `finale_music.res` | Film de fin, bilan et musique (`tools/finale_music.py`) |
+| `horizon.gd`, `horizon_sky`, `horizon_stars`, `horizon_galaxies` (`.gdshader`), `horizon_mix`, `horizon_paint` (`.gdshaderinc`), `horizon_*.webp` | Fond du ciel : niveaux selon les envois, ciel achevé, sélection ; images peintes par `tools/horizon.gd` |
+| `horizon_lens.gd`, `horizon_lens.gdshader` | Repeint net la zone visée quand le télescope grossit |
+| `nozzles.gd` | Douze buses des automates : iris, recul, éclair |
+| `passages.gd`, `passage_tail.gdshader`, `passage_wave.gdshader` | Rencontres : astres qui frôlent l'Arche |
+| `missions.gd` | Carnet de bord : choix, suivi, récompense et affichage des trois pages |
+| `badge.gdshader` | Médaillons de la frise des rencontres (`hull.show_collection`) |
+| `warmup.gd` | Premier rendu de toutes les matières au chargement |
+| `credits.gd` | Crédits et licences affichés dans le jeu |
 | `variety.gd` | Apparence déterministe de chaque corps selon sa famille et son rang |
 | `celestial_common.gdshaderinc`, `mineral`, `celestial`, `rings`, `star_surface`, `star_corona`, `pulsar_beam`, `nebula`, `orbit_tracks` (`.gdshader`), `orrery.gd` | Matières célestes : bruit, cratères, lumière commune, atmosphères, anneaux, couronnes, gaz |
 | `assembly.gd`, `bead.gdshader`, `assembly_solid.gdshader` | Assemblage par microbilles, transition vers le solide |
@@ -25,7 +40,12 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `black_hole_*.gdshader*`, `accretion_disk.gdshader`, `photon_ring.gdshader` | Modèles et effets des trous noirs |
 | `universe_map.gd`, `launch_ledger.gd` | Carte, recherche historique, registre des quantités |
 | `atlas_data.gd`, `atlas_art.gd`, `landmarks.gd` | Catalogue illustré de découvertes, noms historiques |
-| `interface.gd`, `launch_menu.gd`, `lab_schematic.gd`, `temporal_loom.gd` | Éléments visuels UI, menu, schémas de recherche, animation du Big Bang |
+| `interface.gd` | Palette et composants communs à tous les écrans |
+| `dock.gd` | Barre du bas : une case par machine, tiroirs de petites actions, recherche |
+| `tally.gd` | Compteurs du haut, feuille suivie et fil des envois |
+| `signs.gd` | Repères sur la vue : nouveaux astres, famille recherchée, loupe |
+| `portraits.gd`, `medallion.gdshader` | Portraits des 18 familles et anneaux d'avancement |
+| `launch_menu.gd`, `lab_schematic.gd`, `temporal_loom.gd` | Menu, schémas de recherche, animation du Big Bang |
 
 ## Contrats de l'économie
 
@@ -42,6 +62,8 @@ Fabrication :
 
 Le premier seuil de Big Bang vaut 25 unités pondérées, multiplié par 10^4 à chaque renaissance (maximum huit). Le gain est de cinq points au seuil, puis un point par doublement. Les points sont ajoutés lors de `reset_cycle` et dépensés dans cinq branches (coût 2 + 2 × rang, maximum 5). Le multiplicateur de base vaut 3^bangs. Le reset conserve les plans, les énigmes, atlas, totaux cumulés et prestige.
 
+`economy.maturity` multiplie la production d'un univers qu'on laisse grandir : 1,08 par point de Big Bang en attente au-delà de 20 ; toujours 1 après le huitième.
+
 Le débit de base et celui des corps sont dans `economy.rate`. Le rendement propre aux familles actuellement contributrices est [2, 250, 1500, 100000, 2e7, 1e8, 2e8, 0, 0, 0, 0, 0, 0, 0, 1e11, 0, 0, 0] par seconde de simulation, avec un plafonnement relatif au débit de base. Les contributions scientifiques et l'équilibrage restent à revoir par rapport à la vision de départ.
 
 ## Arbre de recherche
@@ -54,13 +76,15 @@ Les lois physiques sont `inertia` (niveau 1), `gravity` et `angular` (premier as
 
 Les compteurs et représentations visuelles sont indépendants. `rocks.objects` contient des représentants pondérés en mémoire. L'enveloppe supplémentaire est de 24 000 positions (limite nominale du catalogue 25 000) et les grands groupes sont agrégés ; l'expansion visuelle est progressive. Les objets dynamiques et certaines représentations supplémentaires peuvent dépasser cette limite. Les points lointains sont regroupés sur GPU ; garder les meshes détaillés pour les objets proches ou sélectionnés. Les diamètres et distances physiques sont distincts des coordonnées de rendu compressées.
 
-`rocks.launch`, `reserve_position`, `free_direction` et l'index spatial séparent les silhouettes au moment du déploiement. À long terme, des occultations peuvent survenir physiquement. La navigation recalcule la perspective avec le déplacement du vaisseau. Les 12 sorties automatiques ont des budgets de vols et de paquets distincts du canon manuel.
+`rocks.launch`, `reserve_position`, `free_direction` et l'index spatial séparent les silhouettes au moment du déploiement. À long terme, des occultations peuvent survenir physiquement. La navigation recalcule la perspective avec le déplacement du vaisseau. Les 12 buses ont un budget de vols distinct du canon manuel ; chaque sortie visible est un vrai modèle, au plus 30 à la fois, sans représenter la quantité totale produite.
 
 Le champ gravitationnel utilise un octree de Barnes–Hut, une reconstruction toutes les 0,35 secondes et jusqu'à 192 représentants dynamiques, avec 12 mises à jour par image. Les populations agrégées ont des champs étendus. Les orbites analytiques et la perturbation différentielle sont adaptées aux échelles spatiales, avec une horloge accélérée. La version 0.18 a retiré l'affectation forcée de systèmes ; les anciennes orbites chargées restent conservées. Les relations observables dépendent des conditions initiales et des budgets. La résolution numérique individuelle de milliards d'objets est hors du modèle actuel. Rechercher un compromis mesurable et explicite entre stabilité, plausibilité et FPS.
 
 ## Persistance
 
 `user://arche-19.json`, même dossier utilisateur historique `Matiere-Arche-05` via `project.godot`. Sur Mac, généralement `~/Library/Application Support/Matiere-Arche-05/`. Les versions antérieures sont recherchées automatiquement lorsqu'il manque le fichier courant, de la 18 vers la 05. `snapshot_save` enregistre l'état, les plans, les commandes en cours, les minuteries, l'Atlas, les quotas, le layout et la navigation. Les données de positions sont encodées en format compact 2 par `encode_layout`; `decode_layout` conserve la compatibilité. `main.save` coordonne les snapshots, le thread d'écriture et le remplacement atomique.
+
+`load_game` copie une sauvegarde lisible en `.secours`. Si le fichier est illisible, il est gardé en `.abimee` et la copie de secours est chargée ; `recovered` indique ce qui s'est passé.
 
 Ne pas tester sur le fichier du joueur. Préférer un `save_path` explicitement temporaire pour les tests. Préserver les anciens fichiers. Lors d'un changement de version, synchroniser les chemins du jeu et de l'économie et ajouter l'ancien nom à la liste de reprise. Contrôler que les compteurs reconstruits et les commandes réservées demeurent cohérents.
 

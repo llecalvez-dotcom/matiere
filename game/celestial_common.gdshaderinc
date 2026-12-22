@@ -9,6 +9,12 @@ uniform float glow = 0.; // chaleur résiduelle de fabrication
 // Direction de l'étoile dominante vue de l'Arche, commune à tout le ciel.
 global uniform vec3 celestial_sun;
 global uniform vec3 celestial_sun_color;
+// Famille recherchée par le joueur : les autres s'estompent. -1 : aucune.
+global uniform float celestial_focus;
+uniform float family = -1.;
+float attention(){
+	return (celestial_focus<-.5 || family<-.5 || abs(family-celestial_focus)<.5)?1.:.13;
+}
 
 float hash1(vec3 p){
 	p=fract(p*.1031);

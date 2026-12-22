@@ -46,6 +46,6 @@ void fragment(){
 	}
 	if(compact) color+=mix(base,vec3(.8,.92,1.),.6)*exp(-h*5.)*.34;
 	color*=edge*smoothstep(.86,1.,assembly_reveal)*smoothstep(.45,1.,ignition);
-	ALBEDO=color;
+	ALBEDO=color*attention();
 	ALPHA=1.;
 }

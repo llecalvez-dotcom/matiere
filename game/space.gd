@@ -36,11 +36,30 @@ var assembly := preload("assembly.gd").new()
 var launcher := preload("launcher.gd").new()
 var prologue := MeshInstance3D.new()
 var light := OmniLight3D.new()
+const WALK_SPEED:=2.15
+const SPRINT_SPEED:=4.3
+const JUMP_SPEED:=2.9 # Environ 43 cm : la tête reste sous le plafond du corridor.
+const GRAVITY:=9.81
 var player_position:=POLE_HOME
+var pace:=WALK_SPEED
+var sprinting:=false
+var walked:=false
+var lift:=0. # Hauteur du saut, hors sauvegarde.
+var lift_speed:=0.
+var airborne:=false
+var landing:=0.
+const SEAT_RADIUS:=2.20
+const SEAT_EYE:=-.30 # Yeux d'une personne assise, environ 1,20 m du sol.
+const BENCH:=70 # Identifiant de la banquette pour hit().
+var seated:=false
+var seat:=Vector3.ZERO
+var seat_blend:=0.
+var target_pitch:=-7.
 var industry_open:=false
 var industry_shell:Node3D
 var gate:Node3D
 var shell=preload("hull.gd").new()
+var works:=preload("machines.gd").new()
 var transit:Array=[]
 var travel_station:=-1
 var observing:=false
@@ -57,11 +76,10 @@ var atom: MeshInstance3D
 var core: Node3D
 var click_icons:Array[Node3D]=[]
 var auto_icons:Array[Node3D]=[]
-var factory_cells:Array[MeshInstance3D]=[]
-var factory_active:Array[bool]=[]
-var auto_mounts:Array[Node3D]=[]
-var auto_port_lights:Array[MeshInstance3D]=[]
+var tremor:=0. # Secousse douce, de 0 à 1.
+var nozzles:=preload("nozzles.gd").new()
 var main_light: DirectionalLight3D
+var event_light:DirectionalLight3D # Éclair d’une supernova, à travers les vitres.
 
 func _ready():
 	font.font_names = PackedStringArray(["Avenir Next","Helvetica Neue","Arial"])
@@ -88,6 +106,11 @@ func _ready():
 	prologue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(prologue)
 	prologue.visible = false
+	event_light=DirectionalLight3D.new()
+	event_light.light_color=Color("dbe9ff")
+	event_light.shadow_enabled=false
+	event_light.hide()
+	add_child(event_light)
 	main_light = DirectionalLight3D.new()
 	main_light.rotation_degrees = Vector3(-53,-32,0)
 	main_light.light_color = Color("fff3e3")
@@ -101,6 +124,7 @@ func _ready():
 	light.light_energy = 0
 	add_child(shell)
 	hull()
+	works.space=self
 	build_auto_ports()
 	add_child(launcher)
 	for i in STATION_IDS: station(i)
@@ -122,8 +146,11 @@ func lamp(parent,pos,color,energy,radius):
 	source.light_energy = energy
 	return source
 
-func material(key:String) -> StandardMaterial3D:
+func material(key:String) -> Material:
 	if mats.has(key): return mats[key]
+	if key.begins_with("@"):
+		mats[key]=works.finish(key)
+		return mats[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(key)
 	m.roughness = .49 if key==PAPER else .68
@@ -257,122 +284,7 @@ func station(i:int):
 		return
 	var base = pivot(self,ANGLES[i],STATION_RADIUS)
 	position_station(i,base)
-	var accent := CYAN
-	if i==3:
-		accent="#d24c40"
-	# Three-dimensional silhouettes identify the stations from across the room.
-	var ring:MeshInstance3D
-	match i:
-		0:
-			drum(base,-1.38,.53,.44,PAPER,.48)
-			drum(base,-.84,.47,.68,PAPER,.48)
-			drum(base,-.43,.57,.18,PAPER,.57)
-			ring=hoop(base,-.322,.48,.012,accent)
-		1:
-			box(base,Vector3(0,-1.21,0),Vector3(.92,.56,.78),PAPER,.09)
-			box(base,Vector3(0,-.73,0),Vector3(.72,.40,.65),SHELL,.055)
-			for x in [-.29,.29]: box(base,Vector3(x,-.61,.34),Vector3(.11,.23,.04),STEEL,.015)
-			ring=box(base,Vector3(0,-.478,.34),Vector3(.59,.025,.04),accent,.009)
-		2:
-			box(base,Vector3(0,-1.10,0),Vector3(1.13,.77,.71),PAPER,.035)
-			for x in [-.39,0.,.39]:
-				box(base,Vector3(x,-1.13,.37),Vector3(.27,.53,.035),SHELL,.022)
-				box(base,Vector3(x,-.95,.40),Vector3(.12,.025,.025),STEEL,.007)
-			box(base,Vector3(0,-.65,0),Vector3(1.25,.12,.79),STEEL,.04)
-			ring=box(base,Vector3(0,-.573,.40),Vector3(.84,.018,.02),accent,.006)
-		3:
-			box(base,Vector3(0,-1.43,0),Vector3(.52,.14,.52),STEEL,.035)
-			box(base,Vector3(0,-.89,0),Vector3(.18,.95,.18),PAPER,.035)
-			box(base,Vector3(0,-.40,0),Vector3(.45,.12,.42),PAPER,.035)
-			ring=box(base,Vector3(0,-.327,.20),Vector3(.32,.021,.022),accent,.008)
-		4:
-			for x in [-.43,.43]: box(base,Vector3(x,-1.16,0),Vector3(.11,.69,.59),STEEL,.025)
-			box(base,Vector3(0,-.77,0),Vector3(1.10,.10,.72),PAPER,.04)
-			box(base,Vector3(0,-.98,0),Vector3(.92,.28,.58),SHELL,.03)
-			ring=box(base,Vector3(0,-.70,.36),Vector3(.82,.022,.025),accent,.006)
-		5:
-			box(base,Vector3(0,-1.16,0),Vector3(1.10,.68,.94),PAPER,.075)
-			box(base,Vector3(0,-.68,0),Vector3(1.22,.25,1.04),STEEL,.055)
-			for x in [-.47,.47]: box(base,Vector3(x,-.25,-.15),Vector3(.09,.55,.09),SHELL,.018)
-			ring=box(base,Vector3(0,-.53,.50),Vector3(.96,.025,.035),accent,.007)
-	var console := Node3D.new()
-	base.add_child(console)
-	console.position = Vector3(0,-.606,.516)
-	console.rotation.x = -.35
-	box(console,Vector3.ZERO,Vector3(.99,.44,.17),PAPER,.07)
-	box(console,Vector3(0,0,.077),Vector3(.89,.35,.035),DARK,.035)
-	box(console,Vector3(0,0,.101),Vector3(.80,.285,.017),"dcebea",.025)
-	print_on(console,Vector3(0,.063,.117),NAMES[i],.065,"34464c")
-	var caption := print_on(console,Vector3(0,-.063,.118),"",.049,"167983")
-	if i!=3:
-		box(base,Vector3(0,-1.445,.377),Vector3(.48,.039,.036),"a9b5b4",.012)
-		for x in [-.15,-.05,.05,.15]:
-			box(base,Vector3(x,-1.445,.40),Vector3(.040,.012,.009),"65777a",.003)
-	var motor := Node3D.new()
-	base.add_child(motor)
-	motor.position.y = .155
-	var reflector = lamp(base,Vector3(0,.13,.24),"f5fbff",.17,1.43)
-	machines[i]={"caption":caption,"lit":ring,"rotor":motor,"lamp":reflector,"color":accent,"active":true,"base":base}
-	match i:
-		0:
-			core = motor
-			atom = ball(motor,Vector3.ZERO,.14,"#dbeaec")
-			var track := hoop(motor,0,.34,.009,accent)
-			track.rotation = Vector3(.73,0,.56)
-			ball(track,Vector3(.34,0,0),.035,"#dbeaec")
-			for j in 3:
-				var ring_layer:=hoop(motor,0.,.39+j*.048,.008,CYAN)
-				ring_layer.rotation=Vector3(.75+j*.49,.3+j*.9,.4+j*.48)
-				ball(ring_layer,Vector3(.39+j*.048,0,0),.028,"#e8ffff")
-				ring_layer.hide()
-				click_icons.append(ring_layer)
-		1:
-			box(motor,Vector3.ZERO,Vector3(.53,.67,.53),PAPER,.075)
-			box(motor,Vector3(0,.0,0),Vector3(.60,.105,.60),STEEL,.035)
-			box(motor,Vector3(0,.35,0),Vector3(.46,.065,.46),accent,.026)
-			for j in 5:
-				var tier:=Node3D.new()
-				motor.add_child(tier)
-				tier.position.y=-.24+j*.118
-				hoop(tier,0.,.303,.019,CYAN)
-				for k in 3:
-					var angle:=k*TAU/3.+j*.3
-					ball(tier,Vector3(cos(angle)*.329,0.,sin(angle)*.329),.022,"#e9ffff")
-				tier.hide()
-				auto_icons.append(tier)
-		2:
-			box(motor,Vector3(0,.01,0),Vector3(.85,.67,.40),STEEL,.045)
-			box(motor,Vector3(0,.01,.211),Vector3(.78,.60,.035),"526774",.024)
-			for index in 18:
-				var x:=float(index%6)*.112-.28
-				var y:=float(floori(index/6.))* .18-.17
-				box(motor,Vector3(x,y,.247),Vector3(.085,.135,.045),PAPER,.018)
-				factory_cells.append(ball(motor,Vector3(x,y,.28),.026,"#829399"))
-				factory_active.append(false)
-		3:
-			drum(motor,-.13,.205,.048,DARK)
-			drum(motor,-.076,.105,.08,"#8d2724")
-			drum(motor,-.006,.178,.065,"#d52e28")
-			drum(motor,.035,.16,.025,"#ff5140",.14)
-		4:
-			# Physical open book on the pedestal.
-			var covers:=Node3D.new()
-			motor.add_child(covers)
-			for side in [-1,1]:
-				var leaf:=Node3D.new()
-				covers.add_child(leaf)
-				leaf.position.x=side*.205
-				leaf.rotation.z=side*-.22
-				box(leaf,Vector3(0,0,0),Vector3(.425,.075,.53),"496970",.018)
-				box(leaf,Vector3(0,.044,0),Vector3(.398,.073,.50),"f2eee1",.016)
-				box(leaf,Vector3(0,.090,0),Vector3(.382,.010,.48),"faf7ee",.008)
-				for line in 4:
-					box(leaf,Vector3(.026,.098,-.14+line*.071),Vector3(.265,.003,.012),"839a9b",.003)
-			box(covers,Vector3(0,.045,0),Vector3(.035,.07,.53),"405e63",.006)
-
-		5:
-			hoop(base,-.25,.43,.018,STEEL)
-			motor.add_child(assembly)
+	machines[i]=works.build(i,base,"#d24c40" if i==3 else CYAN)
 
 func blueprint(parent:Node3D,center:Vector3,angle:float,title:String,kind:int)->Node3D:
 	var sheet:=Node3D.new()
@@ -398,17 +310,17 @@ func build_laboratory():
 	var base=pivot(self,ANGLES[6],LAB_RADIUS)
 	position_station(6,base)
 	# Worktop with steel legs and integral drawers, angled to face the pilot.
-	box(base,Vector3(0,-.76,.10),Vector3(1.48,.10,.73),PAPER,.035)
+	box(base,Vector3(0,-.76,.10),Vector3(1.48,.10,.73),"@chene",.035)
 	for x in [-.60,.60]:
-		box(base,Vector3(x,-1.16,.11),Vector3(.095,.75,.49),STEEL,.015)
-	box(base,Vector3(-.47,-1.02,.16),Vector3(.35,.39,.45),SHELL,.025)
+		box(base,Vector3(x,-1.16,.11),Vector3(.095,.75,.49),"@gres",.015)
+	box(base,Vector3(-.47,-1.02,.16),Vector3(.35,.39,.45),"@chene",.025)
 	for i in 2:
-		box(base,Vector3(-.47,-.91-i*.16,.396),Vector3(.30,.13,.026),PAPER,.012)
-		box(base,Vector3(-.47,-.91-i*.16,.42),Vector3(.12,.018,.02),STEEL,.004)
-	box(base,Vector3(0,-.21,-.12),Vector3(1.42,.82,.055),SHELL,.035)
-	box(base,Vector3(0,-.17,-.078),Vector3(1.30,.72,.035),"dce5e4",.017)
-	print_on(base,Vector3(0,.165,-.044),"LABORATOIRE",.065,"334b51")
-	var caption=print_on(base,Vector3(0,-.57,.12),"PLANS ET RECHERCHES",.033,"167983")
+		box(base,Vector3(-.47,-.91-i*.16,.396),Vector3(.30,.13,.026),"@noyer",.012)
+		box(base,Vector3(-.47,-.91-i*.16,.42),Vector3(.12,.018,.02),"@laiton",.004)
+	box(base,Vector3(0,-.15,-.12),Vector3(1.42,.96,.055),"@laiton",.035)
+	box(base,Vector3(0,-.13,-.078),Vector3(1.36,.90,.035),"@email",.017)
+	print_on(base,Vector3(0,.235,-.054),"LABORATOIRE",.062,"334b51")
+	var caption=print_on(base,Vector3(0,.168,-.054),"PLANS ET RECHERCHES",.036,"167983")
 	blueprint(base,Vector3(0,-.11,-.04),-.035,"PLANS",0)
 	blueprint(base,Vector3(-.43,-.13,-.04),.07,"PHYSIQUE",1)
 	# Loose sheets, a pen, and sealed sample vials on the actual worktop.
@@ -419,30 +331,30 @@ func build_laboratory():
 		box(base,Vector3(-.10,-.674,.12+i*.045),Vector3(.16,.002,.006),"8aa0a0",.001)
 	var pen=box(base,Vector3(.16,-.682,.22),Vector3(.025,.025,.23),"526774",.008)
 	pen.rotation.y=.35
-	for i in 2:
-		var vial=drum(base,-.62,.035,.15,"#c6e2df")
-		vial.position.x=.60-i*.09
-		vial.position.z=-.10
-		var cap=drum(base,-.53,.038,.03,STEEL)
-		cap.position.x=vial.position.x
-		cap.position.z=vial.position.z
+	for i in 3:
+		var at:=Vector3(.17-i*.085,-.622,-.05)
+		var sample:Dictionary=works.vessel(base,at,.030,.15,0,false,1.5)
+		works.pour(sample,.72-i*.14,.35,.6,Color(["ff9a4a","9a7df0","57cfd0"][i]))
+		var cap=drum(base,at.y+.085,.033,.026,"@laiton")
+		cap.position.x=at.x
+		cap.position.z=at.z
 	# Microscope: a real articulated optical instrument and its specimen slide.
 	var scope=Node3D.new()
 	base.add_child(scope)
 	scope.position=Vector3(.43,-.68,.22)
-	box(scope,Vector3(0,.02,0),Vector3(.32,.055,.34),"aebec1",.025)
-	box(scope,Vector3(.07,.20,-.06),Vector3(.10,.33,.13),STEEL,.02)
-	var tube=drum(scope,.35,.052,.23,"435a60")
+	box(scope,Vector3(0,.02,0),Vector3(.32,.055,.34),"@fonte",.025)
+	box(scope,Vector3(.07,.20,-.06),Vector3(.10,.33,.13),"@laiton",.02)
+	var tube=drum(scope,.35,.052,.23,"@laiton")
 	tube.rotation.x=.38
-	ball(scope,Vector3(0,.24,.055),.047,"#a2d4d8")
-	box(scope,Vector3(0,.12,.02),Vector3(.20,.025,.17),DARK,.01)
+	ball(scope,Vector3(0,.235,.052),.036,"@laiton")
+	box(scope,Vector3(0,.12,.02),Vector3(.20,.025,.17),"@fonte",.01)
 	lab_glass=box(scope,Vector3(0,.14,.035),Vector3(.15,.009,.08),"#83c8c8",.003)
-	print_on(base,Vector3(.46,-.45,.29),"ÉCHANTILLONS",.032,"34464c")
+	print_on(base,Vector3(.43,-.76,.472),"ÉCHANTILLONS",.034,"f4e6cd")
 	# Small articulated lamp, switchable independently of the cockpit lights.
-	box(base,Vector3(-.65,-.676,.29),Vector3(.14,.035,.15),"435a60",.018)
+	box(base,Vector3(-.65,-.676,.29),Vector3(.14,.035,.15),"@fonte",.018)
 	lab_switch=box(base,Vector3(-.65,-.65,.29),Vector3(.055,.014,.055),"#8ad7d8",.006)
-	box(base,Vector3(-.70,-.34,.19),Vector3(.035,.66,.035),STEEL,.008)
-	box(base,Vector3(-.62,.02,.19),Vector3(.18,.045,.045),STEEL,.008)
+	box(base,Vector3(-.70,-.34,.19),Vector3(.035,.66,.035),"@laiton",.008)
+	box(base,Vector3(-.62,.02,.19),Vector3(.18,.045,.045),"@laiton",.008)
 	var light_shape=box(base,Vector3(-.55,.06,.19),Vector3(.23,.06,.12),"#e2ffff",.02)
 	lab_lamp=lamp(base,Vector3(-.55,-.03,.20),"fffae5",.34,1.35)
 	var rotor=Node3D.new()
@@ -471,6 +383,12 @@ func lab_hit(ray:Vector3)->int:
 	if absf(near.x)<.73 and near.y>=-.86 and near.y<-.42: return 6
 	return -1
 
+func shown_within(node:Node3D,base:Node3D)->bool:
+	while node!=base:
+		if not node.visible: return false
+		node=node.get_parent()
+	return true
+
 func animate_station(id:int):
 	var base:Node3D=machines[id].base
 	if station_animations.has(id):
@@ -479,7 +397,7 @@ func animate_station(id:int):
 		base.show()
 	var copy:=Node3D.new()
 	for child in base.find_children("*","MeshInstance3D",true,false):
-		if not child.visible or assembly.is_ancestor_of(child) or child.mesh==null: continue
+		if child.has_meta("matter") or not shown_within(child,base) or assembly.is_ancestor_of(child) or child.mesh==null: continue
 		var part_copy:=MeshInstance3D.new()
 		part_copy.mesh=child.mesh
 		var original:Material=ghost_originals.get(child.get_instance_id(),child.material_override)
@@ -533,6 +451,7 @@ func update_unlocks(state):
 		var ghost:bool=known and not state.built.has(pair[1])
 		if station_ghosts.get(id,null)!=ghost:
 			station_ghosts[id]=ghost
+			for swarm in base.find_children("*","MultiMeshInstance3D",true,false): swarm.visible=not ghost
 			for child in base.find_children("*","MeshInstance3D",true,false):
 				var node_id:int=child.get_instance_id()
 				if ghost:
@@ -548,34 +467,32 @@ func update_research_icons(click_rank:int,auto_rank:int):
 	for i in auto_icons.size(): auto_icons[i].visible=i<auto_rank
 
 func build_auto_ports():
-	for i in rocks.AUTO_PORT_COUNT:
-		var mount:=Node3D.new()
-		add_child(mount)
-		mount.position=rocks.port_position(i)-rocks.port_direction(i)*.19
-		mount.quaternion=Quaternion(Vector3.UP,rocks.port_direction(i))
-		hoop(mount,-.04,.135,.020,STEEL)
-		hoop(mount,.035,.114,.017,PAPER)
-		auto_port_lights.append(hoop(mount,.07,.084,.012,"#427a81"))
-		mount.hide()
-		auto_mounts.append(mount)
+	add_child(nozzles)
+	nozzles.build(self)
+	nozzles.hide()
+	rocks.nozzles=nozzles
 
-func update_factories(ranks:Array,enabled:Array):
+func update_factories(ranks:Array,_enabled:Array):
 	var installed:=false
 	for rank in ranks:
 		if rank>0: installed=true
-	for mount in auto_mounts: mount.visible=installed
-	for i in factory_cells.size():
-		factory_active[i]=enabled[i]
-		var color:=CYAN if enabled[i] else (GOLD if ranks[i]>0 else "#829399")
-		factory_cells[i].material_override=material(color)
+	nozzles.visible=installed
 
+const IN_SIGHT:=12
+var salvo:Array=[] # Dernier envoi manuel, à montrer au joueur.
 func launch_body(kind:int,sound_enabled:bool,quantity:String="1")->Dictionary:
 	var plan:=rocks.named_salvo(kind,quantity)
 	var delay:=launcher.delay_for_next_batch()
 	var interval:=clampf(5.5/maxf(1.,plan.size()-1.),.065,launcher.SHOT_INTERVAL)
 	var entries:Array=[]
+	var middle:Vector3=launcher.MUZZLE.lerp(rocks.transfer_position(),.10)-player_position
 	for i in plan.size():
+		# Les premiers objets d'un envoi arrivent devant le joueur ; les autres
+		# se répartissent tout autour de l'Arche.
+		rocks.gaze=Vector3(middle.x,0.,middle.z).normalized() if i<IN_SIGHT else Vector3.ZERO
 		entries.append(rocks.launch(kind,true,plan[i],delay+i*interval))
+	rocks.gaze=Vector3.ZERO
+	salvo=entries
 	launcher.fire_salvo(entries,sound_enabled)
 	return entries[0]
 
@@ -589,20 +506,92 @@ func update_fabrication(kind:int,remaining:float,total:float,dt:float):
 	if observing: cabin_layer(assembly)
 
 func update_camera():
-	camera.position=Vector3.ZERO if observing else player_position
+	var stance:=player_position+Vector3.UP*(lift-landing)
+	camera.position=Vector3.ZERO if observing else stance.lerp(seat+Vector3.UP*SEAT_EYE,smoothstep(0.,1.,seat_blend))
 	rocks.viewer_offset=camera.position
 	camera.rotation_degrees = Vector3(pitch,-yaw,0)
+	# Une onde gravitationnelle berce l'Arche.
+	if tremor>0. and not observing: camera.rotation_degrees+=Vector3(sin(clock*7.3),cos(clock*5.9)*.8,sin(clock*4.7)*1.5)*tremor*.42
 
-func walk(input:Vector2,dt:float):
+func walk(input:Vector2,dt:float,sprint:=false):
 	if observing or input.is_zero_approx(): return
+	stand_up()
 	var heading:=Basis(Vector3.UP,-deg_to_rad(yaw))
-	var movement:=heading*Vector3(input.x,0.,input.y).limit_length(1.)*2.15*dt
+	var movement:=heading*Vector3(input.x,0.,input.y).limit_length(1.)*pace*dt
+	walked=true
+	sprinting=sprint
 	transit.clear()
 	travel_station=-1
-	var next:=player_position+movement
-	if can_stand(next): player_position=next
+	player_position=slide(player_position+movement)
 	target=null
 	update_camera()
+
+# Contre une limite, on glisse le long au lieu de s'arrêter net.
+func slide(next:Vector3)->Vector3:
+	if can_stand(next): return next
+	var best:=player_position
+	var choices:=[Vector3(next.x,0,clampf(next.z,-.89,.89)),Vector3(player_position.x,0,next.z)]
+	for center in [POLE_HOME,POLE_INDUSTRY]: choices.append(center+(next-center).limit_length(WALK_RADIUS-.001))
+	for point in choices:
+		if can_stand(point) and point.distance_to(next)<best.distance_to(next): best=point
+	return best
+
+# ---- Banquettes ----
+
+# Banquette la plus proche : angle sur l'assise, ou INF si aucune n'est à portée.
+func bench_angle(point:Vector3,reach:float)->float:
+	var center:=POLE_HOME if point.x<0. else POLE_INDUSTRY
+	var offset:=point-center
+	var angle:=rad_to_deg(atan2(offset.x,-offset.z))
+	var on_bench:=center+Vector3(sin(deg_to_rad(clampf(angle,-20.,20.))),0,-cos(deg_to_rad(clampf(angle,-20.,20.))))*SEAT_RADIUS
+	return clampf(angle,-19.,19.) if Vector2(point.x-on_bench.x,point.z-on_bench.z).length()<=reach else INF
+
+func sit(angle:float,industry:bool):
+	if observing or seated: return
+	var center:=POLE_INDUSTRY if industry else POLE_HOME
+	var way:=Vector3(sin(deg_to_rad(angle)),0,-cos(deg_to_rad(angle)))
+	seated=true
+	seat=center+way*SEAT_RADIUS
+	player_position=center+way*(WALK_RADIUS-.05)
+	transit.clear()
+	travel_station=-1
+	aim(angle,1.)
+
+func stand_up():
+	if not seated: return
+	seated=false
+	target=null
+	target_pitch=-7.
+
+func jump()->bool:
+	if seated:
+		stand_up()
+		return false
+	if observing or airborne: return false
+	airborne=true
+	lift_speed=JUMP_SPEED
+	return true
+
+func advance_body(dt:float):
+	if observing:
+		airborne=false
+		lift=0.
+		landing=0.
+		lift_speed=0.
+	seat_blend=move_toward(seat_blend,1. if seated else 0.,dt*2.1)
+	pace=move_toward(pace,SPRINT_SPEED if walked and sprinting else WALK_SPEED,dt*9.)
+	if not walked: sprinting=false
+	walked=false
+	landing=move_toward(landing,0.,dt*.28)
+	if not airborne: return
+	lift+=lift_speed*dt-.5*GRAVITY*dt*dt
+	lift_speed-=GRAVITY*dt
+	if lift<=0.:
+		# Une légère flexion amortit la réception.
+		lift=0.
+		lift_speed=0.
+		airborne=false
+		landing=.045
 
 func can_stand(point:Vector3)->bool:
 	if point.distance_to(POLE_HOME)<=WALK_RADIUS: return true
@@ -617,8 +606,9 @@ func travel_to(id:int):
 	var center:=station_pole(id)
 	var destination:Vector3=center
 	if id!=3:
-		destination=center+(machines[id].base.position-center).normalized()*1.25
+		destination=center+(machines[id].base.position-center).normalized()*(1.05 if id==6 else .10 if id==5 else .50)
 	else: destination=Vector3(0,0,.65)
+	stand_up()
 	transit.clear()
 	var current_center:=POLE_HOME if player_position.x<0 else POLE_INDUSTRY
 	if current_center!=center or player_position.distance_to(center)>WALK_RADIUS:
@@ -664,13 +654,52 @@ func station_heading(id:int)->float:
 	var direction:Vector3=machines[id].base.position-player_position
 	return rad_to_deg(atan2(direction.x,-direction.z))
 
+func aim(heading:float,tilt:=-7.):
+	target=heading
+	target_pitch=tilt
+
+# Tourne la tête vers un astre, sans perdre la cabine de vue.
+func look_at_sky(direction:Vector3):
+	if direction.is_zero_approx(): return
+	aim(rad_to_deg(atan2(direction.x,-direction.z)),clampf(rad_to_deg(asin(clampf(direction.normalized().y,-1.,1.))),-24.,24.))
+
+# Le regard, dans cette direction, traverse-t-il une vitre de l'Arche ?
+func through_glass(direction:Vector3)->bool:
+	if observing: return true
+	var eye:=camera.position
+	var center:=POLE_HOME if eye.x<0. else POLE_INDUSTRY
+	var from:=Vector2(eye.x-center.x,eye.z)
+	var radius:float=shell.WALL[3].x
+	var flat:=Vector2(direction.x,direction.z)
+	var a:=flat.length_squared()
+	if a<.0001 or from.length()>radius-.05: return false
+	var b:=from.dot(flat)
+	var travel:=(-b+sqrt(b*b-a*(from.length_squared()-radius*radius)))/a
+	var height:=eye.y+direction.y*travel
+	if height<shell.GLASS_LOW+.03 or height>shell.GLASS_HIGH-.03: return false
+	var at:=from+flat*travel
+	# Côté corridor, la collerette remplace les vitres.
+	return at.x*signf(center.x)>0. or absf(at.y)>1.62
+
 func face_station(id:int):
-	target=station_heading(id)
+	aim(station_heading(id))
 
 func face_launch():
 	# Entre la bouche du canon et le point de transfert : tout le tir reste à l'écran.
 	var direction:Vector3=launcher.MUZZLE.lerp(rocks.transfer_position(),.10)-player_position
-	target=rad_to_deg(atan2(direction.x,-direction.z))
+	aim(rad_to_deg(atan2(direction.x,-direction.z)))
+
+# Rencontre du regard avec le plan horizontal de l'assise.
+func seat_hit(origin:Vector3,ray:Vector3)->Vector3:
+	if ray.y>-.00001: return Vector3.INF
+	return origin+ray*((shell.BENCH_TOP-origin.y)/ray.y)
+
+func bench_under(point:Vector2)->Array:
+	var xy := (point-Vector2(720,440))*tan(deg_to_rad(camera.fov*.5))/440.
+	var at:=seat_hit(camera.position,camera.basis*Vector3(xy.x,-xy.y,-1.))
+	if at==Vector3.INF: return []
+	var angle:=bench_angle(at,.30)
+	return [] if angle==INF else [angle,at.x>0.]
 
 func hit(point:Vector2) -> int:
 	# Projection through a fixed logical canvas. Intersect each console's local volume.
@@ -691,6 +720,9 @@ func hit(point:Vector2) -> int:
 			if distance<best_distance:
 				best_distance=distance
 				best_id=i
+	if best_id<0 and not seated:
+		var at:=seat_hit(camera.position,ray)
+		if at!=Vector3.INF and at.distance_to(camera.position)<3.8 and bench_angle(at,.30)!=INF and (at.x<0. or industry_open): return BENCH
 	return best_id
 
 func cinema(t:float):
@@ -717,19 +749,27 @@ func explode():
 	face_station(-1)
 
 func _process(dt):
+	var burst:float=rocks.stellar_show.light_energy
+	event_light.visible=burst>.02
+	if event_light.visible:
+		event_light.light_energy=burst*2.2
+		event_light.look_at_from_position(Vector3.ZERO,-rocks.stellar_show.light_direction,Vector3.UP if absf(rocks.stellar_show.light_direction.y)<.95 else Vector3.RIGHT)
+	tremor=maxf(0.,tremor-dt*.09)
 	advance_transit(dt)
+	advance_body(dt)
 	advance_station_animations(dt)
 	clock += dt
 	var fabrication_in_view := assembly.kind>=0 and absf(wrapf(yaw-station_heading(5),-180.,180.))<20.
 	var field_of_view := 51.5 if fabrication_in_view else 66.
+	if pace>WALK_SPEED+.1 and not fabrication_in_view: field_of_view=66.+5.*(pace-WALK_SPEED)/(SPRINT_SPEED-WALK_SPEED)
 	if observing: field_of_view=rad_to_deg(2.*atan(tan(deg_to_rad(33.))/observation_zoom))
 	camera.fov=lerpf(camera.fov,field_of_view,1.-exp(-dt*5.))
 	if target!=null:
 		var diff := wrapf(float(target)-yaw,-180.,180.)
 		var factor := 1.-exp(-dt*9.)
 		yaw = wrapf(yaw+diff*factor,-180.,180.)
-		pitch = lerpf(pitch,-7.,factor)
-		if absf(diff)<.03 and absf(pitch+7.)<.03: target = null
+		pitch = lerpf(pitch,target_pitch,factor)
+		if absf(diff)<.03 and absf(pitch-target_pitch)<.03: target = null
 		update_camera()
 	update_camera()
 	if not observing and not launcher.current.is_empty():
@@ -750,18 +790,11 @@ func _process(dt):
 		var energy := 1. if m.active else .21
 		if i in [0,5]:
 			m.rotor.rotate_y(dt*energy*(.31 if i!=0 else .7))
-			m.rotor.position.y = .155+sin(clock*1.6+i)*.027
-		else:
-			m.rotor.position.y = {1:-.21,2:-.23,3:-.19,4:-.64}[i]
+			m.rotor.position.y = (.03 if i==5 else 0.)+sin(clock*1.6+i)*(.027 if i==5 else .012)
 		if not station_ghosts.get(i,false): m.lit.material_override = material("#ffffff" if focus==i else (m.color if m.active else STEEL))
 		m.lamp.light_energy = (.13+.04*sin(clock*2.7))*energy+(.16 if i==focus else .0)
-	for i in auto_port_lights.size():
-		var intensity:float=rocks.port_activity[i]
-		auto_port_lights[i].material_override=material("#e2ffff" if intensity>.28 else CYAN if intensity>0. else "#427a81")
-		auto_port_lights[i].scale=Vector3.ONE*(1.+intensity*.15)
-	for i in factory_cells.size():
-		var energy:=1.+.22*sin(clock*5.+i*.65) if factory_active[i] else 1.
-		factory_cells[i].scale=Vector3.ONE*energy
+	nozzles.step(dt,camera.position)
+	works.step(dt)
 	pulse = maxf(0,pulse-dt*3.)
 	core.scale = Vector3.ONE*(1.+pulse*.12)
 	atom.scale = Vector3.ONE*(.93+.055*sin(clock*3.)+pulse*.26)

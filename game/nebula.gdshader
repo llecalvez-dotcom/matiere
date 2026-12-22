@@ -65,5 +65,5 @@ void fragment(){
 	float alpha=clamp(max(max(light.r,light.g),light.b)*1.35,0.,1.);
 	if(alpha<.004) discard;
 	ALBEDO=light/max(alpha,.02)+vec3(.10,.34,.36)*edge_glow;
-	ALPHA=alpha;
+	ALPHA=alpha*attention();
 }

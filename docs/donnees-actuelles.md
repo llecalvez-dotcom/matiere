@@ -1,4 +1,4 @@
-# Données de campagne 0.19 — référence de lecture
+# Données de campagne 0.20 — référence de lecture
 
 Tableaux extraits des constantes GDScript. Après toute modification d'équilibrage, le code demeure la référence. Les quotas sont des objectifs du jeu et des extrapolations cosmologiques ; ils ne constituent pas un recensement scientifique exact.
 
@@ -25,6 +25,10 @@ Tableaux extraits des constantes GDScript. Après toute modification d'équilibr
 | 16 | Galaxie | 2000000000000 | 28 | 2 | 1e+25 | 690 | 3 |
 | 17 | Amas de galaxies | 10^9 | 31 | 2 | 1e+28 | 810 | 3 |
 
+Fabrication manuelle : lots de 1, 3, 10, 50 ou maximum. Un lot fixe exige toute la matière nécessaire ; il ne se réduit que s'il reste moins d'objets à produire. Le maximum vaut 10^(niveau − 1), avec un minimum de 50 ; les automates gardent la limite sans ce minimum.
+
+Depuis la barre du bas : débris, astéroïde, comète et satellite seulement, par 1 ou 3 (`POCKET_KINDS`, `POCKET_LOTS`), aux mêmes coûts et durées qu'à la Fonderie. « Vider le filtre » donne 5 secondes de production, au plus une fois par minute (`PURGE_SECONDS`, `PURGE_DELAY`), soit au mieux 8 % de collecte en plus.
+
 La durée réelle utilise en plus les niveaux supplémentaires, le facteur de lot, le facteur global 0,45 et les rangs de prestige. Les plans et constructions au laboratoire/Fonderie restent des prérequis supplémentaires. Chaque famille vaut 10^ID unités pondérées par lancement. Voir `economy.construction_duration`, `available` et `main.laboratory_options`.
 
 ## Énigmes effectivement implémentées
@@ -50,4 +54,95 @@ La durée réelle utilise en plus les niveaux supplémentaires, le facteur de lo
 | 16 | Décalage spectral | 28 | +8 | +0 |
 | 17 | Cartographie cosmique | 32 | +0 | +50 |
 
-Le niveau minimal n'est qu'une condition d'éligibilité. La première énigme est imposée, les autres attendent le calendrier d'invitations (480 s puis 900 s). Solutions, énoncés, limites et indices se trouvent dans `game/research.gd`. Les 72 expériences du catalogue de conception historique sont dans `design/puzzles.json`.
+Les 64 suivantes (`game/experiments.gd`) se jouent à la souris. Leur ordre d'arrivée suit le niveau.
+
+| ID | Expérience | Façon de jouer | Niveau minimal | Clic de base | Collecte (%) |
+|---:|---|---|---:|---:|---:|
+| 18 | Trois familles minérales | Relier | 4 | +0 | +2 |
+| 19 | La glace qui s’échappe | Ranger | 4 | +1 | +0 |
+| 20 | Tri par densité | Composer | 5 | +0 | +2 |
+| 21 | Le chemin de minerai | Tracer un réseau | 5 | +0 | +2 |
+| 22 | Recycler sans gaspiller | Trier | 5 | +1 | +0 |
+| 23 | Crêtes et courants | Choisir | 6 | +0 | +2 |
+| 24 | Le transport minéral | Tracer un réseau | 7 | +0 | +2 |
+| 25 | Extraction sous budget | Composer | 7 | +2 | +0 |
+| 26 | La plus dense | Choisir | 8 | +0 | +2 |
+| 27 | Une lune en mouvement | Choisir | 8 | +0 | +2 |
+| 28 | Loi du carré inverse | Régler | 9 | +2 | +0 |
+| 29 | Le bon équilibre orbital | Choisir | 9 | +0 | +2 |
+| 30 | Quatre tours | Régler | 9 | +0 | +2 |
+| 31 | Transit d’une planète | Choisir | 10 | +2 | +0 |
+| 32 | Système stable de démonstration | Relier | 11 | +0 | +2 |
+| 33 | Résonance 2:1 | Régler | 11 | +0 | +2 |
+| 34 | Couleur et température | Relier | 12 | +3 | +0 |
+| 35 | Fusion du Soleil | Choisir | 12 | +0 | +3 |
+| 36 | Spectre d’hydrogène | Choisir | 13 | +0 | +3 |
+| 37 | Le réseau des panneaux | Trier | 13 | +3 | +0 |
+| 38 | En équilibre | Choisir | 13 | +0 | +3 |
+| 39 | Cycle du Soleil | Relier | 14 | +0 | +3 |
+| 40 | Le système double | Régler | 15 | +3 | +0 |
+| 41 | Énergie distribuée | Trier | 15 | +0 | +3 |
+| 42 | La naine blanche | Choisir | 16 | +0 | +3 |
+| 43 | Une impulsion régulière | Choisir | 16 | +3 | +0 |
+| 44 | Résidus d’étoiles | Relier | 17 | +0 | +3 |
+| 45 | Le disque chauffé | Ranger | 17 | +0 | +3 |
+| 46 | La masse qui manque | Régler | 17 | +3 | +0 |
+| 47 | Le pulsar double | Régler | 18 | +0 | +3 |
+| 48 | Aucun déficit d’énergie | Composer | 19 | +0 | +3 |
+| 49 | Le noyau invisible | Relier | 19 | +4 | +0 |
+| 50 | La naissance d’une étoile | Ranger | 20 | +0 | +3 |
+| 51 | Absorption ou émission | Choisir | 20 | +0 | +3 |
+| 52 | Réservoirs de gaz | Composer | 21 | +4 | +0 |
+| 53 | Filaments de transit | Tracer un réseau | 21 | +0 | +3 |
+| 54 | Empreinte moléculaire | Composer | 21 | +0 | +3 |
+| 55 | Formation d’un amas | Ranger | 22 | +4 | +0 |
+| 56 | Recycler les couches perdues | Composer | 23 | +0 | +3 |
+| 57 | Spectre décalé | Régler | 23 | +0 | +3 |
+| 58 | Le centre de masse | Régler | 24 | +5 | +0 |
+| 59 | Types de galaxies | Relier | 24 | +0 | +4 |
+| 60 | Luminosité apparente | Choisir | 25 | +0 | +4 |
+| 61 | L’atelier à quatre branches | Trier | 25 | +5 | +0 |
+| 62 | Masse totale d’un disque | Régler | 25 | +0 | +4 |
+| 63 | Courbe de rotation | Régler | 26 | +0 | +4 |
+| 64 | Assembler la spirale | Trier | 27 | +5 | +0 |
+| 65 | Observer une galaxie | Composer | 27 | +0 | +4 |
+| 66 | Les masses du groupe | Choisir | 28 | +0 | +4 |
+| 67 | Les voisins les plus visibles | Ranger | 28 | +5 | +0 |
+| 68 | Cartographie d’un filament | Tracer un réseau | 29 | +0 | +4 |
+| 69 | Décalages des galaxies | Régler | 29 | +0 | +4 |
+| 70 | Le réseau d’amas | Trier | 29 | +5 | +0 |
+| 71 | Lentille gravitationnelle | Relier | 30 | +0 | +4 |
+| 72 | Réseau des superstructures | Composer | 31 | +0 | +4 |
+| 73 | Reconstituer la toile | Tracer un réseau | 31 | +6 | +0 |
+| 74 | Matière ordinaire répartie | Régler | 32 | +0 | +4 |
+| 75 | Lire la puissance de dix | Ranger | 32 | +0 | +4 |
+| 76 | Construire sans double comptage | Régler | 33 | +6 | +0 |
+| 77 | Le temps de la lumière | Ranger | 33 | +0 | +4 |
+| 78 | Expansion simplifiée | Régler | 33 | +0 | +4 |
+| 79 | La dernière récolte | Trier | 34 | +6 | +0 |
+| 80 | Le dernier registre | Régler | 34 | +0 | +4 |
+| 81 | Le modèle de l’univers | Composer | 34 | +0 | +4 |
+
+Le niveau minimal n'est qu'une condition d'éligibilité. La première énigme est imposée, les autres attendent le calendrier d'invitations (480 s puis 900 s). Les 18 premières sont dans `game/research.gd`, les autres dans `game/experiments.gd`. Le catalogue historique est dans `design/puzzles.json`.
+
+## Maturité et fins de vie
+
+| Règle | Valeur | Constante |
+|---|---|---|
+| Maturité de l'univers | × 1,08 par point de Big Bang en attente au-delà de 20 | `MATURITY`, `MATURE_FROM` (`economy.gd`) |
+| Supernova | 5 s de production, au plus une fois par minute | `process_stellar_events` (`main.gd`) |
+| Rencontre étudiée | 12 s de production, 25 au minimum ; une toutes les 130 à 230 s | `REWARD`, `WAIT` (`passages.gd`) |
+| Page du carnet de bord | 6 à 40 s de production, 20 au minimum ; 90 s avant la suivante | `TYPES`, `PAUSE` (`missions.gd`) |
+| Première fin de vie de chaque sorte | 20 s de production et une page d'Atlas | `reveal` (`main.gd`) |
+
+## Durées simulées
+
+| Big Bang | Profil | Durée |
+|---:|---|---:|
+| 8 | Typique (1 clic/s, un quart du temps perdu) | 32 h |
+| 8 | Assidu (3 clics/s) | 25 h |
+| 8 | Manuel, sans automates ni améliorations de clic | 42 h |
+| 4 | Typique | 41 h |
+| 0 | Typique | 114 h |
+
+Obtenues avec `tests/pacing_full.gd`, qui compte 8 % de production en plus pour le carnet et les rencontres (15 % pour le profil assidu). Le joueur simulé ne se trompe pas : une vraie partie sera plus longue.

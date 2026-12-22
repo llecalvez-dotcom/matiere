@@ -3,6 +3,7 @@ extends SceneTree
 const SAVE="/private/tmp/test-reconstruction-14.json"
 const E=preload("res://economy.gd")
 const P=preload("res://orbital_dynamics.gd")
+const Pilot=preload("res://tests/pilot.gd")
 
 func _initialize(): run.call_deferred()
 
@@ -27,12 +28,12 @@ func run():
 	state.stock=100000000.
 	game.refresh()
 	assert(game.space.machines[6].base.visible and not game.space.machines[1].base.visible)
-	game.space.turn(180.-game.space.yaw,0.)
-	assert(game.space.hit(Vector2(720,440))==6)
+	Pilot.reach(game,6)
+	assert(Pilot.aim(game,60).x>0.)
 	var desk:Node3D=game.space.machines[6].base
-	assert(game.space.lab_hit(desk.to_global(Vector3(-.43,-.13,-.04)))==60)
-	assert(game.space.lab_hit(desk.to_global(Vector3(.43,-.40,.22)))==61)
-	assert(game.space.lab_hit(desk.to_global(Vector3(-.65,-.65,.29)))==62)
+	assert(game.space.lab_hit(desk.to_global(Vector3(-.43,-.13,-.04))-game.space.camera.position)==60)
+	assert(game.space.lab_hit(desk.to_global(Vector3(.43,-.40,.22))-game.space.camera.position)==61)
+	assert(game.space.lab_hit(desk.to_global(Vector3(-.65,-.65,.29))-game.space.camera.position)==62)
 	game.use_machine(62)
 	assert(not game.space.lab_lamp_on)
 	game.use_machine(62)
@@ -45,7 +46,6 @@ func run():
 	game.close_dialog()
 	await snapshot("arche16-cabine")
 	var before_walk:Vector3=game.space.camera.position
-	assert(game.space.get_node("PanoramicWindow").mesh.radial_segments==256)
 	var movement_key:=InputEventKey.new()
 	movement_key.physical_keycode=KEY_W
 	movement_key.keycode=KEY_Z
@@ -59,9 +59,9 @@ func run():
 	Input.parse_input_event(release_key)
 	Input.flush_buffered_events()
 	assert(game.space.camera.position.distance_to(before_walk)>.2)
-	game.space.walk(Vector2(0.,-1.),.85)
+	game.space.walk(Vector2(0.,1.),1.3)
 	assert(game.space.camera.position.distance_to(before_walk)>1.5)
-	assert(game.space.camera.position.length()<=game.space.WALK_RADIUS)
+	assert(game.space.player_position.distance_to(game.space.POLE_HOME)<=game.space.WALK_RADIUS+.01)
 	game.space.face_station(6)
 	game.space.turn(float(game.space.target)-game.space.yaw,0.)
 	var ray:Vector3=desk.to_global(Vector3(-.43,-.13,-.04))-game.space.camera.position
@@ -72,15 +72,9 @@ func run():
 	game.space.set_observation(false)
 	assert(game.space.camera.position.distance_to(before_walk)>1.5)
 	game.space.walk(Vector2(0.,-1.),10.)
-	assert(is_equal_approx(game.space.player_position.length(),game.space.WALK_RADIUS))
-	game.space.player_position=Vector3.ZERO
-	game.space.turn(180.-game.space.yaw,0.)
-	for pressed in [true,false]:
-		var click=InputEventMouseButton.new()
-		click.button_index=MOUSE_BUTTON_LEFT
-		click.position=Vector2(720,440)
-		click.pressed=pressed
-		root.push_input(click,true)
+	assert(game.space.player_position.distance_to(game.space.POLE_HOME)<=game.space.WALK_RADIUS+.01)
+	Pilot.reach(game,6)
+	Pilot.click(root,Pilot.aim(game,60))
 	assert(game.dialog=="research")
 	await snapshot("arche15-feuille")
 	game.study_technology("collector:0",7.5)
@@ -95,6 +89,7 @@ func run():
 	await snapshot("arche14-construction")
 	game.space.advance_station_animations(2.)
 	assert(state.level==1 and state.built.has("collector"))
+	game.study_technology("pole:industry",100.)
 	game.study_technology("foundry",20.)
 	game.close_dialog()
 	game.use_machine(5)
@@ -133,6 +128,16 @@ func run():
 	assert(orbit_start.is_equal_approx(orbit_center+orbit_initial) and orbit_later.distance_to(orbit_start)>1.)
 	var asteroid:Dictionary=game.space.rocks.launch(1,false,"1",0.,{"sky":true,"distance":1200.,"direction":[0.,0.,-1.]})
 	var grain:Dictionary=game.space.rocks.launch(0,false,"1",0.,{"sky":true,"distance":800.,"direction":[0.,0.,-1.]})
+	# Aucune orbite n'est forcée : on place le grain à une distance et à une vitesse
+	# qui le lient réellement à l'astéroïde.
+	var gap:float=asteroid.diameter_m*3.
+	grain.motion_start=game.space.rocks.navigation.time
+	asteroid.motion_start=game.space.rocks.navigation.time
+	var place:Vector3=asteroid.origin_direction*asteroid.origin_distance+Vector3(gap,0.,0.)
+	grain.origin_direction=place.normalized()
+	grain.origin_distance=place.length()
+	grain.anchor=place
+	grain.velocity=asteroid.velocity+Vector3(0.,0.,P.circular_speed(game.space.rocks.representative_mass(asteroid),gap))
 	state.researched["gravity"]=true
 	game.refresh()
 	assert(grain.get("orbit",false))

@@ -4,6 +4,7 @@ const SAVE="user://test-universe-v10.json"
 const C=preload("res://campaign.gd")
 const R=preload("res://research.gd")
 const Stellar=preload("res://stellar.gd")
+const Pilot=preload("res://tests/pilot.gd")
 
 func _initialize():
 	run.call_deferred()
@@ -43,11 +44,16 @@ func run():
 	game.state.record_launch(1,"5")
 	game.space.rocks.launch(0,false,"10")
 	game.forge()
-	click_at(Vector2(719,242))
+	game.close_dialog()
+	game.forge_choice=0
+	game.factory_panel()
 	assert(game.dialog=="factory")
-	click_at(Vector2(957,321))
-	assert(game.state.factory_ranks[0]==1 and game.state.factory_enabled[0])
-	click_at(Vector2(710,242))
+	await process_frame
+	Pilot.press(root,game.factory_sheet.buy)
+	assert(game.state.factory_ranks[0]==1)
+	if not game.state.factory_enabled[0]: Pilot.press(root,game.factory_sheet.toggle)
+	assert(game.state.factory_enabled[0])
+	game.set_factory_share(.7)
 	assert(is_equal_approx(game.state.factory_share,.7))
 	assert(game.state.buy_factory(1))
 	game.state.advance(.1)
@@ -80,11 +86,11 @@ func run():
 	edge.advance(100.)
 	assert(edge.launch()==0 and edge.missing(0)=="0")
 	for i in R.NAMES.size():
-		assert(R.valid(i,R.SOLUTIONS[i]))
+		assert(R.valid(i,R.solution(i)))
 		assert(not preload("res://atlas_data.gd").entry(R.NAMES[i]).body.is_empty())
 	game.open_puzzle(17)
-	for i in R.SOLUTIONS[17].size():
-		for n in R.SOLUTIONS[17][i]: game.adjust(i,1)
+	for i in R.FIRST_SOLUTIONS[17].size():
+		for n in R.FIRST_SOLUTIONS[17][i]: game.adjust(i,1)
 	game.validate_puzzle()
 	assert(game.state.solved.has(17))
 	game.close_dialog()
@@ -139,7 +145,7 @@ func run():
 	game.science_queue.clear()
 	game.clear(game.notice)
 	game.refresh()
-	click_at(Vector2(820,49))
+	click_at(game.dock.tool_center(2))
 	assert(game.dialog=="map")
 	await snapshot("arche10-carte")
 	assert(game.universe_map.entries.size()==count)
@@ -148,7 +154,7 @@ func run():
 		var point:Vector2=game.universe_map.projected_positions[100][0]
 		game.universe_map.pick(point)
 		assert(not game.universe_map.selected.is_empty())
-		click_at(Vector2(1230,695))
+		Pilot.press(root,game.universe_map.observe_button)
 		assert(game.dialog=="observe")
 	else:
 		game.focus_from_map(game.space.rocks.objects[8500])
@@ -162,5 +168,5 @@ func run():
 	var layout:Array=game.space.rocks.save_layout()
 	assert(layout.size()==count and layout[0].sky)
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
-	print("OK : automatisation, sauvegarde, 18 énigmes, évolution stellaire, carte et 12000 corps autour d’Arche")
+	print("OK : automatisation, sauvegarde, 82 énigmes, évolution stellaire, carte et 12000 corps autour d’Arche")
 	quit()

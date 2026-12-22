@@ -7,6 +7,7 @@ var pitch:=0.22
 var distance:=1.75
 var rotating_cloud:Node3D
 var expansion:=false
+var blast:MeshInstance3D
 var elapsed:=0.
 var black_hole_material:ShaderMaterial
 var galaxy_preview:Node3D
@@ -34,6 +35,14 @@ func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 		return
 	if stellar.is_star(kind) and phase==3:
 		model=rocks.create_model(visual_kind,false,true,slot)
+	elif kind==10 and phase==2:
+		model=rocks.create_model(visual_kind_after(stellar,slot),false,true,slot)
+		model.scale=Vector3.ONE*.10
+		blast=MeshInstance3D.new()
+		blast.mesh=QuadMesh.new()
+		blast.custom_aabb=AABB(-Vector3.ONE,Vector3.ONE*2.)
+		blast.material_override=rocks.shaded(preload("stellar_shell.gdshader"),{"style":1,"seed":fmod(slot*1.618,6.2)})
+		view.add_child(blast)
 	elif stellar.is_star(kind) and phase==2:
 		model=rocks.create_model(14,false,true,slot)
 		rotating_cloud=model
@@ -63,6 +72,9 @@ func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 		rocks.set_stellar_parameter(model,"phase",float(phase))
 	aim()
 
+func visual_kind_after(stellar,slot:int)->int:
+	return stellar.remnant_kind(10,slot)
+
 func build_black_hole():
 	# The ray-traced preview runs at a smaller render target for responsive orbiting.
 	stretch_shrink=2
@@ -75,6 +87,12 @@ func build_black_hole():
 	view.add_child(image)
 
 func _process(dt):
+	if is_instance_valid(blast):
+		elapsed+=dt
+		var growth:=1.-exp(-elapsed/3.5)
+		blast.scale=Vector3.ONE*lerpf(.12,1.5,growth)
+		blast.material_override.set_shader_parameter("progress",growth*.8)
+		blast.material_override.set_shader_parameter("opacity",.8+exp(-elapsed/2.))
 	if is_instance_valid(rotating_cloud):
 		elapsed+=dt
 		rotating_cloud.rotate_y(dt*.13)

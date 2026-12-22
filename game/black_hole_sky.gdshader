@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
 uniform float assembly_reveal=1.;
 uniform float assembly_center=0.;
+global uniform float celestial_focus;
+uniform float family=-1.;
 varying vec3 local_view;
 varying vec3 local_right;
 varying vec3 local_up;
@@ -28,5 +30,5 @@ void fragment(){
 	vec4 result=trace_hole(origin,ray);
 	if(result.a<.004) discard;
 	ALBEDO=result.rgb/max(.03,result.a);
-	ALPHA=result.a;
+	ALPHA=result.a*((celestial_focus<-.5||family<-.5||abs(family-celestial_focus)<.5)?1.:.13);
 }

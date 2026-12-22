@@ -12,7 +12,7 @@ godot --editor --path game
 
 Utiliser le nom ou le chemin complet de l'exécutable Godot selon le système. Sur Mac, le chemin dans l'application est généralement `Godot.app/Contents/MacOS/Godot`. Dans le workspace Codex d'origine, il se trouvait dans `../engine/Godot.app/Contents/MacOS/Godot` relativement à la racine du dépôt. Le projet reste autonome sans ce dossier. F5 ou `godot --path game` lance le jeu.
 
-Commandes en jeu : ZQSD/WASD pour marcher, souris/flèches pour tourner, Tab pour machine suivante, B pour baie, O pour observatoire, M pour carte, L pour registre, Échap pour les réglages/fermer, E pour exploration 3D. Le mode accéléré ×30 dans les réglages sert aux essais.
+Commandes en jeu : ZQSD/WASD pour marcher, Maj pour courir, Espace pour sauter, souris/flèches pour tourner, Tab pour machine suivante, B pour baie, O pour observatoire, M pour carte, L pour registre, Échap pour les réglages/fermer, E pour exploration 3D. Le mode accéléré ×30 dans les réglages sert aux essais.
 
 ## Batterie de vérification
 
@@ -30,17 +30,31 @@ Vérifier le texte final, les assertions et les erreurs GDScript du journal, pas
 |---|---|
 | `two_poles.gd` | Ouverture du corridor, machine fantôme, accès rapide sans achat distant, gravité non forcée et comète mobile |
 | `gravity_field.gd` | Champ gravitationnel, comparaison Barnes–Hut/calcul direct |
+| `experiments.gd` | Les 82 expériences : solutions, optimums, gestes à la souris, gains, invitations (`-- --photos <dossier> [codes…]` pour les images) |
+| `stellar_life.gd` | Géantes, nébuleuse, supernova, résidus, plafonds et annonces (`-- --photos <dossier>`) |
+| `finale.gd` | Film de fin, bilan, crédits et réglages (`-- --photos <dossier>`) |
+| `finished_sky.gd` | Fond du ciel : croissance pendant la partie, ciel achevé inchangé après le film, reprise, recherche, aucun objet compté |
+| `encounters.gd` | Rencontres (trajectoires hors de la coque, récompense unique), carnet de bord, clic sur les galaxies, buses et vrais modèles |
+| `end_universe.gd` | Place le joueur dans l'Arche, univers achevé, à partir d'une copie de sa sauvegarde (`-- --photos <dossier>` pour les images) |
+| `finale_preview.gd` | Joue le film de fin en entier, avec la musique, sur une partie fictive |
+| `saved_settings.gd` | Volume doux et éclairs adoucis repris au lancement suivant |
+| `save_recovery.gd` | Sauvegarde abîmée et copie de secours |
 | `reconstruction.gd` | Plans, ateliers, automation, inertie, prestige et sauvegarde |
 | `playthrough.gd` | Prologue, atome, interactions, énigmes, lancements, renaissance, victoire |
 | `universe.gd` | Population, automates, carte, résidus et reconstruction |
 | `navigation.gd` | Mouvement, parallaxe, flux automatiques, indépendance du canon |
 | `observatory.gd` | Zoom, sélection, échelle apparente, séparation |
 | `planetary_systems.gd` | Relations, orbites hiérarchiques, stabilité et restauration ; vérifier la compatibilité avec la décision 0.18 |
-| `pacing_full.gd` | Estimation du temps à partir de l'économie Godot, parcours simulé |
+| `pacing_full.gd` | Durée simulée selon le nombre de Big Bang et le profil de joueur ; échoue si l'objectif de 30 à 50 h n'est plus tenu |
 | `celestial_models.gd` | Dimensions, variété et stabilité des 18 familles, assemblage, tir, lumière et reprise |
 | `hull_joints.gd` | Coque sans fuite porte ouverte ou fermée, passage dégagé, verre seul devant les baies |
+| `movement.gd` | Marche, sprint, saut, glissement contre les bords, limites et position enregistrée |
+| `quick_bar.gd` | Barre du bas, limites des actions à distance, filtre, suivi, recherche d'une famille, envoi placé dans la vue, banquettes |
+| `interface_gallery.gd` | Planches de tous les écrans sur une partie fictive (`-- <dossier> [écran…]`, rendu réel) |
+| `fabrication_lots.gd` | Quantités 1, 3, 10, 50 et maximum : coût, quota restant, écran et tir de chaque objet |
+| `machine_states.gd` | Rang, niveau de matière, vitrines, fantômes et réservoirs selon l'état ; machines cliquables depuis l'accès rapide |
 | `celestial_gallery.gd`, `sky_gallery.gd`, `ship_gallery.gd` | Planches d'images dans un dossier absolu donné après `--` ; à lancer graphiquement |
-| `interior.gd` | Navigation/interactions cabine ; potentiellement historique |
+| `interior.gd` | Navigation et interactions dans la cabine |
 | `migrate_layout.gd` | Migration d'un fichier donné en argument après `--` |
 | `assembly_preview.gd`, `launch_preview.gd`, `atlas_preview.gd`, `cosmic_preview.gd`, `motion_preview.gd` | Captures/contrôles visuels, à lancer graphiquement |
 | `navigation_stress.gd` | FPS en charge à partir d'une copie d'un fichier de sauvegarde |
@@ -61,19 +75,21 @@ godot --path game --script res://tests/navigation_stress.gd -- "/chemin/vers/cop
 
 Le test copie son entrée et annonce les positions, FPS, orbites, sources et interactions. Comparer les résultats sur le même matériel, les mêmes données et réglages. Ne pas prendre les mesures headless pour des FPS graphiques.
 
+`pilot.gd` contient les gestes communs aux tests. Ne pas lancer deux fois le même test en même temps : il utilise un seul fichier de sauvegarde.
+
 ## Export macOS
 
 Le preset est dans `game/export_presets.cfg`. Vérifier nom, identifiant, version et chemin avant de livrer. Le précédent export était une application universelle signée localement.
 
 ```sh
 mkdir -p "$(pwd)/dist"
-godot --headless --path game --export-release macOS "$(pwd)/dist/Matiere-Arche-19.app"
-codesign --verify --deep --strict --verbose=2 dist/Matiere-Arche-19.app
-dist/Matiere-Arche-19.app/Contents/MacOS/Matiere-Arche-19 --quit-after 150
-open dist/Matiere-Arche-19.app
+godot --headless --path game --export-release macOS "$(pwd)/dist/Matiere.app"
+codesign --verify --deep --strict --verbose=2 dist/Matiere.app
+dist/Matiere.app/Contents/MacOS/Matiere --quit-after 150
+open dist/Matiere.app
 ```
 
-La signature ad hoc prouve l'intégrité locale. Les processus de signature/notarisation et d'intégration Steam pour une distribution commerciale doivent être finalisés. Le preset Windows et le pipeline Steam devront également être préparés/validés avant publication.
+La signature ad hoc prouve l'intégrité locale. Les processus de signature/notarisation et d'intégration Steam pour une distribution commerciale doivent être finalisés. Le préréglage Windows existe ; voir [steam.md](steam.md) pour ce qui reste à faire.
 
 ## Livraison des versions
 

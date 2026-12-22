@@ -94,7 +94,7 @@ func skin(rows:Array,closed:bool,color:String,parent:Node3D)->MeshInstance3D:
 			for v in corners: surface.add_vertex(v)
 	surface.generate_normals()
 	var node:MeshInstance3D=space.part(parent,surface.commit(),Vector3.ZERO,color)
-	node.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+	if node.material_override is BaseMaterial3D: node.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
 	return node
 
 # Profil balayé autour de la section du tube, à abscisse constante.
@@ -162,11 +162,14 @@ func pole(parent:Node3D,side:float):
 	var root:=Node3D.new()
 	parent.add_child(root)
 	root.position.x=side*POLE_X
-	space.drum(root,-1.62,3.05,.22,"e7eae6")
-	space.drum(root,1.9,3.05,.18,space.PAPER)
+	space.drum(root,-1.62,3.05,.22,"@sol0" if side<0. else "@sol1")
+	space.drum(root,1.9,3.05,.18,"@voute")
 	band(root,side,WALL.slice(0,4),space.PAPER)
 	band(root,side,WALL.slice(4),space.PAPER)
-	band(root,side,[Vector2(3.198,-1.30),Vector2(3.206,-1.25)],"c58b4f")
+	# Lisse de chêne entre deux filets de laiton, au-dessus de la plinthe.
+	band(root,side,[Vector2(3.150,-1.385),Vector2(3.196,-1.270),Vector2(3.205,-1.200)],"@lisse")
+	rail(root,side,-1.387,3.146,.009,"@laiton")
+	rail(root,side,-1.196,3.205,.009,"@laiton")
 	glazing(root,side)
 	# Feuillures arrondies qui reçoivent la tranche des vitres.
 	rail(root,side,-1.10,3.215,.034,space.DARK)
@@ -177,9 +180,8 @@ func pole(parent:Node3D,side:float):
 	rail(root,side,1.69,2.77,.035,space.DARK)
 	rail(root,side,1.66,2.75,.026,"#d3f0ed")
 	rail(root,side,-1.50,2.965,.030,space.DARK)
-	rail(root,side,-1.508,2.55,.012,"#9abdbb",.5)
-	rail(root,side,-1.508,1.78,.013,"c3cdca",.5)
 	space.drum(root,1.78,1.20,.09,space.SHELL)
+	space.hoop(root,1.735,1.20,.020,"@laiton")
 	space.hoop(root,1.72,1.12,.025,space.DARK)
 	space.hoop(root,1.70,.96,.012,"#d3f0ed")
 	for j in 12:
@@ -189,20 +191,137 @@ func pole(parent:Node3D,side:float):
 		root.add_child(utility)
 		utility.rotation.y=angle
 		utility.position=Vector3(sin(angle)*2.97,-1.29,cos(angle)*2.97)
-		space.box(utility,Vector3.ZERO,Vector3(.68,.27,.12),space.SHELL,.045)
-		space.box(utility,Vector3(0,0,-.071),Vector3(.46,.13,.025),space.DARK,.018)
+		space.box(utility,Vector3.ZERO,Vector3(.62,.21,.10),space.PAPER,.045)
+		space.box(utility,Vector3(0,0,-.071),Vector3(.46,.11,.025),space.DARK,.018)
 		for vent in 5:
-			space.box(utility,Vector3((vent-2)*.08,0,-.09),Vector3(.025,.079,.014),space.STEEL,.006)
-	for j in 8:
-		var angle:=TAU*j/8.
-		var panel_root:=Node3D.new()
-		root.add_child(panel_root)
-		panel_root.rotation.y=angle
-		panel_root.position=Vector3(sin(angle)*2.12,-1.502,cos(angle)*2.12)
-		space.box(panel_root,Vector3.ZERO,Vector3(.34,.012,.16),"c8d1cf",.009)
-		for k in 3: space.box(panel_root,Vector3(-.09+k*.09,.009,0),Vector3(.025,.008,.075),"83989a",.003)
+			space.box(utility,Vector3((vent-2)*.08,0,-.09),Vector3(.020,.075,.014),"@laiton",.006)
+	furnish(root,side)
 	space.lamp(root,Vector3(0,1.38,0),"e9ffff",.72,5.)
 	space.lamp(root,Vector3(-1.5,.7,-1.2),"fff9ee",.18,3.6)
+
+# ---- Mobilier ----
+
+# Angle mesuré depuis la baie avant ; les zones devant les machines restent libres.
+func furnish(root:Node3D,side:float):
+	bench(root,-BENCH_ANGLE,BENCH_ANGLE)
+	for angle in [-side*90.-39.,-side*90.+39.]: planter(root,angle,int(angle)+400)
+
+func arc_sweep(root:Node3D,from:float,to:float,profile:Array,color:String):
+	var rows:Array=[]
+	for p in profile:
+		var row:=PackedVector3Array()
+		for i in 41:
+			var angle:=deg_to_rad(lerpf(from,to,i/40.))
+			row.append(Vector3(sin(angle)*p.x,p.y,-cos(angle)*p.x))
+		rows.append(row)
+	skin(rows,false,color,root)
+	# Joues : ferment les deux bouts du profil.
+	for angle in [deg_to_rad(from),deg_to_rad(to)]:
+		var cap:Array=[]
+		var center:=Vector2.ZERO
+		for p in profile: center+=p/float(profile.size())
+		for shrink in [1.,0.]:
+			var row:=PackedVector3Array()
+			for p in profile:
+				var at:Vector2=center.lerp(p,shrink)
+				row.append(Vector3(sin(angle)*at.x,at.y,-cos(angle)*at.x))
+			cap.append(row)
+		skin(cap,true,color,root)
+
+# Banquette face à la baie, à 75 cm des vitres : on peut passer derrière du
+# regard et s'y asseoir (voir space.sit). Elle reste sous l'horizon.
+const BENCH_IN:=1.98
+const BENCH_OUT:=2.42
+const BENCH_ANGLE:=22.
+const BENCH_TOP:=-1.09
+func bench(root:Node3D,from:float,to:float):
+	var top:=BENCH_TOP
+	# Deux pieds pleins laissent voir le sol dessous.
+	for share in [.16,.84]:
+		var middle:=lerpf(from,to,share)
+		arc_sweep(root,middle-2.6,middle+2.6,[Vector2(2.08,-1.51),Vector2(2.08,top-.11),Vector2(2.32,top-.11),Vector2(2.32,-1.51)],"@gres")
+	arc_sweep(root,from+2.,to-2.,[Vector2(2.10,-1.40),Vector2(2.10,-1.375),Vector2(2.30,-1.375),Vector2(2.30,-1.40),Vector2(2.10,-1.40)],"@laiton")
+	arc_sweep(root,from,to,[Vector2(BENCH_IN,top-.11),Vector2(BENCH_IN-.012,top-.095),Vector2(BENCH_IN,top-.07),Vector2(BENCH_OUT,top-.07),Vector2(BENCH_OUT+.012,top-.095),Vector2(BENCH_OUT,top-.11),Vector2(BENCH_IN,top-.11)],"@lisse")
+	for k in 3:
+		var a:=lerpf(from+.8,to-.8,k/3.)+.4
+		var b:=lerpf(from+.8,to-.8,(k+1)/3.)-.4
+		arc_sweep(root,a,b,[Vector2(BENCH_IN+.02,top-.07),Vector2(BENCH_IN+.008,top-.045),Vector2(BENCH_IN+.022,top-.012),Vector2(BENCH_IN+.06,top),Vector2(BENCH_OUT-.06,top),Vector2(BENCH_OUT-.022,top-.012),Vector2(BENCH_OUT-.008,top-.045),Vector2(BENCH_OUT-.02,top-.07)],"@coussin")
+
+func planter(root:Node3D,angle:float,seed_value:int):
+	arc_sweep(root,angle-6.5,angle+6.5,[Vector2(2.66,-1.51),Vector2(2.64,-1.30),Vector2(2.63,-1.225),Vector2(2.65,-1.215),Vector2(2.675,-1.225),Vector2(2.68,-1.265),Vector2(2.95,-1.265),Vector2(2.955,-1.225),Vector2(2.98,-1.215),Vector2(2.99,-1.51)],"@gres")
+	arc_sweep(root,angle-6.6,angle+6.6,[Vector2(2.645,-1.40),Vector2(2.632,-1.395),Vector2(2.632,-1.380),Vector2(2.645,-1.375)],"@laiton")
+	arc_sweep(root,angle-6.3,angle+6.3,[Vector2(2.67,-1.245),Vector2(2.97,-1.245)],"3a2c22")
+	var random:=RandomNumberGenerator.new()
+	random.seed=seed_value
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for plant in 5:
+		var turn:=deg_to_rad(angle-5.+plant*2.5)
+		var foot:=Vector3(sin(turn),0,-cos(turn))*random.randf_range(2.75,2.88)+Vector3.UP*-1.25
+		var tint:=Color("4f8a4a").lerp(Color("8fb35a"),random.randf()).lerp(Color("2f6f5e"),random.randf()*.6)
+		var tall:=random.randf_range(.26,.44)
+		var leaves:=random.randi_range(11,15)
+		for leaf in leaves:
+			var heading:=TAU*leaf/leaves+random.randf_range(-.3,.3)
+			var out:=Vector3(cos(heading),0,sin(heading))
+			# Côté vitre, les feuilles se redressent pour rester dans la cabine.
+			var spread:=random.randf_range(.16,.34)*(.30 if out.dot(foot*Vector3(1,0,1))>0. else 1.)
+			var height:=tall*random.randf_range(.65,1.)
+			var across:=Vector3(-out.z,0,out.x)
+			var width:=random.randf_range(.016,.026)
+			var phase:=random.randf()
+			var steps:=7
+			for i in steps:
+				for at in [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]:
+					var u:=float(i+at[0])/steps
+					var half:=width*pow(sin(PI*minf(.97,.12+u*.86)),.7)
+					var spine:=foot+out*spread*pow(u,1.5)+Vector3.UP*height*(u*1.55-.75*u*u*u)
+					surface.set_color(tint)
+					surface.set_uv(Vector2(at[1],u))
+					surface.set_uv2(Vector2(phase,0.))
+					surface.add_vertex(spine+across*half*(at[1]*2.-1.))
+	surface.generate_normals()
+	var node:=MeshInstance3D.new()
+	node.name="Foliage"
+	node.mesh=surface.commit()
+	node.material_override=ShaderMaterial.new()
+	node.material_override.shader=preload("leaf.gdshader")
+	root.add_child(node)
+
+# ---- Frise des rencontres ----
+
+# Au-dessus de la grande baie : un médaillon par famille, éclairé dès que le
+# joueur a étudié un astre de passage.
+var badges:Array=[]
+func show_collection(book:Dictionary,portraits:Node,fresh:bool):
+	if badges.is_empty():
+		var quad:=QuadMesh.new()
+		quad.size=Vector2.ONE*.205
+		for kind in 18:
+			var angle:=deg_to_rad((kind-8.5)*5.9)
+			var node:=MeshInstance3D.new()
+			node.name="Badge%d" % kind
+			node.layers=2 # Intérieur : le télescope ne le voit pas.
+			node.mesh=quad
+			node.material_override=ShaderMaterial.new()
+			node.material_override.shader=preload("badge.gdshader")
+			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(node)
+			node.position=Vector3(-POLE_X+sin(angle)*3.165,1.385,-cos(angle)*3.165)
+			node.rotation=Vector3(.20,-angle,0)
+			badges.append({"node":node,"lit":false})
+	for kind in 18:
+		var badge:Dictionary=badges[kind]
+		if badge.lit or not book.has(str(kind)): continue
+		badge.lit=true
+		var skin:ShaderMaterial=badge.node.material_override
+		skin.set_shader_parameter("portrait",portraits.image(kind))
+		if fresh:
+			var tween:Tween=badge.node.create_tween()
+			tween.set_parallel()
+			tween.tween_method(func(v): skin.set_shader_parameter("lit",v),0.,1.,1.2)
+			tween.tween_method(func(v): skin.set_shader_parameter("shine",v),1.,0.,2.6)
+		else: skin.set_shader_parameter("lit",1.)
 
 # ---- Vitres bombées ----
 
@@ -282,7 +401,7 @@ func lock_ring(side:float):
 		latch.position=Vector3(side*(LOCK_X+.004),item[0].x+item[1].x*.004,item[0].y+item[1].y*.004)
 		latch.rotation.x=atan2(item[1].y,item[1].x)
 		space.box(latch,Vector3.ZERO,Vector3(.10,.070,.17),space.STEEL,.016)
-		space.box(latch,Vector3(0,-.036,0),Vector3(.052,.014,.10),"c58b4f",.006)
+		space.box(latch,Vector3(0,-.036,0),Vector3(.052,.014,.10),"@laiton",.006)
 
 # ---- Corridor ----
 
@@ -308,15 +427,15 @@ func corridor():
 	tube.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
 	for side in [-1.,1.]: porthole(side)
 	# Plancher technique et lumières rasantes, limités à la partie rigide.
-	space.box(self,Vector3(0,FLOOR_Y+.004,0),Vector3(1.24,.012,1.34),"c8d1cf",.006)
-	for z in [-.45,-.15,.15,.45]: space.box(self,Vector3(0,FLOOR_Y+.011,z),Vector3(1.10,.008,.020),"9fb0b1",.003)
+	space.box(self,Vector3(0,FLOOR_Y+.004,0),Vector3(1.24,.012,1.34),"@gres",.006)
+	for z in [-.45,-.15,.15,.45]: space.box(self,Vector3(0,FLOOR_Y+.011,z),Vector3(1.24,.006,.010),"@laiton",.002)
 	for z in [-1.,1.]:
-		space.box(self,Vector3(0,-1.41,z*.955),Vector3(1.28,.13,.10),space.DARK,.03)
+		space.box(self,Vector3(0,-1.41,z*.955),Vector3(1.28,.13,.10),"@email",.03)
 		space.box(self,Vector3(0,-1.35,z*.915),Vector3(1.16,.020,.030),"#83b7b7",.008)
 		space.box(self,Vector3(0,1.435,z*.60),Vector3(1.24,.036,.085),"#d7f0ed",.015)
 	for side in [-1.,1.]:
-		space.box(self,Vector3(side*.60,1.39,0),Vector3(.07,.16,.98),space.DARK,.03)
-		var sign:Label3D=space.print_on(self,Vector3(side*.60-side*.039,1.39,0),"INDUSTRIE" if side>0. else "RECHERCHE",.070,"e6f4f3")
+		space.box(self,Vector3(side*.60,1.39,0),Vector3(.07,.16,.98),"@noyer",.03)
+		var sign:Label3D=space.print_on(self,Vector3(side*.60-side*.039,1.39,0),"INDUSTRIE" if side>0. else "RECHERCHE",.070,"fff6df")
 		sign.rotation.y=-side*PI*.5
 	space.lamp(self,Vector3(0,1.25,0),"e8ffff",.62,3.5)
 
@@ -388,11 +507,11 @@ func build_gate():
 	plate(.26,LOCK_X-.075,space.DARK)
 	plate(.285,LOCK_X-.095,space.SHELL)
 	var face:=LOCK_X-.10
-	space.box(gate,Vector3(face,.42,0),Vector3(.02,.24,1.05),"c58b4f",.012)
+	space.box(gate,Vector3(face,.42,0),Vector3(.02,.24,1.05),"@noyer",.012)
 	# Les deux vantaux se séparent au milieu, de part et d'autre de la signalétique.
 	space.box(gate,Vector3(face+.008,-.62,0),Vector3(.012,1.24,.016),space.DARK,.004)
 	space.box(gate,Vector3(face+.008,.85,0),Vector3(.012,.60,.016),space.DARK,.004)
-	space.box(gate,Vector3(face,-.62,0),Vector3(.05,.055,.62),space.STEEL,.020)
+	space.box(gate,Vector3(face,-.62,0),Vector3(.05,.055,.62),"@laiton",.020)
 	for z in [-.27,.27]: space.box(gate,Vector3(face+.01,-.62,z),Vector3(.07,.12,.07),space.DARK,.018)
-	space.print_on(gate,Vector3(face-.014,.43,0),"PÔLE INDUSTRIEL",.075,"ffffff").rotation.y=-PI*.5
+	space.print_on(gate,Vector3(face-.014,.43,0),"PÔLE INDUSTRIEL",.075,"fff6df").rotation.y=-PI*.5
 	space.print_on(gate,Vector3(face-.014,.15,0),"ACCÈS VERROUILLÉ",.045,"53656a").rotation.y=-PI*.5

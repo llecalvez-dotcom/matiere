@@ -7,14 +7,26 @@ const RATES = C.RATE
 const BODIES = C.NAMES
 const COSTS = C.COST
 const DURATIONS = C.TIME
-const KNOWLEDGE = [1,1,2,2,2,3,3,4,4,5,5,6,6,7,7,8,8,10]
 const PATH = "user://arche-19.json"
-const CLICK_REWARDS = [0,1,0,2,0,3,0,0,4,0,5,0,6,0,7,0,8,0]
-const AUTO_REWARDS = [5,0,15,0,15,0,25,30,0,25,0,30,0,35,0,40,0,50]
+const Experiments = preload("experiments.gd")
+# Dix-huit premières expériences, puis les suivantes (experiments.gd).
+static var KNOWLEDGE:Array = [1,1,2,2,2,3,3,4,4,5,5,6,6,7,7,8,8,10]+Experiments.knowledge()
+static var CLICK_REWARDS:Array = [0,1,0,2,0,3,0,0,4,0,5,0,6,0,7,0,8,0]+Experiments.click_rewards()
+static var AUTO_REWARDS:Array = [5,0,15,0,15,0,25,30,0,25,0,30,0,35,0,40,0,50]+Experiments.auto_rewards()
 const FIRST_INVITATION = 480.0
 const INVITATION_INTERVAL = 900.0
 
 const AUTO_REQUIRED=[10,5,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]
+# Manual fabrication choices; the final 0 means the largest possible order.
+const LOTS=[1,3,10,50,0]
+# Petites actions possibles à distance, depuis la barre du bas. Tout le reste
+# (gros lots, grands corps, constructions, plans, Big Bang) se fait sur place.
+const POCKET_KINDS:=4 # Débris, astéroïdes, comètes et satellites naturels.
+const POCKET_LOTS=[1,3]
+const PURGE_DELAY:=60.
+const PURGE_SECONDS:=5. # Un filtre vidé rend cinq secondes de production.
+var purge_wait:=0.
+var comfort:Dictionary={} # Feuille suivie et alertes choisies par le joueur.
 const PRESTIGE_NAMES=["Collecte", "Clics", "Fabrication", "Automates", "Recherche"]
 var prestige_ranks=[0,0,0,0,0]
 var prestige_earned:=0
@@ -118,8 +130,22 @@ func multiplier() -> float:
 func power() -> float:
 	return 1.0 + 0.05 * refining
 
+# Maturité : un univers qu'on laisse grandir sans Big Bang concentre de plus en
+# plus de matière. C'est ce qui rend la victoire possible sans renaissance ; un
+# joueur qui déclenche ses Big Bang tôt n'en profite presque pas.
+const MATURITY:=1.08   # par point de Big Bang laissé en attente
+const MATURE_FROM:=20 # au-delà de ce nombre de points
+var maturity_key:=""
+var maturity_now:=1.
+func maturity()->float:
+	var key:=cycle_value+"/"+str(bangs)
+	if key!=maturity_key:
+		maturity_key=key
+		maturity_now=pow(MATURITY,maxi(0,gain()-MATURE_FROM))
+	return maturity_now
+
 func rate() -> float:
-	var base: float = RATES[level] * multiplier() * bonus() * 5.0 * pow(1.04,click_rank) * pow(1.05,prestige_ranks[0]) * (1.+.05*milestones.size())
+	var base: float = RATES[level] * multiplier() * maturity() * bonus() * 5.0 * pow(1.04,click_rank) * pow(1.05,prestige_ranks[0]) * (1.+.05*milestones.size())
 	var income := 0.0
 	var yields := [2.,250.,1500.,1e5,2e7,1e8,2e8,0.,0.,0.,0.,0.,0.,0.,1e11,0.,0.,0.]
 	for i in bodies.size(): income += float(bodies[i])*yields[i]*power()
@@ -203,7 +229,9 @@ func available(i:int,budget_override:float=-1.) -> String:
 	if not C.less(held,left): return "0"
 	left=C.plus(left,held,-1)
 	# Bound each parallel order by the current factory and the remaining target.
+	# Hand-made orders always allow 50 objects; larger ones follow the collector.
 	var capacity := "1"+"0".repeat(level-1)
+	if budget_override<0. and C.less(capacity,str(LOTS[-2])): capacity=str(LOTS[-2])
 	var limit := left if C.less(left,capacity) else capacity
 	if funds>=float(limit)*COSTS[i]: return limit
 	var budget:float = floor(funds/COSTS[i])
@@ -214,11 +242,25 @@ func available(i:int,budget_override:float=-1.) -> String:
 	var rounded := str(floori(budget/pow(10.,power)))+"0".repeat(power)
 	return limit if C.less(limit,rounded) else rounded
 
-func build(index:int, bulk:=false) -> bool:
+# Objects in a manual order: 0 asks for as many as possible. A fixed lot is never
+# silently reduced, except when fewer objects remain to complete the family.
+func lot_size(i:int,wanted:int)->String:
+	var most:=available(i)
+	if wanted<=0 or most=="0": return most
+	var asked:=lot_request(i,wanted)
+	return "0" if C.less(most,asked) else asked
+
+func lot_request(i:int,wanted:int)->String:
+	var left:=missing(i)
+	var held:=reserved(i)
+	left=C.plus(left,held,-1) if C.less(held,left) else "0"
+	return left if C.less(left,str(wanted)) else str(wanted)
+
+func build(index:int, lot:=1) -> bool:
 	if index<0 or index>=BODIES.size() or construction!=-1: return false
-	var qty := available(index)
+	var qty := lot_size(index,lot)
 	if qty=="0": return false
-	batch = qty if bulk else "1"
+	batch = qty
 	stock = maxf(0,stock-float(batch)*COSTS[index])
 	factory_wallet=minf(factory_wallet,stock)
 	construction = index
@@ -226,7 +268,31 @@ func build(index:int, bulk:=false) -> bool:
 	construction_total = remaining
 	return true
 
+func pocket_can(i:int,lot:int)->bool:
+	return i>=0 and i<POCKET_KINDS and POCKET_LOTS.has(lot) and built.has("foundry") and i<=foundry_rank and construction==-1 and lot_size(i,lot)!="0"
+
+func pocket_build(i:int,lot:int)->bool:
+	return pocket_can(i,lot) and build(i,lot)
+
+# Seule une petite commande peut aussi être lancée depuis la barre.
+func pocket_order()->bool:
+	return construction>=0 and construction<POCKET_KINDS and not C.less(str(POCKET_LOTS[-1]),batch)
+
+func purge()->float:
+	if level==0 or purge_wait>0.: return 0.
+	var amount:=rate()*PURGE_SECONDS
+	earn(amount)
+	purge_wait=PURGE_DELAY
+	return amount
+
+# Valeur de cycle à atteindre pour gagner un point de plus au Big Bang.
+func next_point()->String:
+	var at:=threshold()
+	while not C.less(cycle_value,at): at=C.plus(at,at)
+	return at
+
 func advance(dt: float):
+	purge_wait=maxf(0.,purge_wait-dt)
 	earn(rate()*dt*speed())
 	if construction >= 0:
 		remaining = maxf(0, remaining-dt)
@@ -373,6 +439,8 @@ func reset_cycle() -> bool:
 	factory_wallet=0.
 	visual_layout=[]
 	navigation_state={}
+	comfort.erase("goal")
+	comfort.erase("sky_turn")
 	cycle_count = "0"
 	cycle_value = "0"
 	clicks.clear()
@@ -381,7 +449,7 @@ func reset_cycle() -> bool:
 
 func snapshot_save()->Dictionary:
 	var state:={}
-	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet","prestige_ranks","prestige_earned","big_bang_discovered","researched","built","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry","milestones","milestone_events"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet","prestige_ranks","prestige_earned","big_bang_discovered","researched","built","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry","milestones","milestone_events","comfort"]:
 		var value=get(key)
 		if key!="visual_layout" and (value is Array or value is Dictionary): value=value.duplicate(true)
 		state[key]=value
@@ -431,7 +499,22 @@ func persist_snapshot(snapshot:Dictionary,path:String)->bool:
 func save_game(path:=PATH)->bool:
 	return persist_snapshot(snapshot_save(),path)
 
+# Une sauvegarde illisible est mise de côté, et la copie prise au dernier
+# chargement réussi la remplace.
+const BACKUP:=".secours"
+const DAMAGED:=".abimee"
+var recovered:="" # "", "secours" ou "perdue"
+var keep_backup:=false # Les tests n'en laissent pas derrière eux.
+
+static func read_save(path:String):
+	if not FileAccess.file_exists(path): return null
+	var parser:=JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(path))!=OK: return null
+	var data=parser.data
+	return data if data is Dictionary and data.has("last_save") and data.has("bodies") else null
+
 func load_game(path := PATH):
+	var wanted:=path
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
 		for previous in ["user://arche-18.json","user://arche-17.json","user://arche-16.json","user://arche-15.json","user://arche-14.json","user://arche-13.json","user://arche-12.json","user://arche-11.json","user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
@@ -439,8 +522,13 @@ func load_game(path := PATH):
 				path=previous
 				break
 	if not FileAccess.file_exists(path): return
-	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not state is Dictionary or not state.has("last_save"): return
+	var state = read_save(path)
+	if state==null:
+		DirAccess.copy_absolute(path,path+DAMAGED)
+		state=read_save(path+BACKUP)
+		recovered="perdue" if state==null else "secours"
+		if state==null: return
+	elif path==wanted and (path==PATH or keep_backup): DirAccess.copy_absolute(path,path+BACKUP)
 	arrived = state.get("arrived",false)
 	graphics_detail=state.get("graphics_detail",false)
 	construction_total = float(state.get("construction_total",state.get("remaining",0.0)))
@@ -459,6 +547,7 @@ func load_game(path := PATH):
 	visual_layout=state.get("visual_layout",null)
 	if state.get("layout_format",0)==2 and visual_layout is Array: visual_layout=decode_layout(visual_layout)
 	navigation_state=state.get("navigation_state",{})
+	if state.get("comfort") is Dictionary: comfort=state.comfort
 	factory_ranks=state.get("factory_ranks",factory_ranks)
 	factory_enabled=state.get("factory_enabled",factory_enabled)
 	factory_orders=state.get("factory_orders",factory_orders)

@@ -55,5 +55,5 @@ void fragment(){
 		vec3 gas=mix(vec3(.10,.045,.035),vec3(.62,.16,.05),pow(ridged(p*2.6+vec3(0.,t*2.,seed),4),1.5));
 		color=mix(gas*(.35+.65*facing),color,smoothstep(0.,1.,ignition));
 	}
-	ALBEDO=color+vec3(.10,.34,.36)*edge_glow;
+	ALBEDO=(color+vec3(.10,.34,.36)*edge_glow)*attention();
 }

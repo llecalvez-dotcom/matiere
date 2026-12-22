@@ -30,5 +30,5 @@ void fragment(){
 	float grain=.86+.14*hash1(floor(vec3(atan(local.z,local.x)*210.,x*260.,seed)));
 	vec3 color=mix(ring_color*.62,ring_color*1.14,lanes)*grain;
 	ALBEDO=color*(key_color()*shadow*(.62+.45*abs(l.y))+fill_light())+vec3(.10,.34,.36)*edge_glow;
-	ALPHA=clamp(density*opacity*1.15,0.,.96);
+	ALPHA=clamp(density*opacity*1.15,0.,.96)*attention();
 }

@@ -162,5 +162,5 @@ void fragment(){
 		float cracks=ridged(p*3.1+seed,3);
 		color=mix(color,incandescence(glow*(.45+.95*cracks)),clamp(glow*(.45+cracks),0.,1.));
 	}
-	ALBEDO=color+vec3(.10,.34,.36)*edge_glow;
+	ALBEDO=(color+vec3(.10,.34,.36)*edge_glow)*attention();
 }

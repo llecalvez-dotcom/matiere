@@ -1,0 +1,125 @@
+extends SceneTree
+## Machines : ce qu'elles affichent suit l'état du jeu, et chacune reste cliquable.
+## godot --headless --path game --script res://tests/machine_states.gd
+const SAVE="user://test-machine-states.json"
+func _initialize(): run.call_deferred()
+
+func settle(game,seconds:=4.):
+	game.refresh()
+	for i in int(seconds/.05): game.space.works.step(.05)
+
+func shown(works,id:int,key:String)->float:
+	return works.gauges[id].get_shader_parameter(key)
+
+func run():
+	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
+	var game=load("res://main.tscn").instantiate()
+	game.skip_menu=true
+	game.save_path=SAVE
+	root.add_child(game)
+	await process_frame
+	game.enter_ship()
+	game.state.solved=[0]
+	game.close_dialog()
+	game.state.sound=false
+	var state=game.state
+	var space=game.space
+	var works=space.works
+	settle(game)
+	# Début : aucun rang, aucune vitrine éclairée, aucun réservoir.
+	assert(shown(works,1,"filled")==0. and shown(works,5,"filled")==0. and shown(works,3,"filled")==0.)
+	for cell in works.works.get_shader_parameter("cells"): assert(cell.y==0. and cell.w==0.)
+	for tank in works.reservoirs: assert(not tank.visible)
+	# Plan connu mais non construit : fantôme sans matière en mouvement.
+	for key in ["pole:industry","foundry","archives","automates"]: state.researched[key]=true
+	state.known_collector=1
+	game.refresh()
+	for id in [1,2,4,5]:
+		assert(space.station_ghosts[id])
+		for swarm in space.machines[id].base.find_children("*","MultiMeshInstance3D",true,false): assert(not swarm.visible)
+	for key in ["collector","foundry","archives","automates"]: state.built[key]=true
+	state.big_bang_discovered=true
+	# Le niveau de la colonne suit la part du prochain palier déjà en stock.
+	for level in [1,6,13,20,28,34]:
+		state.level=level
+		for share in [.25,.8]:
+			state.stock=state.collector_build_price()*share
+			settle(game)
+			assert(absf(works.matter.column.fill-share)<.01)
+			assert(absf(shown(works,1,"progress")-share)<.001 and shown(works,1,"filled")==level)
+		var expected:=0
+		for limit in [6,13,20,28]: expected+=int(level>=limit)
+		var visible_tanks:=0
+		for tank in works.reservoirs: visible_tanks+=int(tank.visible)
+		assert(visible_tanks==expected)
+	state.stock=state.collector_build_price()*2.
+	settle(game)
+	assert(shown(works,1,"ready")==1. and works.matter.column.fill>.99)
+	state.level=35
+	settle(game)
+	assert(shown(works,1,"filled")==35. and shown(works,1,"ready")==0.)
+	# Automates : rang, activité et avancement de chaque chaîne.
+	assert(works.matter.output.fill<.01)
+	state.factory_ranks[4]=3
+	state.factory_enabled[4]=true
+	state.factory_orders[4]={"quantity":"1","remaining":30.,"total":120.}
+	settle(game)
+	var cell:Vector4=works.works.get_shader_parameter("cells")[4]
+	assert(cell.x==2. and cell.y==3. and absf(cell.z-.75)<.01 and cell.w==1.)
+	assert(shown(works,2,"filled")==1. and works.matter.output.fill>.99)
+	# Archives et Fonderie.
+	state.credited[2]="7"
+	state.foundry_rank=6
+	state.construction=9
+	state.construction_total=100.
+	state.remaining=25.
+	settle(game)
+	assert(works.archive.get_shader_parameter("cells")[2].x==2. and works.archive.get_shader_parameter("cells")[3].x==0.)
+	assert(shown(works,5,"filled")==7. and absf(shown(works,5,"progress")-.75)<.001)
+	assert(works.matter.feed1.fill<.4 and works.pool.get_shader_parameter("tint")==Color(works.FAMILY[9]))
+	state.construction=-1
+	state.remaining=0.
+	state.bangs=3
+	settle(game)
+	assert(shown(works,3,"filled")==3.)
+	# Depuis l'arrêt de l'accès rapide, le corps et le pupitre répondent au clic.
+	for id in space.STATION_IDS:
+		space.travel_to(id)
+		for i in 300: space.advance_transit(.05)
+		assert(space.can_stand(space.player_position))
+		space.target=null
+		space.yaw=space.station_heading(id)
+		space.pitch=-7.
+		space.camera.fov=66.
+		space.update_camera()
+		if id==6: continue
+		var base:Node3D=space.machines[id].base
+		var caption:Label3D=space.machines[id].caption
+		for at in [caption.global_position,base.global_position+Vector3.UP*(-.28 if id==3 else 0.)]:
+			var local:Vector3=space.camera.basis.inverse()*(at-space.camera.position)
+			var scale:=440./tan(deg_to_rad(33.))/-local.z
+			var point:=Vector2(720.+local.x*scale,440.-local.y*scale)
+			assert(point.y>90. and point.y<830.,"Machine %d hors de l'écran : %s" % [id,point])
+			assert(space.hit(point)==id,"Machine %d non cliquable en %s" % [id,point])
+	# Un fantôme retrouve exactement ses matériaux une fois construit.
+	var before:Array=[]
+	var pieces:Array=space.machines[4].base.find_children("*","MeshInstance3D",true,false)
+	for piece in pieces: before.append(piece.material_override)
+	state.built.erase("archives")
+	game.refresh()
+	assert(pieces[0].material_override==space.ghost_material)
+	state.built["archives"]=true
+	game.refresh()
+	for i in pieces.size():
+		if pieces[i]!=space.machines[4].lit: assert(pieces[i].material_override==before[i])
+	# Un nouveau cycle remet les machines à zéro.
+	state.level=0
+	state.stock=0.
+	state.foundry_rank=-1
+	settle(game)
+	assert(shown(works,1,"filled")==0. and shown(works,5,"filled")==0.)
+	print("Machines validées : rangs, niveaux, vitrines, fantômes, réservoirs et clics.")
+	game.queue_free()
+	await process_frame
+	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
+	quit()

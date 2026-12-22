@@ -1,5 +1,7 @@
 # MATIÈRE — Catalogue des 72 énigmes principales
 
+> Document historique. Depuis la 0.20, ces énigmes sont jouables sous une forme adaptée : voir `game/experiments.gd` et [donnees-actuelles.md](donnees-actuelles.md). Les points de connaissance, chapitres et protocoles obligatoires décrits ici ne s'appliquent pas.
+
 Spécification de conception V0.3. Les solutions sont incluses pour guider l’implémentation des interactions et les validateurs. Les textes en français seront localisables. Chaque entrée est également décrite dans [le catalogue JSON](../design/puzzles.json).
 
 ## Règles communes

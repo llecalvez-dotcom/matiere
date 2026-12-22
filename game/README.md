@@ -1,18 +1,18 @@
-# MATIÈRE · Arche 0.19.0
+# MATIÈRE · Arche 0.20.0
 
 Ce guide conserve des sections historiques par version. Pour les règles actuelles, les décisions qui remplacent les anciennes et la reprise du projet, commencer par le [README racine](../README.md), [CLAUDE.md](../CLAUDE.md) et la [direction du jeu](../docs/direction-actuelle.md). Les procédures d’export à jour sont dans le [guide de développement](../docs/developpement.md).
 
 ## Jouer
 
-Ouvre `Matiere-Arche-19.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
+Ouvre `Matiere.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Choisis Embarquer ou Reprendre la mission sur l’écran d’accueil. Clique pour lancer la transmission lors du premier voyage, puis traverse la faille.
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
-Utilise ZQSD (ou WASD sur un clavier QWERTY) pour marcher. Glisse ou utilise les flèches pour tourner. Tab oriente vers la machine suivante, B revient à la baie, O ouvre l’observatoire et Échap ouvre les réglages ou ferme un panneau.
+Utilise ZQSD (ou WASD sur un clavier QWERTY) pour marcher, Maj pour courir et Espace pour sauter. Glisse ou utilise les flèches pour tourner. Tab oriente vers la machine suivante, B revient à la baie, O ouvre l’observatoire et Échap ouvre les réglages ou ferme un panneau.
 
 - **Matière** collecte des unités par clic après la création du premier atome.
 - **Laboratoire** permet de découvrir les plans et les lois physiques. Le collecteur et les améliorations de fonderie sont ensuite construits en matière à leur emplacement.
-- **Fonderie** fabrique et lance les 18 familles, à l’unité ou en lot maximal. Sélectionne une famille puis observe les billes s’assembler directement au-dessus de la machine. Une fois le modèle solide terminé, clique sur la machine pour l’envoyer. La vue se tourne vers la baie et le canon électromagnétique se déploie depuis le dessous du vaisseau.
+- **Fonderie** fabrique et lance les 18 familles, par 1, 3, 10, 50 ou le plus possible. Sélectionne une famille puis observe les billes s’assembler directement au-dessus de la machine. Une fois le modèle solide terminé, clique sur la machine pour l’envoyer. La vue se tourne vers la baie et le canon électromagnétique se déploie depuis le dessous du vaisseau.
 - **Archives** conserve les explications.
 - **Big Bang** apparaît à l’arrière à partir du niveau 6 lorsque le premier seuil de lancement est atteint. Chaque nouvelle renaissance rapporte des points utilisables dans cinq branches permanentes.
 
@@ -36,7 +36,7 @@ La station Automates et la Fonderie donnent accès à 18 machines indépendantes
 
 ## Évolution stellaire et énigmes
 
-Dix expériences avancées complètent les huit expériences initiales. Elles sont proposées par invitations au même rythme que les précédentes, et portent sur les orbites, les flux lumineux, la fusion, les résidus compacts, le décalage spectral et la planification des relevés.
+82 expériences sont proposées par invitations, au même rythme qu'avant. Les plus récentes se jouent à la souris : choisir, ranger, relier, composer, trier, régler ou tracer un réseau.
 
 Les quatre familles d’étoiles évoluent sur des durées accélérées et indépendantes de la fabrication. Les transitions donnent une récompense de matière et une nouvelle fiche d’Atlas lors de la première découverte. La vie d’une étoile est représentée sur quatre phases. La simulation conserve les populations envoyées et l’angle maximal réservé à chaque objet ; les modèles rapprochés montrent la géante, l’éjection de gaz et le résidu compact. Les durées de vie astronomiques affichées dans l’observatoire sont des ordres de grandeur, et les transitions des naines rouges représentent des prédictions de modèles.
 
@@ -185,3 +185,9 @@ Le pôle de recherche est accessible au départ. Le pôle industriel nécessite 
 ## Architecture (0.19)
 
 Les deux pôles deviennent des modules scientifiques pressurisés, avec coque claire arrondie, vitrage panoramique continu, corridor tubulaire, joints, éclairages intégrés et signalétique. Les postes de travail sont plus compacts et leurs composants reposent sur leurs supports.
+
+## Barre du bas, envois et recherche
+
+La barre du bas réunit les machines connues et quatre outils : chercher (F), observer (O), carte (M), registre (L). Les touches 1 à 7 ouvrent les petites actions d'une machine ; un double clic rejoint son poste. Les gros lots, les grands corps, les constructions, les plans et le Big Bang demandent d'être sur place.
+
+Les astres lancés à la main arrivent devant le joueur, agrandis quelques secondes avant de reprendre leur taille réelle. « Chercher » illumine une famille dans la baie, au télescope et sur la carte. E ou un clic permet de s'asseoir sur une banquette.

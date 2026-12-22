@@ -1,4 +1,4 @@
-# Direction du jeu — décisions de référence (0.19)
+# Direction du jeu — décisions de référence (0.20)
 
 ## Vision et expérience
 
@@ -28,6 +28,10 @@ La direction artistique est blanche, sobre, avec des coques arrondies, matériau
 L'univers doit être tridimensionnel et immersif, avec des objets visibles dans toutes les directions, une parallaxe et des distances perceptibles. Les nouvelles salves ne doivent pas effacer l'historique visible. Observer permet de zoomer, sélectionner et tourner autour de modèles détaillés. Une carte et un registre retracent les lancements manuels et automatiques.
 
 La gravitation est progressivement débloquée. Les corps libres suivent l'inertie, ceux dont les conditions le permettent peuvent former de véritables trajectoires liées. Une masse centrale plus importante peut attirer d'autres corps quelles que soient leurs familles ; une hiérarchie visuelle arbitraire ne suffit pas à justifier une orbite. Autoriser les passages libres et échappements. Le temps est volontairement accéléré ; l'échelle et les approximations doivent être documentées. Les comètes bougent et les anciens cônes lumineux statiques ont été supprimés.
+
+Le ciel de l'univers achevé est validé par le créateur : ne pas changer son aspect. Le ciel se remplit pendant la partie, à mesure des envois. Au télescope, le zoom reste net et un clic prend en priorité les galaxies et les grands objets. Les automates n'envoient que de vrais objets, jamais des points.
+
+Le joueur ne doit jamais s'ennuyer, visuellement comme dans ses actions : rencontres régulières et carnet de bord y répondent, sans rien rendre obligatoire.
 
 Les étoiles évoluent selon leur famille. L'évolution doit toujours récompenser le joueur, sans diminution de progression ni blocage. Les résidus et découvertes sont expliqués dans l'Atlas.
 

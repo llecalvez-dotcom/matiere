@@ -1,6 +1,6 @@
 # MATIÈRE — contexte permanent pour Claude Code
 
-Tu reprends un jeu Godot existant et jouable, version 0.19.0. Le créateur s'appelle Léon. Les échanges et les textes du jeu sont en français. Dépôt : https://github.com/llecalvez-dotcom/matiere.
+Tu reprends un jeu Godot existant et jouable, version 0.20.0. Le créateur s'appelle Léon. Les échanges et les textes du jeu sont en français. Dépôt : https://github.com/llecalvez-dotcom/matiere.
 
 ## Au début d'une session
 

@@ -5,6 +5,8 @@ uniform float ship_heading=0.;
 uniform vec3 viewer_offset=vec3(0.);
 uniform float motion_time=0.;
 uniform float motion_epoch=0.;
+uniform float sparkle=0.; // 1 : éclats variés, tant que le ciel se remplit.
+global uniform float celestial_focus;
 varying vec3 tint;
 varying flat float body_kind;
 varying flat float seed;
@@ -45,8 +47,22 @@ void vertex(){
 	float diameter_px=UV.x*scale_ratio*VIEWPORT_SIZE.y*PROJECTION_MATRIX[1][1]/max(.1,-view_center.z);
 	POINT_SIZE=clamp(diameter_px,1.,64.);
 	tint=COLOR.rgb;
-	body_kind=UV.y;
 	seed=fract(sin(dot(anchor,vec3(1.37,7.31,13.13)))*43758.5);
+	if(sparkle>0. && diameter_px<3.){
+		// Un point sur vingt ressort ; les autres forment une poussière discrète.
+		float flux=pow(fract(seed*7.13),9.);
+		float hue=fract(seed*31.7);
+		tint*=mix(1.,.30+1.5*flux,sparkle)*mix(vec3(1.),hue<.4?vec3(1.18,.92,.72):hue<.7?vec3(1.):vec3(.78,.94,1.22),sparkle);
+		POINT_SIZE=max(POINT_SIZE,1.+sparkle*3.2*flux*VIEWPORT_SIZE.y/1000.);
+	}
+	if(celestial_focus>-.5){
+		// Famille recherchée : points plus gros et plus clairs, le reste s'efface.
+		if(abs(UV.y-celestial_focus)<.5){
+			POINT_SIZE=max(POINT_SIZE,7.);
+			tint=mix(tint,vec3(1.),.4);
+		}else tint*=.17;
+	}
+	body_kind=UV.y;
 }
 void fragment(){
 	vec2 p=(POINT_COORD-.5)*2.;

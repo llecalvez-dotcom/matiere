@@ -1,6 +1,6 @@
 extends SceneTree
 ## Vues réelles de l'Arche : pôles, machines, assemblages et tir du canon.
-## godot --path game --script res://tests/ship_gallery.gd -- <dossier absolu> [poles|coque|assemblage|tir]
+## godot --path game --script res://tests/ship_gallery.gd -- <dossier absolu> [poles|machines|coque|assemblage|tir]
 const SAVE="user://test-ship-gallery.json"
 var out:=""
 var game
@@ -46,6 +46,66 @@ func run():
 			space.player_position=pose[0]
 			space.turn(float(pose[1])-space.yaw,-7.-space.pitch)
 			await shot(pose[2])
+	# Chaque machine de près, au début puis à un stade avancé.
+	if wanted in ["","machines"]:
+		for stage in ["debut","avance"]:
+			if stage=="avance":
+				game.state.level=29
+				game.state.click_rank=4
+				game.state.solved=[0,1,2,3,4,5,6,7,8,9,10]
+				game.state.bangs=3
+				game.state.foundry_rank=13
+				for law in ["inertia","gravity","kepler"]: game.state.researched[law]=true
+				for i in 14:
+					game.state.credited[i]="40"
+					game.state.manual_sent[i]="40"
+					if i<10:
+						game.state.factory_ranks[i]=1+(i*3)%5
+						game.state.factory_enabled[i]=i%3!=2
+						if i%3!=2: game.state.factory_orders[i]={"quantity":"1","remaining":200.+i*20.,"total":700.}
+				game.state.stock=game.state.collector_build_price()*.6
+				game.state.construction=4
+				game.state.batch="1"
+				game.state.construction_total=200.
+				game.state.remaining=90.
+			else: game.state.stock=game.state.collector_build_price()*.35
+			game.refresh()
+			game.space.advance_station_animations(4.)
+			for i in 90: await process_frame
+			for id in space.STATION_IDS:
+				space.travel_to(id)
+				for i in 200: space.advance_transit(.05)
+				space.yaw=space.station_heading(id)
+				space.target=null
+				space.turn(0.,-9.-space.pitch)
+				for i in 25: await process_frame
+				await shot("%s-%d" % [stage,id])
+			for pose in [[space.POLE_HOME+Vector3(.6,0,.9),-70.,"recherche"],[space.POLE_INDUSTRY+Vector3(-1.4,0,0),90.,"industrie"]]:
+				space.player_position=pose[0]
+				space.turn(float(pose[1])-space.yaw,-9.-space.pitch)
+				for i in 25: await process_frame
+				await shot("%s-%s" % [stage,pose[2]])
+		game.state.construction=-1
+		game.state.remaining=0.
+		space.assembly.clear()
+		# Plans découverts mais pas encore construits, puis chantier en cours.
+		game.state.built.clear()
+		game.refresh()
+		space.player_position=space.POLE_INDUSTRY+Vector3(-1.4,0,0)
+		space.turn(90.-space.yaw,0.)
+		for i in 25: await process_frame
+		await shot("plans-industrie")
+		for key in ["collector","foundry","archives","automates"]: game.state.built[key]=true
+		game.refresh()
+		for id in [1,2,4,5]: space.animate_station(id)
+		for i in 9: space.advance_station_animations(.12)
+		await shot("chantier-industrie")
+		for i in 12: space.advance_station_animations(.12)
+		await shot("chantier-industrie-fin")
+		space.player_position=space.POLE_HOME+Vector3(.6,0,.9)
+		space.turn(-70.-space.yaw,0.)
+		await shot("chantier-recherche")
+		space.advance_station_animations(4.)
 	# Jointures entre modules et baies : regards rasants, plafond, sol et vitres.
 	if wanted in ["","coque"]:
 		for kind in 18:

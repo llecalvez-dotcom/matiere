@@ -1,7 +1,12 @@
 extends RefCounted
+## Les dix-huit premières expériences, puis celles de experiments.gd.
+## Leur numéro est enregistré dans les sauvegardes.
 
-const NAMES = ["L’atome minimal","Deux noyaux, même élément","Les pièces de l’eau","Neutralité","La chaîne de condensation","Bilan de réaction","Protocole des débris","Chaîne parallèle","Les orbites","La lumière des étoiles","Un photon en voyage","Le destin du Soleil","Densité extrême","Fusion stellaire","L’effondrement massif","Horizon des événements","Décalage spectral","Cartographie cosmique"]
-const LEVELS = [0,1,1,2,2,2,3,3,5,8,11,13,16,18,21,24,28,32]
+const Experiments=preload("experiments.gd")
+const FIRST_SET:=18
+
+const FIRST_NAMES = ["L’atome minimal","Deux noyaux, même élément","Les pièces de l’eau","Neutralité","La chaîne de condensation","Bilan de réaction","Protocole des débris","Chaîne parallèle","Les orbites","La lumière des étoiles","Un photon en voyage","Le destin du Soleil","Densité extrême","Fusion stellaire","L’effondrement massif","Horizon des événements","Décalage spectral","Cartographie cosmique"]
+const FIRST_LEVELS = [0,1,1,2,2,2,3,3,5,8,11,13,16,18,21,24,28,32]
 const ORDER_PUZZLES=[4,11,14]
 const TASKS = [
 	"Construis un atome neutre d’hydrogène-1. Assemble le noyau et son nuage électronique à l’aide des trois types de particules.",
@@ -30,7 +35,7 @@ const FIELDS = [
 	["Exposant"],["Protons","Neutrons"],["Supernova","Séquence principale","Supergéante","Résidu compact"],["Facteur"],["Dixièmes"],["A  4 / 7","B  7 / 13","C  9 / 16"]
 ]
 const LIMITS = [[3,3,3],[2,2,2],[7,4],[5,5],[],[5,5,5],[],[2,2,1,1],[12],[10,12],[24],[],[6],[8,8],[],[10],[10],[3,3,2]]
-const HINTS = [
+const FIRST_HINTS = [
 	"Le nombre de masse vaut protons + neutrons. Un proton suffit pour l’hydrogène. Chaque électron neutralise une charge positive.",
 	"Retranche le proton commun au nombre de masse de chaque isotope.",
 	"Chaque molécule consomme deux H et un O. Retire trois fois cette recette du stock.",
@@ -50,7 +55,7 @@ const HINTS = [
 	"Soustrais 400 de 600, puis divise par 400 et multiplie par 10.",
 	"Compare les combinaisons remplissant le budget de 27. Deux B coûtent 14 ; que peut-on ajouter avec les 13 crédits restants ?"
 ]
-const NOTES = [
+const FIRST_NOTES = [
 	"Le protium est l’isotope le plus courant de l’hydrogène. Son noyau se résume à un proton. Un électron rend l’atome neutre.",
 	"Les isotopes d’un élément partagent le même nombre de protons. Leur nombre de neutrons change.",
 	"Dans une molécule d’eau, un atome d’oxygène est lié à deux atomes d’hydrogène.",
@@ -70,11 +75,30 @@ const NOTES = [
 	"Le décalage spectral mesure le changement relatif de longueur d’onde.",
 	"La combinaison d’un récepteur A, deux B et un C donne 49 régions par seconde pour 27 crédits. Cette optimisation illustre la planification d’un relevé."
 ]
-const SOLUTIONS = [[1,0,1],[0,1,2],[1,1],[3,2],[1,2,0],[2,1,2],[1,1,2],[1,0,1,1],[8],[4,9],[16],[2,1,3,0],[3],[3,4],[1,2,0,3],[4],[5],[1,2,1]]
+const FIRST_SOLUTIONS = [[1,0,1],[0,1,2],[1,1],[3,2],[1,2,0],[2,1,2],[1,1,2],[1,0,1,1],[8],[4,9],[16],[2,1,3,0],[3],[3,4],[1,2,0,3],[4],[5],[1,2,1]]
+
+static var NAMES:Array = FIRST_NAMES+Experiments.column("title")
+static var LEVELS:Array = FIRST_LEVELS+Experiments.column("level")
+static var HINTS:Array = FIRST_HINTS+Experiments.column("hint")
+static var NOTES:Array = FIRST_NOTES+Experiments.column("note")
+static var SEQUENCE:Array = by_level()
+
+# Ordre des invitations : du plus simple au plus avancé.
+static func by_level() -> Array:
+	var order := range(LEVELS.size())
+	order.sort_custom(func(a,b): return a<b if LEVELS[a]==LEVELS[b] else LEVELS[a]<LEVELS[b])
+	return order
+
+static func experiment(index: int) -> Dictionary:
+	return Experiments.LIST[index-FIRST_SET] if index>=FIRST_SET else {}
 
 static func valid(index: int,answer: Array) -> bool:
+	if index >= FIRST_SET: return Experiments.valid(Experiments.LIST[index-FIRST_SET],answer)
 	if index == 6: return answer == [1,1,2] or answer == [2,2,1]
-	return answer == SOLUTIONS[index]
+	return answer == FIRST_SOLUTIONS[index]
+
+static func solution(index: int) -> Array:
+	return Experiments.solve(Experiments.LIST[index-FIRST_SET]) if index>=FIRST_SET else FIRST_SOLUTIONS[index]
 
 static func generate_atoms() -> Dictionary:
 	# Nombres de neutrons pour H-1 à H-3, He-3/4 et Li-6/7.
