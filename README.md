@@ -1,41 +1,51 @@
 # MATIÈRE
 
-Jeu incrémental scientifique en 3D minimaliste où le joueur recrée l’univers observable. Projet solo destiné à Steam sur Windows et macOS.
+Jeu vidéo incrémental scientifique en 3D dans lequel le joueur recrée les populations de l'univers observable depuis l'Arche, un vaisseau-laboratoire. Objectif commercial : Steam, sur macOS et Windows. Langue actuelle : français.
 
-## Arche · Prototype 0.7.0
+**Version jouable de référence : 0.19.0 (Godot 4.5.1).** La dernière évolution du jeu est la refonte de l'Arche en deux modules scientifiques pressurisés. Le dépôt contient les sources, les données, les tests et les réglages d'export.
 
-Ouvre [game/project.godot](game/project.godot) dans Godot 4.5.1 et lance le jeu avec F5. Traverse la faille, crée le premier atome et reconstruis les populations de l'univers depuis le vaisseau.
+## Démarrer
 
-Les objets lancés déterminent l’avancement des 18 objectifs, avec une valeur multipliée par dix pour chaque famille successive. Le Big Bang est facultatif. Les expériences sont proposées à intervalles espacés. La partie démarre à vitesse normale dans une cabine blanche épurée. Les objets s’assemblent avec 23 800 microbilles et grains animés dans des courants spiralés, puis une vague révèle le modèle solide. Le canon sous la baie projette les objets fabriqués en lots. Les questions arrivent uniquement par invitations et améliorent le clic ou la collecte. Un livre illustré conserve les découvertes. Leur diamètre et leur distance déterminent leur taille apparente.
+Installer Godot 4.5.1 standard et, pour exporter, les modèles d'export correspondants. Importer [game/project.godot](game/project.godot), puis lancer F5.
 
-Le [guide du prototype](game/README.md) détaille les règles actuelles, les commandes, les tests et l’export macOS. Les documents et simulations ci-dessous décrivent les versions historiques de la conception. Leur progression basée sur la matière et leurs Big Bang obligatoires ont été remplacés dans le prototype 0.5.
-
-## Documentation
-
-- [Conception générale V0.3](docs/conception.md) — règles, progression, objectif scientifique, évolution stellaire et final.
-- [Équilibrage économique V0.2](docs/equilibrage.md) — coûts, améliorations, Big Bang et simulation de référence.
-- [Catalogue des 72 énigmes](docs/enigmes.md) — énoncés, solutions, déblocages, difficultés et récompenses.
-- [Défis chronométrés hors ligne](docs/enigmes-hors-ligne.md) — neuf générateurs procéduraux.
-- [Données du catalogue (JSON)](design/puzzles.json) — spécification structurée destinée à l'implémentation.
-- [Simulation V0.3](docs/simulation-v0.3.md) — intégration des énigmes au modèle économique et résultats.
-- [Comparaison des jeux existants](docs/etude-concurrents.md) — étude initiale de positionnement.
-
-## Simulation
-
-Python 3, bibliothèque standard uniquement. Depuis la racine :
+Depuis la racine du dépôt, avec l'exécutable Godot dans le PATH :
 
 ```sh
-python3 simulation/simulate_matiere.py --catalogue design/puzzles.json --output simulation/results-v0.3
+godot --path game
+godot --headless --path game --script res://tests/two_poles.gd --quit-after 600
 ```
 
-Les trois profils de référence terminent en 31,95 h, 40,45 h et 48,57 h au pas de 10 secondes. Le modèle V0.2 est également reproductible sans le paramètre `--catalogue`. Le simulateur n'est pas le jeu Godot.
+[Procédure de développement, validation et export](docs/developpement.md).
 
-Le catalogue peut être contrôlé avec :
+## Reprise avec Claude Code
+
+Lancer Claude Code dans la racine de ce dépôt. [CLAUDE.md](CLAUDE.md) contient les instructions persistantes et les points d'entrée prioritaires.
+
+| Document | Usage |
+|---|---|
+| [Direction du jeu et décisions](docs/direction-actuelle.md) | Intentions du créateur, règles à respecter et arbitrages successifs |
+| [Données de campagne](docs/donnees-actuelles.md) | Tableau des 18 familles, quotas, coûts et énigmes actuellement codés |
+| [Architecture technique](docs/architecture.md) | Cartographie du code, flux de jeu, simulation, sauvegarde et performances |
+| [État et feuille de route](docs/reprise.md) | Fonctionnalités présentes, preuves, limites, priorités et tâches de reprise |
+| [Développement](docs/developpement.md) | Installation, tests, profils, export, sauvegardes et diffusion |
+| [Guide du prototype](game/README.md) | Guide joueur et historique technique des versions |
+
+Les documents de référence ci-dessous sont des spécifications **historiques**. Les décisions les plus récentes et les scripts jouables ont priorité lorsqu'une règle diverge.
+
+- [Conception V0.3](docs/conception.md)
+- [Équilibrage V0.2](docs/equilibrage.md)
+- [Catalogue de 72 énigmes](docs/enigmes.md) et [données JSON](design/puzzles.json)
+- [Défis hors ligne](docs/enigmes-hors-ligne.md)
+- [Simulation V0.3](docs/simulation-v0.3.md)
+- [Étude de concurrence](docs/etude-concurrents.md)
+
+## Simulations
+
+Les simulations Python historiques servent à reproduire le modèle initial. Leur résultat de 31,95 h, 40,45 h et 48,57 h correspond à ce modèle, avant les refontes successives du jeu.
 
 ```sh
 python3 simulation/validate_catalogue.py
+python3 simulation/simulate_matiere.py --catalogue design/puzzles.json --output simulation/results-v0.3
 ```
 
-## État du projet
-
-Les 35 technologies, les 18 quotas et une victoire fonctionnelle sont jouables. Les huit premières énigmes et les rendus représentatifs sont implémentés. La durée simulée concerne les neuf chapitres prévus. L’évolution complète des étoiles, les autres énigmes, le final scientifique et l’intégration Steam restent à développer. Le dépôt contient les sources et les paramètres d’export.
+Pour mesurer le modèle économique effectivement implémenté dans Godot, utiliser `game/tests/pacing_full.gd`. La cible de 30 à 50 heures reste à confirmer par des essais réels du début à la fin.

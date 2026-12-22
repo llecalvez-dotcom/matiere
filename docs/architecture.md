@@ -1,0 +1,68 @@
+# Architecture technique (0.19)
+
+## Exécution et responsabilités
+
+Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'entrée est `game/main.tscn`, contrôlé par `main.gd`. Les composants et scènes sont largement construits par scripts. Les fichiers ci-dessous sont dans `game/`.
+
+| Fichier | Responsabilité |
+|---|---|
+| `main.gd` | Orchestration de la partie, menus, prologue, HUD, saisie, calendrier des énigmes, achats, final, sauvegardes |
+| `economy.gd` | État persistant, production, clics, quotas, compteurs, fabrication, automate, prestige, sérialisation |
+| `campaign.gd` | 18 familles, cibles, coûts, niveaux, temps et 35 collecteurs ; arithmétique décimale |
+| `research.gd` | 18 expériences, solutions, indices et générateur du défi hors ligne |
+| `space.gd` | Arche, caméra, décor procédural, stations, déplacements, interactions, animations et accès rapide |
+| `rocks.gd` | Modèles célestes, positions, lancement, groupes, niveau de détail, mouvements, orbites et gravité |
+| `astronomy.gd` | Diamètres, masses/distances de référence et unités astronomiques |
+| `orbital_dynamics.gd`, `gravity_tree.gd`, `navigation.gd` | Dynamique orbitale, octree Barnes–Hut et déplacement d'Arche |
+| `stellar.gd` | Cohortes, phases stellaires et données d'évolution |
+| `assembly.gd`, `bead.gdshader`, `assembly_solid.gdshader` | Assemblage par microbilles, transition vers le solide |
+| `launcher.gd`, `launch_glow.gdshader`, `launch_trail.gdshader` | Canon, trajectoire et effets visuels |
+| `observatory.gd`, `close_observation.gd`, `system_observation.gd` | Observation optique, exploration rapprochée, systèmes |
+| `galaxy_view.gd`, `galactic.gdshader`, `galaxy_particles.gdshader` | Galaxies et amas, particules instanciées |
+| `black_hole_*.gdshader*`, `accretion_disk.gdshader`, `photon_ring.gdshader` | Modèles et effets des trous noirs |
+| `universe_map.gd`, `launch_ledger.gd` | Carte, recherche historique, registre des quantités |
+| `atlas_data.gd`, `atlas_art.gd`, `landmarks.gd` | Catalogue illustré de découvertes, noms historiques |
+| `interface.gd`, `launch_menu.gd`, `lab_schematic.gd`, `temporal_loom.gd` | Éléments visuels UI, menu, schémas de recherche, animation du Big Bang |
+
+## Contrats de l'économie
+
+L'identifiant numérique d'une famille indexe plusieurs tableaux. Dans l'ordre : débris, astéroïde, comète, satellite naturel, planète rocheuse, sous-Neptune, géante gazeuse, naine rouge, étoile orangée, étoile solaire, étoile massive, naine blanche, étoile à neutrons, trou noir stellaire, nébuleuse planétaire, système stellaire, galaxie, amas. Modifier cet ordre implique une migration de toutes les données persistantes et des références transversales.
+
+`Campaign.plus`, `less` et `launch_value` opèrent sur des chaînes entières décimales canoniques. Les quotas dépassent les limites d'un entier 64 bits. `stock` et les calculs de prix utilisent des floats ; les populations utilisent des chaînes. `credited` compte les lancements cumulés, `bodies` les lancements du cycle courant. `manual_sent`, `automatic_sent`, `legacy_sent` sont les sous-totaux par origine. Les données anciennes non ventilées sont enregistrées dans la troisième catégorie. `sent` est le total brut accumulé ; `weighted_sent` est la somme des quantités multipliées par 10^index de famille. `update_progress` affiche le ratio pondéré. La victoire exige le total exact.
+
+Fabrication :
+1. `main.laboratory_options` et `study_technology` gèrent les plans et prérequis, `build_station` la construction sur place.
+2. `economy.available` calcule le lot en fonction du stock, de la capacité (10^(niveau−1)) et du quota moins les ordres réservés.
+3. `build` paie et réserve ; `advance` fait évoluer le temps restant.
+4. `launch` ou `advance_factories` appelle `record_launch`. Celui-ci ventile les quantités, crédite le quota, actualise la progression et déclenche les récompenses.
+5. Le rendu manuel et le rendu automatique suivent deux circuits visuels distincts. Les salves visuelles sont une représentation des quantités déjà comptabilisées.
+
+Le premier seuil de Big Bang vaut 25 unités pondérées, multiplié par 10^4 à chaque renaissance (maximum huit). Le gain est de cinq points au seuil, puis un point par doublement. Les points sont ajoutés lors de `reset_cycle` et dépensés dans cinq branches (coût 2 + 2 × rang, maximum 5). Le multiplicateur de base vaut 3^bangs. Le reset conserve les plans, les énigmes, atlas, totaux cumulés et prestige.
+
+Le débit de base et celui des corps sont dans `economy.rate`. Le rendement propre aux familles actuellement contributrices est [2, 250, 1500, 100000, 2e7, 1e8, 2e8, 0, 0, 0, 0, 0, 0, 0, 1e11, 0, 0, 0] par seconde de simulation, avec un plafonnement relatif au débit de base. Les contributions scientifiques et l'équilibrage restent à revoir par rapport à la vision de départ.
+
+## Arbre de recherche
+
+Les clés persistantes de `researched` et `built` sont contractuelles. Au premier collecteur, `pole:industry` coûte 100 matière. Il ouvre le corridor ; `foundry` apparaît ensuite. Les archives nécessitent le premier débris et les automates au moins dix débris et niveau 2. `collector:N`, `forge:N`, `click:N`, `auto:famille:rang` identifient les répétitions. La recherche d'un rang et sa construction sont distinctes.
+
+Les lois physiques sont `inertia` (niveau 1), `gravity` et `angular` (premier astéroïde + inertie), `kepler` (première comète + gravité), `fusion` (niveau 10), `radiation` (première naine rouge), `relativity` (niveau 18). Les coûts et dépendances supplémentaires sont dans `main.laboratory_options` et `physics_for_forge`.
+
+## Simulation et rendu
+
+Les compteurs et représentations visuelles sont indépendants. `rocks.objects` contient des représentants pondérés en mémoire. L'enveloppe supplémentaire est de 24 000 positions (limite nominale du catalogue 25 000) et les grands groupes sont agrégés ; l'expansion visuelle est progressive. Les objets dynamiques et certaines représentations supplémentaires peuvent dépasser cette limite. Les points lointains sont regroupés sur GPU ; garder les meshes détaillés pour les objets proches ou sélectionnés. Les diamètres et distances physiques sont distincts des coordonnées de rendu compressées.
+
+`rocks.launch`, `reserve_position`, `free_direction` et l'index spatial séparent les silhouettes au moment du déploiement. À long terme, des occultations peuvent survenir physiquement. La navigation recalcule la perspective avec le déplacement du vaisseau. Les 12 sorties automatiques ont des budgets de vols et de paquets distincts du canon manuel.
+
+Le champ gravitationnel utilise un octree de Barnes–Hut, une reconstruction toutes les 0,35 secondes et jusqu'à 192 représentants dynamiques, avec 12 mises à jour par image. Les populations agrégées ont des champs étendus. Les orbites analytiques et la perturbation différentielle sont adaptées aux échelles spatiales, avec une horloge accélérée. La version 0.18 a retiré l'affectation forcée de systèmes ; les anciennes orbites chargées restent conservées. Les relations observables dépendent des conditions initiales et des budgets. La résolution numérique individuelle de milliards d'objets est hors du modèle actuel. Rechercher un compromis mesurable et explicite entre stabilité, plausibilité et FPS.
+
+## Persistance
+
+`user://arche-19.json`, même dossier utilisateur historique `Matiere-Arche-05` via `project.godot`. Sur Mac, généralement `~/Library/Application Support/Matiere-Arche-05/`. Les versions antérieures sont recherchées automatiquement lorsqu'il manque le fichier courant, de la 18 vers la 05. `snapshot_save` enregistre l'état, les plans, les commandes en cours, les minuteries, l'Atlas, les quotas, le layout et la navigation. Les données de positions sont encodées en format compact 2 par `encode_layout`; `decode_layout` conserve la compatibilité. `main.save` coordonne les snapshots, le thread d'écriture et le remplacement atomique.
+
+Ne pas tester sur le fichier du joueur. Préférer un `save_path` explicitement temporaire pour les tests. Préserver les anciens fichiers. Lors d'un changement de version, synchroniser les chemins du jeu et de l'économie et ajouter l'ancien nom à la liste de reprise. Contrôler que les compteurs reconstruits et les commandes réservées demeurent cohérents.
+
+## Défis et évolution
+
+`research.gd` contient 18 expériences réellement utilisées, avec tableaux alignés. L'invitation initiale facultative est espacée de 480 s et les suivantes de 900 s, avec reprise en cas de report. Les gains sont dans `economy.CLICK_REWARDS` et `AUTO_REWARDS`. Le défi hors ligne est un générateur de cinq cartes d'atomes, avec une seule paire valide selon les contraintes, délai de 30 secondes et stock scellé (5 % du débit, maximum quatre heures). L'échec efface ce stock seulement.
+
+`stellar.gd`, `rocks.gd` et `main.process_stellar_events` relient les phases visuelles, les événements de première découverte et les récompenses. La fin n'est actuellement qu'une séquence de huit fiches illustrées et une sortie vers l'observatoire.
