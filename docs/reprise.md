@@ -6,6 +6,20 @@ Prototype 0.19.0, commit de code `527064c` (refonte de l'Arche à deux modules p
 
 La version 0.19 a été exportée et lancée sur le Mac du créateur ; la signature locale a été vérifiée. Le test `two_poles.gd` a été exécuté en mode headless et en rendu réel. Les captures des deux pôles et du corridor ont été examinées. Ces vérifications couvrent la refonte récente ; elles ne certifient pas l'ensemble du jeu.
 
+## Refonte visuelle des objets et du lancement (22 décembre 2026)
+
+Direction validée par le créateur : « une Arche blanche et calme, un univers spectaculaire ». Ordre convenu : objets lancés, assemblage et lancement (faits), puis machines, puis coque et décoration de l'Arche (à faire).
+
+- **Apparence propre à chaque corps.** `variety.gd` déduit forme, couleurs, relief, anneaux et type de monde de la famille et du rang (`slot`). Rien n'est ajouté à la sauvegarde. Le rang 0 garde l'aspect de l'objet historique (Bennu, Cérès, Lune, Mars, Jupiter, Soleil, Andromède…). Changer l'ordre des tirages de `variety.gd` modifierait l'aspect des corps des parties existantes.
+- **Modèles.** `rocks.create_model(kind, laboratory, detail, slot)`. Le relief est calculé dans les shaders, qui partagent `celestial_common.gdshaderinc`. L'uniforme `quality` règle le détail : 0 ciel, 1 laboratoire, 2 exploration. Un halo ou un faisceau porte la métadonnée `effect` et ne compte pas dans les dimensions ; anneaux et planètes d'un système portent `rings`. Tout shader d'un modèle doit déclarer `assembly_reveal` et `assembly_center`.
+- **Lumière commune.** `rocks.update_sunlight` publie les globales `celestial_sun` et `celestial_sun_color` : astre lointain au début, puis étoile du joueur la plus brillante vue de l'Arche. Un léger rappel vers l'observateur évite les corps entièrement noirs ; c'est un choix de lisibilité, pas de physique.
+- **Assemblage.** Uniforme `staging` de `bead.gdshader` : grappes (petits corps), disque d'accrétion puis refroidissement (planètes), effondrement puis allumage (étoiles), compression (trou noir), déploiement (gaz et galaxies).
+- **Lancement.** Canon remplacé par une catapulte à trois rails et sept anneaux ; la charge y est visible. Sillage orienté vers la caméra et teinté selon l'objet. Effet d'arrivée propre à chaque échelle.
+
+Vérifié le 22 décembre : `celestial_models.gd` (nouveau), `two_poles.gd`, `gravity_field.gd`, `planetary_systems.gd`, `observatory.gd`, `pacing_full.gd` et `atlas_preview.gd`. Sur une copie d'une partie de 83 286 positions, 53 à 54 images/s avant comme après (Apple M5, sans synchronisation verticale).
+
+`playthrough.gd` (l. 74), `universe.gd` (l. 47), `navigation.gd` (l. 45) et `reconstruction.gd` (l. 33) échouent au même endroit sur le code du dépôt avant ces changements ; `interior.gd` ne se termine pas non plus. Ils sont à adapter au parcours à deux pôles. Non vérifié : Windows, Mac moins puissant, export de l'application.
+
 ## État fonctionnel
 
 | Domaine | Présent dans le prototype | Reste à confirmer ou améliorer |
@@ -14,8 +28,8 @@ La version 0.19 a été exportée et lancée sur le Mac du créateur ; la signat
 | Arche | Deux pôles, corridor, baie panoramique, bureaux et machines, accès progressif | Finitions, cohérence visuelle de tous les angles, collisions et lisibilité des stations |
 | Économie | 35 technologies, 18 quotas, fabrication par lots, prestige en cinq branches, automatisation | Recalibrage sur la progression actuelle avec tous les verrouillages, parcours zéro Big Bang |
 | Énigmes | 18 expériences effectives s'échelonnant selon niveaux et invitations ; réserve hors ligne chronométrée | Variété, difficulté réelle, rythme tardif, adaptation des bonnes idées du catalogue historique (72) |
-| Animation | Assemblage GPU, modèle solide, canon manuel, sorties automatiques, mouvements des corps | Polissage, plus de variété et détails, cohérence visuelle des gros lots |
-| Univers | Positions sphériques, rendu multi-échelle, carte, télescope, observation 3D, galaxies et trous noirs procéduraux | Réalisme de la matière, lumière, textures, événements stellaires, occultations, diversité des systèmes spontanés |
+| Animation | Assemblage GPU, modèle solide, canon manuel, sorties automatiques, mouvements des corps | Animations des machines, cohérence visuelle des gros lots |
+| Univers | Positions sphériques, rendu multi-échelle, carte, télescope, observation 3D, galaxies et trous noirs procéduraux | Événements stellaires, occultations, diversité des systèmes spontanés |
 | Gravitation | Inertie, gravité à résolution variable, octree, orbites liées ou libres, perturbations, anciennes orbites restaurées | Captures spontanées observables, validation sur des conditions physiques réalistes et performance à grande population |
 | Évolution stellaire | Phases accélérées, récompenses, modèles de résidus, fiches scientifiques | Amélioration du réalisme et contrôle des cas limites sans pénaliser le joueur |
 | Atlas et patrimoine | Pages illustrées, découvertes nommées, carte et registre | Exhaustivité, rigueur scientifique, crédits et licences |

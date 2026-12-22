@@ -1,37 +1,60 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
-uniform float assembly_reveal = 1.;
-uniform float assembly_center = 0.;
-uniform sampler2D image : source_color,filter_linear_mipmap;
-uniform sampler2D noise_map : repeat_enable,filter_linear_mipmap;
-uniform int kind = 16;
-varying float assembly_world_y;
-void vertex(){assembly_world_y=(MODEL_MATRIX*vec4(VERTEX,1.)).y;}
-void fragment() {
-	float reveal_edge = assembly_world_y - assembly_center - mix(-.44,.44,assembly_reveal);
-	if(assembly_reveal<.999 && reveal_edge>0.) discard;
-	vec2 p = (UV-.5)*2.;
-	float radius = length(p);
-	float edge = 1.-smoothstep(.66,1.,radius);
-	if(kind==14) {
-		float turbulence=texture(noise_map,UV*3.).r;
-		float ring=exp(-pow((radius-.45+.19*turbulence)*8.,2.));
-		float core=exp(-radius*radius*70.);
-		ALBEDO=mix(vec3(.18,.61,.87),vec3(.69,.33,.2),smoothstep(.29,.83,turbulence))*ring+vec3(core);
-		ALPHA=clamp(ring*edge+core,0.,1.);
-	} else {
-		// Distant rendering uses the real galaxy image with a subtle, accelerated
-		// differential rotation and a low-frequency dust layer.
-		float angle=TIME*.012/(.65+radius*.45);
-		float c=cos(angle),s=sin(angle);
-		vec2 rotated=mat2(vec2(c,s),vec2(-s,c))*p;
-		vec2 coords=rotated*.5+.5;
-		vec3 photo=texture(image,clamp(coords,vec2(0.),vec2(1.))).rgb;
-		float intensity=max(max(photo.r,photo.g),photo.b);
-		float dust=texture(noise_map,coords*7.+vec2(TIME*.002,0.)).r;
-		vec3 halo=mix(vec3(.11,.20,.43),vec3(.39,.20,.34),dust);
-		ALBEDO=photo*(.88+.20*dust)+halo*intensity*edge*.10;
-		ALPHA=edge*smoothstep(.018,.15,intensity);
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+#include "res://celestial_common.gdshaderinc"
+// Disque galactique dans le plan XY : bras, bandes de poussière et régions HII.
+uniform float arms = 2.;
+uniform float pitch = .3;
+uniform float bar = 0.;
+uniform float bulge = .5;
+uniform float elliptical = 0.;
+uniform float warm = .3;
+uniform float gain = 1.;
+varying float world_y;
+void vertex(){ world_y=(MODEL_MATRIX*vec4(VERTEX,1.)).y; }
+void fragment(){
+	float edge_glow;
+	if(assembly_cut(world_y,edge_glow)) discard;
+	vec2 p=(UV-.5)*2.;
+	float r=length(p);
+	if(r>1.) discard;
+	float edge=1.-smoothstep(.62,1.,r);
+	int fine=quality==2?6:quality==1?5:3;
+	vec3 light;
+	if(elliptical>.5){
+		vec2 e=p*vec2(1.,1.28);
+		float d=length(e);
+		float body=exp(-pow(d*9.,.62))*3.4+exp(-d*d*13.)*.12;
+		light=mix(vec3(1.,.72,.42),vec3(1.,.90,.72),exp(-d*7.))*body;
+	}else{
+		float turn=TIME*.010;
+		vec2 q=vec2(p.x*cos(turn)-p.y*sin(turn),p.x*sin(turn)+p.y*cos(turn));
+		float wander=fbm(vec3(q*3.1,seed),4)-.5;
+		float angle=atan(q.y,q.x);
+		float phase=arms*(angle-log(max(r,.02)*4.)/pitch*.5)+wander*2.6;
+		float arm=pow(.5+.5*cos(phase),1.7);
+		float spur=pow(.5+.5*cos(phase*2.+2.1),3.)*.35;
+		float gas=fbm(vec3(q*8.,seed+3.),fine);
+		float web=ridged(vec3(q*6.4+wander*1.2,seed+9.),fine-1);
+		float disk=exp(-r*3.3)*smoothstep(.02,.20,r);
+		float lit=disk*(.16+1.25*arm+spur)*(.45+1.05*gas);
+		// La poussière borde l'intérieur des bras et dessine des bulles sombres.
+		float lane=pow(.5+.5*cos(phase+.95),3.2);
+		float dust=clamp((lane*.85+.42)*smoothstep(.36,.80,web)*smoothstep(.05,.20,r)*(1.-smoothstep(.62,.95,r)),0.,1.);
+		vec3 stars=mix(vec3(1.,.80,.56),vec3(.50,.66,1.),smoothstep(.06,.44,r+(arm-.5)*.16)*(1.-warm*.55));
+		light=stars*lit*2.5;
+		light=mix(light,light*vec3(.34,.17,.10)+vec3(.05,.018,.006)*disk,dust*.90);
+		// Pouponnières d'étoiles le long des bras.
+		float knot=fbm(vec3(q*34.,seed),2)*fbm(vec3(q*13.+4.,seed),2);
+		float nursery=smoothstep(.33,.52,knot)*arm*exp(-r*2.)*smoothstep(.10,.24,r);
+		light+=mix(vec3(1.,.24,.40),vec3(.45,.72,1.),smoothstep(.42,.62,vnoise(vec3(q*9.,seed+2.))))*nursery*1.35;
+		float grain=hash1(vec3(floor(q*(quality==2?420.:190.)),seed));
+		light+=stars*pow(grain,26.)*(.25+arm)*exp(-r*2.3)*1.1;
+		vec2 along=vec2(q.x*cos(seed)-q.y*sin(seed),q.x*sin(seed)+q.y*cos(seed));
+		light+=vec3(1.,.77,.48)*bar*exp(-pow(along.x/.21,4.)-pow(along.y/.052,2.))*.62;
+		light+=vec3(1.,.82,.57)*(exp(-pow(r/(.055+.085*bulge),1.25))*1.25+exp(-r*r*26.)*.34*bulge);
 	}
-	if(assembly_reveal<.999) ALBEDO += vec3(.10,.34,.36)*exp(-abs(reveal_edge)*88.);
+	light=vec3(1.)-exp(-light*edge*gain*1.25);
+	float alpha=clamp(max(max(light.r,light.g),light.b)*1.5,0.,1.);
+	ALBEDO=light/max(alpha,.02)+vec3(.10,.34,.36)*edge_glow;
+	ALPHA=alpha;
 }

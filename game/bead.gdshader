@@ -6,6 +6,10 @@ uniform float elapsed = 0.0;
 uniform float formation_seconds = 6.5;
 uniform float materialization = 0.0;
 uniform int surface_count = 22000;
+// 0 machines et roches, 1 planète, 2 étoile, 3 trou noir, 4 gaz et galaxies, 5 système
+uniform int staging = 0;
+uniform float kind_rock = 0.;
+uniform vec3 hot : source_color = vec3(1.,.45,.12);
 
 varying flat vec3 bead_color;
 varying flat float bead_visibility;
@@ -34,9 +38,41 @@ void vertex() {
 	float swirl_radius = mix(.34,.14,smoothstep(0.,.48,portion));
 	swirl_radius += .075*sin(portion*3.14159265);
 	vec3 flow = vec3(cos(turn)*swirl_radius,-.44+.69*portion,sin(turn)*swirl_radius);
+	float overall=clamp(elapsed/max(.1,formation_seconds),0.,1.);
+	if(staging==1 || staging==5){
+		// Disque d'accrétion : la matière spirale à plat avant de rejoindre le globe.
+		float a=turn*1.35+drift*6.2831853+clock*.5;
+		float reach=mix(.54,.30,portion)*(.78+.30*drift);
+		flow=vec3(cos(a)*reach,(drift-.5)*.035,sin(a)*reach);
+	}else if(staging==2){
+		// Protoétoile : deux cônes de gaz tombent vers le centre.
+		float side=step(.5,hash(id*1.37+4.))*2.-1.;
+		float a=drift*6.2831853+clock*.8+portion*3.6;
+		float height=mix(.50,.05,portion);
+		float reach=(.05+height*.72)*(.72+.34*seed);
+		flow=vec3(cos(a)*reach,side*height,sin(a)*reach);
+	}else if(staging==3){
+		float a=drift*6.2831853+clock*1.6+portion*13.;
+		float reach=mix(.52,.10,portion*portion)*(.80+.25*seed);
+		flow=vec3(cos(a)*reach,sin(a*1.+seed)*.05*reach,sin(a)*reach);
+	}else if(staging==4){
+		// Le gaz se déploie depuis le centre en ouvrant ses bras.
+		float a=atan(target.z,target.x)-(1.-portion)*5.4;
+		flow=target*portion*.35+vec3(cos(a),0.,sin(a))*.05*portion;
+	}else if(kind_rock>.5){
+		// Agglomération : des grappes de grains arrivent de toutes parts.
+		float clump=floor(hash(id*.013+2.)*26.);
+		vec3 from=normalize(vec3(hash(clump+1.)-.5,hash(clump+7.)-.5,hash(clump+13.)-.5)+vec3(.001));
+		flow=from*mix(.66,.30,portion)+(vec3(hash(id+3.),hash(id+5.),hash(id+9.))-.5)*.10;
+		flow=mix(flow,flow.zyx*vec3(1.,1.,-1.),.25*sin(clock*.7+clump));
+	}
 	vec3 tangent = normalize(cross(surface_normal,vec3(.13,1.,.04))+vec3(.0001));
 	float approach = smoothstep(.34,.96,portion);
 	vec3 position = mix(flow,target,approach);
+	if(staging==4) position.xy=mat2(vec2(cos((1.-approach)*2.6),sin((1.-approach)*2.6)),vec2(-sin((1.-approach)*2.6),cos((1.-approach)*2.6)))*position.xy;
+	// Un trou noir comprime sa matière avant de se former.
+	if(staging==3) position*=mix(1.,.30,smoothstep(.80,1.,overall));
+	if(staging==2) position*=mix(1.12,1.,smoothstep(.55,1.,overall))*(1.+.012*sin(clock*7.)*overall);
 	float spring = exp(-max(age-flight_seconds,0.)*7.)*sin(max(age-flight_seconds,0.)*22.);
 	position += surface_normal*spring*.014;
 	float ripple = sin(target.y*28.-clock*4.4+atan(target.z,target.x)*1.6);
@@ -72,6 +108,13 @@ void vertex() {
 	if (is_flux>.5) {
 		bead_color = mix(vec3(.18,.37,.40),vec3(.53,.82,.84),drift);
 		bead_energy *= .8;
+	}
+	if(staging>0){
+		// La matière s'échauffe en se rassemblant.
+		float warmth=staging==4?.55+.35*drift:smoothstep(.05,.85,overall*(.55+.6*approach));
+		if(staging==5) warmth*=1.-smoothstep(.10,.22,length(target));
+		bead_color=mix(bead_color,hot*(.45+.75*shade),warmth*(staging==4?.80:.92));
+		bead_energy+=warmth*(staging==2?.95:staging==3?.75:.42);
 	}
 	bead_visibility = visibility*surface_remaining;
 	float radius = (.0030+.0017*pow(drift,1.8))*sqrt(max(.0,bead_visibility));

@@ -1,34 +1,59 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
-uniform float assembly_reveal = 1.;
-uniform float assembly_center = 0.;
-uniform sampler2D regolith : repeat_enable, filter_linear_mipmap;
-uniform vec3 tint : source_color;
-uniform float phase=0.;
-uniform float detail=0.;
+#include "res://celestial_common.gdshaderinc"
+uniform vec3 tint : source_color = vec3(1.,.8,.5);
+uniform float phase = 0.;
+uniform float activity = .5;
+uniform bool compact = false; // naine blanche, étoile à neutrons
+uniform float ignition = 1.; // 0 : gaz froid, 1 : fusion stable
 varying vec3 local;
-varying float world_y;
+varying vec3 world;
 void vertex(){
-	local=VERTEX;
-	world_y=(MODEL_MATRIX*vec4(VERTEX,1.)).y;
+	local=normalize(VERTEX);
+	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+}
+vec3 stage_color(vec3 base){
+	base=mix(base,vec3(1.,.13,.022),clamp(phase,0.,1.)*.78);
+	base=mix(base,vec3(.90,.55,.20),smoothstep(1.,2.,phase));
+	return mix(base,vec3(.40,.62,1.),smoothstep(2.,3.,phase));
 }
 void fragment(){
-	if(assembly_reveal<.999 && world_y-assembly_center>mix(-.44,.44,assembly_reveal)) discard;
+	float edge_glow;
+	if(assembly_cut(world.y,edge_glow)) discard;
 	vec3 p=normalize(local);
-	vec3 w=pow(abs(p),vec3(3.));
-	w/=dot(w,vec3(1.));
-	vec2 shift=vec2(TIME*.019,TIME*.013);
-	vec3 cells=vec3(texture(regolith,p.xy*7.+shift).r,texture(regolith,p.yz*7.+shift.yx).r,texture(regolith,p.zx*7.-shift).r);
-	float granite=dot(cells,w);
-	float filaments=texture(regolith,UV*vec2(29.,16.)+shift*2.).r;
-	float spots=smoothstep(.22,.43,texture(regolith,UV*3.+shift*.35).r);
-	float limb=pow(clamp(dot(normalize(NORMAL),normalize(VIEW)),0.,1.),.38);
-	vec3 base=tint;
-	base=mix(base,vec3(1.,.28,.075),clamp(phase,0.,1.)*.72);
-	base=mix(base,vec3(.94,.78,.48),smoothstep(1.,2.,phase));
-	base=mix(base,vec3(.63,.79,1.),smoothstep(2.,3.,phase));
-	float flicker=.88+.12*sin(TIME*3.+granite*12.);
-	float surface=(.62+.72*granite+.28*filaments)*mix(.68,1.,spots)*flicker;
-	float flash=1.+smoothstep(1.6,2.,phase)*(1.-smoothstep(2.,2.8,phase))*.9;
-	ALBEDO=base*surface*(.48+.65*limb)*flash;
+	vec3 wp=normalize((MODEL_MATRIX*vec4(p,0.)).xyz);
+	float facing=clamp(dot(wp,normalize(CAMERA_POSITION_WORLD-world)),0.,1.);
+	vec3 base=stage_color(tint);
+	vec3 deep=base*base*vec3(.55,.42,.40);
+	vec3 hot=mix(base,vec3(1.,.97,.90),.72);
+	float t=TIME*.055;
+	int extra=quality==2?2:quality==1?1:0;
+	vec3 color;
+	if(compact){
+		float veil=fbm(p*3.4+vec3(t*.6,0.,seed),3+extra);
+		color=mix(base*.92,vec3(1.),.35+.45*smoothstep(.30,.80,veil))*(.74+.26*pow(facing,.5));
+	}else{
+		vec3 warp=vec3(fbm(p*3.+vec3(t,0.,seed),3),fbm(p*3.+vec3(4.,t,seed),3),fbm(p*3.+vec3(seed,9.,t),3))-.5;
+		float cells=vnoise(p*(quality==0?15.:31.)+warp*3.5+vec3(0.,t*3.,seed));
+		float plasma=fbm(p*6.+warp*3.1+vec3(seed,t*1.4,0.),3+extra);
+		float strands=ridged(p*4.2+warp*2.4+vec3(t*.7,seed,0.),3+extra);
+		// Zones actives : arcs brillants autour des taches sombres.
+		float region=fbm(p*vec3(1.7,2.5,1.7)+seed*1.7+vec3(t*.05),3);
+		float active=smoothstep(.70-.17*activity,.86-.13*activity,region)*step(.01,activity);
+		float spots=smoothstep(.80-.15*activity,.86-.13*activity,region)*smoothstep(.45,.60,vnoise(p*9.+seed));
+		float energy=.30+.52*plasma+.20*cells*(quality==0?.5:1.)+.24*(strands-.4);
+		energy+=active*(.06+.62*pow(strands,2.2));
+		energy*=1.-spots*.74*step(.01,activity);
+		energy*=.62+.38*pow(facing,.45);
+		color=mix(deep,base,smoothstep(.18,.54,energy));
+		color=mix(color,hot,smoothstep(.60,.98,energy));
+	}
+	// Bord chromosphérique : il se fond dans la couronne voisine.
+	color+=base*pow(1.-facing,2.6)*(compact?.35:.60);
+	color*=1.+smoothstep(1.6,2.,phase)*(1.-smoothstep(2.,2.8,phase))*.6;
+	if(ignition<.999){
+		vec3 gas=mix(vec3(.10,.045,.035),vec3(.62,.16,.05),pow(ridged(p*2.6+vec3(0.,t*2.,seed),4),1.5));
+		color=mix(gas*(.35+.65*facing),color,smoothstep(0.,1.,ignition));
+	}
+	ALBEDO=color+vec3(.10,.34,.36)*edge_glow;
 }

@@ -24,3 +24,13 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_3d=0
 environment/defaults/default_clear_color=Color(0.018,0.036,0.06,1)
+
+[shader_globals]
+celestial_sun={
+"type": "vec3",
+"value": Vector3(-0.80, 0.52, 0.30)
+}
+celestial_sun_color={
+"type": "vec3",
+"value": Vector3(1, 0.96, 0.9)
+}

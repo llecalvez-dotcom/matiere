@@ -716,7 +716,7 @@ func update_fabrication(kind:int,remaining:float,total:float,dt:float):
 		if assembly.kind>=0: assembly.clear()
 		return
 	if assembly.kind!=kind:
-		assembly.begin(kind,rocks.create_model(kind,true),rocks)
+		assembly.begin(kind,rocks.create_model(kind,true,false,rocks.launch_counts.get(kind,0)),rocks)
 	assembly.step(dt,remaining,total)
 	if observing: cabin_layer(assembly)
 
@@ -800,7 +800,8 @@ func face_station(id:int):
 	target=station_heading(id)
 
 func face_launch():
-	var direction:Vector3=launcher.MUZZLE-player_position
+	# Entre la bouche du canon et le point de transfert : tout le tir reste à l'écran.
+	var direction:Vector3=launcher.MUZZLE.lerp(rocks.transfer_position(),.10)-player_position
 	target=rad_to_deg(atan2(direction.x,-direction.z))
 
 func hit(point:Vector2) -> int:

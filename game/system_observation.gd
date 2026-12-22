@@ -45,7 +45,7 @@ func build(source:Node3D,selected:Dictionary,children:Array):
 	view.add_child(light)
 	var kind:int=selected.kind
 	var visual_kind:int=Stellar.remnant_kind(kind,selected.slot) if Stellar.is_star(kind) and selected.get("phase",0)==3 else kind
-	center_model=rocks.create_model(visual_kind,false,true)
+	center_model=rocks.create_model(visual_kind,false,true,selected.slot)
 	view.add_child(center_model)
 	center_model.scale=Vector3.ONE*.54
 	if not bodies.is_empty():
@@ -56,7 +56,7 @@ func build(source:Node3D,selected:Dictionary,children:Array):
 		var radius:=diagram_radius(semi_major(child))
 		var factor:=radius/semi_major(child)
 		add_track(child,factor)
-		var model:Node3D=rocks.create_model(child.kind,false,false)
+		var model:Node3D=rocks.create_model(child.kind,false,false,child.slot)
 		view.add_child(model)
 		var ratio:float=child.diameter_m/maxf(1.,selected.diameter_m)
 		var size:=clampf(.13+sqrt(ratio)*.40,.13,.32)
@@ -111,10 +111,11 @@ func add_track(entry:Dictionary,factor:float):
 
 func illuminate(model:Node3D,direction:Vector3):
 	if model.get_child_count()==0: return
-	var material:Material=model.get_child(0).material_override
-	if material is ShaderMaterial:
-		material.set_shader_parameter("orbital_lighting",true)
-		material.set_shader_parameter("orbital_light",direction)
+	var body:=model.get_child(0)
+	for node in [body]+body.get_children():
+		if node is MeshInstance3D and node.material_override is ShaderMaterial:
+			node.material_override.set_shader_parameter("orbital_lighting",true)
+			node.material_override.set_shader_parameter("orbital_light",direction)
 
 func update_positions():
 	var sunlight:=Vector3(-.7,.3,.5)

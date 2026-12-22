@@ -15,8 +15,10 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `astronomy.gd` | Diamètres, masses/distances de référence et unités astronomiques |
 | `orbital_dynamics.gd`, `gravity_tree.gd`, `navigation.gd` | Dynamique orbitale, octree Barnes–Hut et déplacement d'Arche |
 | `stellar.gd` | Cohortes, phases stellaires et données d'évolution |
+| `variety.gd` | Apparence déterministe de chaque corps selon sa famille et son rang |
+| `celestial_common.gdshaderinc`, `mineral`, `celestial`, `rings`, `star_surface`, `star_corona`, `pulsar_beam`, `nebula`, `orbit_tracks` (`.gdshader`), `orrery.gd` | Matières célestes : bruit, cratères, lumière commune, atmosphères, anneaux, couronnes, gaz |
 | `assembly.gd`, `bead.gdshader`, `assembly_solid.gdshader` | Assemblage par microbilles, transition vers le solide |
-| `launcher.gd`, `launch_glow.gdshader`, `launch_trail.gdshader` | Canon, trajectoire et effets visuels |
+| `launcher.gd`, `launch_glow.gdshader`, `launch_trail.gdshader` | Catapulte à rails, sillage et effets d'arrivée |
 | `observatory.gd`, `close_observation.gd`, `system_observation.gd` | Observation optique, exploration rapprochée, systèmes |
 | `galaxy_view.gd`, `galactic.gdshader`, `galaxy_particles.gdshader` | Galaxies et amas, particules instanciées |
 | `black_hole_*.gdshader*`, `accretion_disk.gdshader`, `photon_ring.gdshader` | Modèles et effets des trous noirs |

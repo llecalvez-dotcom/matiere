@@ -1,56 +1,59 @@
 extends Node3D
 ## Instanced-in-one-draw analytic GPU orbit illustration. The CPU seeds the
 ## star distribution once; the GPU handles motion, twinkle and dust.
-const STAR_COUNT=160000
-const DUST_COUNT=5200
+const STAR_COUNT=70000
 const STARS=preload("galaxy_particles.gdshader")
 
-func build(kind:int,slot:int=0):
+func build(kind:int,slot:int,rocks:Node3D):
 	var random:=RandomNumberGenerator.new()
 	random.seed=9137+kind*113+slot*7
 	if kind==17:
-		var positions:=[Vector3(-.29,.04,.16),Vector3(.28,-.12,-.14),Vector3(.06,.17,.27),Vector3(-.04,-.24,-.26),Vector3(-.25,.20,-.22),Vector3(.31,.17,.19),Vector3(.03,-.08,.05)]
-		for i in positions.size():
-			var galaxy:=Node3D.new()
-			add_child(galaxy)
-			galaxy.position=positions[i]
-			galaxy.scale=Vector3.ONE*random.randf_range(.19,.28)
-			galaxy.rotation=Vector3(random.randf_range(-.8,.8),random.randf_range(0.,TAU),random.randf_range(-.7,.7))
-			var spiral:=i%3!=0
-			make_layer(galaxy,random,18000,false,spiral)
-			if spiral: make_layer(galaxy,random,800,true)
+		for i in 11:
+			var member:=Node3D.new()
+			add_child(member)
+			var bearing:=i*2.399963+random.randf()*.6
+			var reach:=0. if i==0 else .14+.33*sqrt(i/11.)
+			member.position=Vector3(cos(bearing)*reach,random.randf_range(-.20,.20) if i>0 else 0.,sin(bearing)*reach)
+			member.scale=Vector3.ONE*(.36 if i==0 else random.randf_range(.12,.25))
+			member.rotation=Vector3(random.randf_range(-.9,.9),random.randf()*TAU,random.randf_range(-.8,.8))
+			disk(member,rocks,kind,slot,i)
+			make_layer(member,random,2600,rocks.Variety.galaxy(kind,slot,i) if i>0 else {"arms":2.,"pitch":.3,"elliptical":1.})
 	else:
-		make_layer(self,random,STAR_COUNT,false)
-		make_layer(self,random,DUST_COUNT,true)
+		disk(self,rocks,kind,slot,0)
+		make_layer(self,random,STAR_COUNT,rocks.Variety.galaxy(kind,slot))
 
-func make_layer(parent:Node3D,rng:RandomNumberGenerator,count:int,is_dust:bool,spiral:=true):
+# Le disque porte les bras et la poussière ; les particules donnent l'épaisseur.
+func disk(parent:Node3D,rocks:Node3D,kind:int,slot:int,member:int):
+	var plane:=MeshInstance3D.new()
+	var quad:=QuadMesh.new()
+	quad.size=Vector2.ONE*1.06
+	plane.mesh=quad
+	plane.rotation.x=-PI*.5
+	plane.material_override=rocks.galaxy_material(kind,slot,member,2)
+	plane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(plane)
+
+func make_layer(parent:Node3D,rng:RandomNumberGenerator,count:int,look:Dictionary):
 	var vertices:=PackedVector3Array()
 	var colors:=PackedColorArray()
 	var data:=PackedVector2Array()
 	vertices.resize(count)
 	colors.resize(count)
 	data.resize(count)
+	var spheroid:bool=look.elliptical>.5
 	for i in count:
-		var bulge:=not is_dust and rng.randf()<(.095 if spiral else .32)
-		var radius:=-.19*log(1.-rng.randf()*(1.-exp(-.50/.19)))
-		if not bulge and rng.randf()<.24: radius=sqrt(rng.randf())*.49
-		var angle:=rng.randf_range(0.,TAU)
-		var height:=rng.randfn(0.,.015+radius*.023)
+		var bulge:=spheroid or rng.randf()<.20
+		var radius:=minf(.5,-.16*log(1.-rng.randf()*.95))
+		var angle:=rng.randf()*TAU
+		var height:=rng.randfn(0.,.008+radius*.012)
+		var color:=Color("8fb0ff").lerp(Color("ffd9a8"),clampf(1.-radius*2.6+rng.randf_range(-.3,.3),0.,1.))
 		if bulge:
-			radius=absf(rng.randfn(0.,.062))
-			height=rng.randfn(0.,.052)
-		elif spiral and rng.randf()<(.93 if is_dust else .83):
-			# Logarithmic spiral arms with turbulent scatter and a small pitch.
-			var arm:=rng.randi_range(0,1)
-			angle=arm*PI+2.7*log(maxf(radius,.032)/.055)+rng.randfn(0.,.24+radius*.26)
-			if is_dust: angle+=.30
-		if not spiral: height=rng.randfn(0.,.065+radius*.12)
-		var warmth:=clampf(1.-radius*2.,0.,1.)
-		var color:=Color("7898ef").lerp(Color("f4d0a1"),pow(warmth,1.8))
-		if bulge or not spiral: color=Color("fff0d4").lerp(Color("dbaf7a"),rng.randf()*.5)
-		elif rng.randf()<.06: color=Color("ecb6d6").lerp(Color("a8dcf5"),rng.randf())
-		if is_dust: color=color.lerp(Color("a58bc7"),.55)
-		color.a=rng.randf_range(.20,.65) if is_dust else rng.randf_range(.18,.58) if bulge else rng.randf_range(.26,.86)
+			var direction:=Vector3(rng.randfn(),rng.randfn(),rng.randfn()).normalized()*absf(rng.randfn(0.,.13 if spheroid else .05))
+			radius=Vector2(direction.x,direction.z).length()
+			angle=atan2(direction.z,direction.x)
+			height=direction.y*.75
+			color=Color("ffe6c2").lerp(Color("eab47c"),rng.randf()*.6)
+		color.a=rng.randf_range(.10,.42)
 		vertices[i]=Vector3(cos(angle)*radius,height,sin(angle)*radius)
 		colors[i]=color
 		data[i]=Vector2(clampf(radius*2.,0.,1.),rng.randf())
@@ -63,12 +66,11 @@ func make_layer(parent:Node3D,rng:RandomNumberGenerator,count:int,is_dust:bool,s
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS,arrays)
 	var particle_node:=MeshInstance3D.new()
 	particle_node.mesh=mesh
-	particle_node.custom_aabb=AABB(Vector3(-.6,-.24,-.6),Vector3(1.2,.48,1.2))
+	particle_node.custom_aabb=AABB(Vector3(-.6,-.3,-.6),Vector3(1.2,.6,1.2))
 	particle_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material:=ShaderMaterial.new()
 	material.shader=STARS
-	material.set_shader_parameter("dust",is_dust)
-	material.set_shader_parameter("rotation_rate",.095 if is_dust else .072)
-	material.set_shader_parameter("particle_gain",.90 if is_dust else .9)
+	material.set_shader_parameter("rotation_rate",.010)
+	material.set_shader_parameter("particle_gain",.55)
 	particle_node.material_override=material
 	parent.add_child(particle_node)

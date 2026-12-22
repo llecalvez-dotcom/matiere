@@ -8,7 +8,7 @@ varying float particle_energy;
 void vertex(){
 	float radial=UV.x;
 	float seed=UV.y;
-	float angle=TIME*rotation_rate/(.45+radial*.8);
+	float angle=TIME*rotation_rate; // Même vitesse que le disque : les étoiles restent dans les bras.
 	vec3 p=VERTEX;
 	float c=cos(angle),s=sin(angle);
 	VERTEX.x=p.x*c-p.z*s;

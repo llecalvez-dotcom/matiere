@@ -1,8 +1,12 @@
 extends Node3D
-# Exterior electromagnetic launch tube. Local Y is the barrel axis.
+# Catapulte électromagnétique extérieure : trois rails fins et une suite d'anneaux
+# accélérateurs. L'axe Y local est l'axe de tir.
 const MOUNT := Vector3(0.,-1.74,-1.45)
 const AXIS := Vector3(0.,.573576,-.819152)
-const MUZZLE := MOUNT+AXIS*1.70
+const LENGTH := 3.05
+const LOAD_HEIGHT := .62
+const COILS := 7
+const MUZZLE := MOUNT+AXIS*LENGTH
 const FIRE_TIME := 1.30
 const TRANSFER_TIME := 2.45
 const RETRACT_TIME := 3.65
@@ -33,18 +37,10 @@ func _ready():
 	add_child(mechanism)
 	mechanism.rotation.x=deg_to_rad(-55.)
 	mechanism.position=MOUNT+Vector3.DOWN*.62
-	# Structural sleeve, ceramic casing, exposed guide rails and a telescoping muzzle.
-	tube(mechanism,-.12,.24,.46,.31,"9da9ad")
-	tube(mechanism,.15,.46,.43,.33,"e5e9e9")
-	tube(mechanism,.42,.09,.46,.33,"6b797c")
-	for i in 3:
-		var angle := i*TAU/3.
-		var rail:=CylinderMesh.new()
-		rail.top_radius=.045
-		rail.bottom_radius=.045
-		rail.height=.78
-		rail.radial_segments=24
-		part(mechanism,rail,Vector3(cos(angle)*.39,.45,sin(angle)*.39),"a1aeb0")
+	# Berceau de céramique, court et arrondi.
+	tube(mechanism,.02,.34,.47,.33,"e9eeee")
+	tube(mechanism,.21,.05,.485,.33,"c98a4b")
+	tube(mechanism,.29,.10,.45,.34,"6b797c")
 	add_child(flash)
 	flash.position=MUZZLE
 	var quad:=QuadMesh.new()
@@ -56,20 +52,34 @@ func _ready():
 	flash.hide()
 	build_sparks()
 	mechanism.add_child(barrel)
-	tube(barrel,.73,.66,.34,.275,"dce3e3")
-	tube(barrel,.70,.075,.36,.282,"7a8a8e")
-	for j in 4:
-		var coil:=tube(barrel,.82+j*.17,.052,.365,.282,"17292c")
+	for i in 3:
+		var angle:=i*TAU/3.+PI/6.
+		var side:=Vector3(cos(angle),0.,sin(angle))
+		# Longeron blanc fuselé et piste conductrice tournée vers la charge.
+		var spar:=CylinderMesh.new()
+		spar.bottom_radius=.060
+		spar.top_radius=.026
+		spar.height=LENGTH-.32
+		spar.radial_segments=20
+		part(barrel,spar,side*.415+Vector3.UP*(.32+spar.height*.5),"eef1f0")
+		var track:=CylinderMesh.new()
+		track.top_radius=.013
+		track.bottom_radius=.013
+		track.height=LENGTH-.40
+		track.radial_segments=12
+		part(barrel,track,side*.350+Vector3.UP*(.36+track.height*.5),"9faeaf")
+	for j in COILS:
+		var height:=coil_height(j)
+		ring(barrel,height,.418,.026,"dce3e3")
+		var coil:=ring(barrel,height,.372,.013,"17292c")
 		var m:=StandardMaterial3D.new()
 		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.albedo_color=Color("2b5559")
 		coil.material_override=m
 		charge_coils.append(coil)
 		charge_materials.append(m)
-	tube(barrel,1.42,.19,.365,.278,"eef1f0")
-	tube(barrel,1.57,.14,.409,.279,"9faeaf")
-	tube(barrel,1.67,.066,.421,.278,"f4f6f5")
-	tube(barrel,1.698,.022,.348,.279,"203436")
+	ring(barrel,LENGTH-.02,.425,.040,"f4f6f5")
+	ring(barrel,LENGTH-.02,.374,.014,"c98a4b")
 	add_child(glow_light)
 	glow_light.position=MUZZLE+Vector3.UP*.1
 	glow_light.omni_range=3.0
@@ -108,7 +118,8 @@ func update_sparks(d:float,t:float):
 	spark_mesh.visible_instance_count=SPARK_COUNT
 	for i in SPARK_COUNT:
 		var angle:=i*2.39996323
-		var seed:=fposmod(i*.618034,1.)
+		# Tirage indépendant de l'angle : sinon les étincelles dessinent une spirale.
+		var seed:=fposmod(sin(i*78.233+4.1)*43758.5453,1.)
 		var radial:=Vector3(cos(angle),sin(angle)*.819152,sin(angle)*.573576)
 		var velocity:=AXIS*(2.5+5.*seed)+radial*(.45+1.9*seed)
 		var pos:=MUZZLE+velocity*d+radial*.07
@@ -117,6 +128,17 @@ func update_sparks(d:float,t:float):
 		var scale_basis:=Basis.IDENTITY.scaled(Vector3(radius,radius,radius*(1.9+seed*3.)))
 		spark_mesh.set_instance_transform(i,Transform3D(direction_basis*scale_basis,pos))
 		spark_mesh.set_instance_color(i,Color("65d9e8").lerp(Color("f3ffff"),seed))
+
+func coil_height(index:int)->float:
+	return lerpf(.62,LENGTH-.30,float(index)/(COILS-1))
+
+func ring(parent:Node3D,y:float,radius:float,thickness:float,color:String)->MeshInstance3D:
+	var torus:=TorusMesh.new()
+	torus.inner_radius=radius-thickness
+	torus.outer_radius=radius+thickness
+	torus.rings=64
+	torus.ring_segments=16
+	return part(parent,torus,Vector3.UP*y,color)
 
 func part(parent:Node3D,shape:Mesh,pos:Vector3,color:String)->MeshInstance3D:
 	var item:=MeshInstance3D.new()
@@ -221,13 +243,17 @@ func update_mechanism(t:float,first_age:float=-10000.,last_age:float=-10000.):
 	mechanism.position=MOUNT+Vector3.DOWN*(1.-deployment)*.94
 	var d:=maxf(0.,t-FIRE_TIME)
 	var recoil:=.23*exp(-d*7.5)*(1.-exp(-d*95.)) if t>=FIRE_TIME else 0.
-	barrel.position.y= -.32*(1.-deployment)-recoil
+	barrel.position.y= -2.7*(1.-deployment)-recoil
 	var charge:=smoothstep(.34,FIRE_TIME,t)*(1.-smoothstep(FIRE_TIME,FIRE_TIME+.23,t))
 	if fired_index>=0 and fired_index+1<shots.size(): charge=maxf(charge,smoothstep(.04,SHOT_INTERVAL,maxf(0.,t-FIRE_TIME)))
 	for j in charge_materials.size():
-		var wave:=smoothstep(float(j)/5.,float(j)/5.+.21,charge)
-		var pulse:=wave*(.78+.22*sin(t*24.-j*1.8))
-		charge_materials[j].albedo_color=Color("25474c").lerp(Color("acffff"),clampf(pulse,0.,1.))
+		var wave:=smoothstep(float(j)/(COILS+1.),float(j)/(COILS+1.)+.21,charge)
+		var pulse:=wave*(.52+.18*sin(t*24.-j*1.8))
+		# Chaque anneau s'embrase au passage de la charge.
+		var run:=clampf((t-FIRE_TIME+.17)/.17,0.,1.)
+		var gap:=coil_height(j)-lerpf(LOAD_HEIGHT,LENGTH,run*run)
+		if run>0. and gap<.12: pulse=maxf(pulse,exp(-absf(gap)*2.2)*(1.-smoothstep(0.,.34,d)))
+		charge_materials[j].albedo_color=Color("25474c").lerp(Color("c8ffff"),clampf(pulse,0.,1.))
 	flash.visible=t>=FIRE_TIME and d<.43
 	if flash.visible:
 		flash_material.set_shader_parameter("time_ratio",d/.43)

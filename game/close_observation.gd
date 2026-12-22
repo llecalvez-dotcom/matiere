@@ -33,32 +33,34 @@ func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 		aim()
 		return
 	if stellar.is_star(kind) and phase==3:
-		model=rocks.create_model(visual_kind,false,true)
+		model=rocks.create_model(visual_kind,false,true,slot)
 	elif stellar.is_star(kind) and phase==2:
-		model=volumetric(14)
+		model=rocks.create_model(14,false,true,slot)
 		rotating_cloud=model
 		expansion=true
-		var core:Node3D=rocks.create_model(kind,false,true)
-		core.scale=Vector3.ONE*.15
+		var core:Node3D=rocks.create_model(kind,false,true,slot)
+		core.scale=Vector3.ONE*.09
 		model.add_child(core)
 	elif kind in [16,17]:
 		galaxy_preview=preload("galaxy_view.gd").new()
 		view.add_child(galaxy_preview)
-		galaxy_preview.build(kind,slot)
+		galaxy_preview.build(kind,slot,rocks)
 		# Begin above the disk to reveal the spiral arms.
 		pitch=.85
 		distance=1.48
 		aim()
 		return
 	elif kind==14:
-		model=volumetric(kind)
+		model=rocks.create_model(kind,false,true,slot)
 		rotating_cloud=model
 	else:
-		model=rocks.create_model(kind,false,true)
+		model=rocks.create_model(kind,false,true,slot)
 	view.add_child(model)
+	if kind==15:
+		pitch=.52
+		distance=1.32
 	if kind>=7 and kind<=10 and phase<2 and model.get_child_count()>0:
-		var surface=model.get_child(0).material_override
-		if surface is ShaderMaterial: surface.set_shader_parameter("phase",float(phase))
+		rocks.set_stellar_parameter(model,"phase",float(phase))
 	aim()
 
 func build_black_hole():
@@ -96,48 +98,3 @@ func orbit(delta:Vector2):
 func zoom(factor:float):
 	distance=clampf(distance/factor,.78,5.)
 	aim()
-
-func volumetric(kind:int)->Node3D:
-	var root:=Node3D.new()
-	var cloud:=MultiMeshInstance3D.new()
-	var mesh:=MultiMesh.new()
-	mesh.transform_format=MultiMesh.TRANSFORM_3D
-	mesh.use_colors=true
-	var point:=SphereMesh.new()
-	point.radius=1.
-	point.height=2.
-	point.radial_segments=6
-	point.rings=3
-	var material:=StandardMaterial3D.new()
-	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.vertex_color_use_as_albedo=true
-	point.material=material
-	mesh.mesh=point
-	mesh.instance_count=14000 if kind==17 else 9500
-	var random:=RandomNumberGenerator.new()
-	random.seed=1640+kind
-	for i in mesh.instance_count:
-		var position:Vector3
-		var color:=Color("c4d9ff")
-		var radius:=sqrt(random.randf())*.48
-		var angle:=random.randf_range(0.,TAU)
-		if kind==14:
-			# Expanding, irregular shell around the central remnant.
-			var shell:=random.randf_range(.27,.48)
-			var latitude:=random.randf_range(-1.,1.)
-			position=Vector3(cos(angle)*sqrt(1.-latitude*latitude),latitude,sin(angle)*sqrt(1.-latitude*latitude))*shell
-			color=Color("82c9e6").lerp(Color("f4a086"),random.randf())
-		else:
-			var group:=i%7 if kind==17 else 0
-			var arm:=i%3
-			angle=arm*TAU/3.+radius*14.+random.randfn(0.,.28)
-			position=Vector3(cos(angle)*radius,random.randfn(0.,.027+(.07*(1.-radius/.48))),sin(angle)*radius)
-			color=Color("f7c88c").lerp(Color("8eaeed"),clampf(radius*2.+random.randf()*.27,0.,1.))
-			if kind==17:
-				position=position*.28+Vector3(cos(group*TAU/7.),sin(group*2.35)*.28,sin(group*TAU/7.))*.31
-		var size:=random.randf_range(.0007,.0025)
-		mesh.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),position))
-		mesh.set_instance_color(i,color)
-	cloud.multimesh=mesh
-	root.add_child(cloud)
-	return root

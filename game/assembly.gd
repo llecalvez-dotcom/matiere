@@ -5,6 +5,7 @@ const COUNT := 22000
 const FLUX_COUNT := 1800
 const LAB_DIAMETER := .76
 const REVEAL_SECONDS := 1.45
+const SETTLE_SECONDS := 1.9
 var surface_count:=COUNT
 var flux_count:=FLUX_COUNT
 var renderer := MultiMeshInstance3D.new()
@@ -18,6 +19,8 @@ var normals := PackedVector3Array()
 var ranks := PackedFloat32Array()
 var material_layers: Array[ShaderMaterial] = []
 var clock := 0.
+var staging := 0
+var settling := 0. # secondes depuis la fin de l'assemblage
 var last_progress := 0.
 var phase := "idle"
 
@@ -74,7 +77,18 @@ func begin(id:int,new_model:Node3D,geometry):
 	rng.seed=73921+id*173
 	clock=0.
 	last_progress=0.
+	settling=0.
 	phase="assembling"
+	staging=1 if id in [4,5,6] else 2 if id>=7 and id<=12 else 3 if id==13 else 5 if id==15 else 4 if id in [14,16,17] else 0
+	# Les disques sont penchés vers le joueur, sinon il les verrait par la tranche.
+	if id<32: rotation.x=.52 if id in [13,15] else -.55 if id in [16,17] else 0.
+	bead_material.set_shader_parameter("staging",staging)
+	bead_material.set_shader_parameter("kind_rock",1. if id<4 else 0.)
+	var hot:=Color("ff7a24")
+	if staging==2: hot=geometry.Variety.PLASMA[id-7]
+	elif id==14: hot=Color("e58a5a")
+	elif staging==4: hot=Color("9db8ff")
+	bead_material.set_shader_parameter("hot",hot)
 	var triangles := []
 	var surfaces := []
 	# Sample the original normalised model in its own coordinates.
@@ -149,8 +163,19 @@ func set_reveal(value:float):
 		material.set_shader_parameter("assembly_reveal",value)
 		material.set_shader_parameter("assembly_center",model.global_position.y)
 
+# Refroidissement d'une planète ou allumage d'une étoile, à la fin de l'assemblage.
+func finish(progress:float):
+	if staging==1: tune("glow",1.15*pow(1.-progress,1.6))
+	elif staging==2 or staging==5: tune("ignition",smoothstep(.05,1.,progress))
+
+func tune(key:String,value:float):
+	for material in material_layers: material.set_shader_parameter(key,value)
+
 func step(dt:float,remaining:float,total:float):
 	if kind<0: return
+	# Le socle tourne ; un disque garde sa face vers le joueur.
+	if kind<32 and staging>=3: rotation.y=-get_parent().rotation.y
+	elif kind<32: rotation.y=0.
 	if remaining<=0.:
 		if phase!="ready":
 			phase="ready"
@@ -159,6 +184,12 @@ func step(dt:float,remaining:float,total:float):
 			set_reveal(1.)
 			mesh.visible_instance_count=0
 			last_progress=1.
+			finish(0.)
+		if settling<SETTLE_SECONDS:
+			settling+=dt
+			finish(clampf(settling/SETTLE_SECONDS,0.,1.))
+			var pulse:=sin(minf(settling/.55,1.)*PI)*.045 if staging==2 else 0.
+			model.scale=Vector3.ONE*LAB_DIAMETER*(1.+pulse)
 		return
 	clock+=dt
 	var elapsed:=clampf(total-remaining,0.,total)
@@ -173,4 +204,6 @@ func step(dt:float,remaining:float,total:float):
 	bead_material.set_shader_parameter("elapsed",elapsed)
 	bead_material.set_shader_parameter("formation_seconds",formation_seconds)
 	bead_material.set_shader_parameter("materialization",transition)
-	if transition>0.: set_reveal(transition)
+	if transition>0.:
+		finish(0.)
+		set_reveal(transition)

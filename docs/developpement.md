@@ -37,6 +37,8 @@ Vérifier le texte final, les assertions et les erreurs GDScript du journal, pas
 | `observatory.gd` | Zoom, sélection, échelle apparente, séparation |
 | `planetary_systems.gd` | Relations, orbites hiérarchiques, stabilité et restauration ; vérifier la compatibilité avec la décision 0.18 |
 | `pacing_full.gd` | Estimation du temps à partir de l'économie Godot, parcours simulé |
+| `celestial_models.gd` | Dimensions, variété et stabilité des 18 familles, assemblage, tir, lumière et reprise |
+| `celestial_gallery.gd`, `sky_gallery.gd`, `ship_gallery.gd` | Planches d'images dans un dossier absolu donné après `--` ; à lancer graphiquement |
 | `interior.gd` | Navigation/interactions cabine ; potentiellement historique |
 | `migrate_layout.gd` | Migration d'un fichier donné en argument après `--` |
 | `assembly_preview.gd`, `launch_preview.gd`, `atlas_preview.gd`, `cosmic_preview.gd`, `motion_preview.gd` | Captures/contrôles visuels, à lancer graphiquement |

@@ -6,6 +6,7 @@ const Astro = preload("astronomy.gd")
 const Launcher = preload("launcher.gd")
 const Stellar=preload("stellar.gd")
 const C=preload("campaign.gd")
+const Variety=preload("variety.gd")
 const FLIGHT_END := 2.45
 const MUZZLE := Launcher.MUZZLE
 const FIRE_TIME := Launcher.FIRE_TIME
@@ -15,6 +16,7 @@ var launch_counts := {}
 var meshes := {}
 var rng := RandomNumberGenerator.new()
 var texture := NoiseTexture2D.new()
+var volume := NoiseTexture3D.new()
 
 func _ready():
 	port_activity.resize(AUTO_PORT_COUNT)
@@ -39,168 +41,256 @@ func _ready():
 	texture.height = 512
 	texture.noise = noise
 	texture.seamless = true
+	var gas := FastNoiseLite.new()
+	gas.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	gas.frequency=.075
+	gas.fractal_octaves=2
+	volume.width=64
+	volume.height=64
+	volume.depth=64
+	volume.noise=gas
+	volume.seamless=true
 
-func shape(key:int, asteroid:bool, detail:=false, low:=false) -> ArrayMesh:
-	var cache_key:=key+1000 if detail else key+2000 if low else key
+# Silhouettes des petits corps. Le relief fin est ajouté par mineral.gdshader.
+# level : 0 ciel, 1 laboratoire, 2 exploration rapprochée.
+func rock_shape(kind:int,variant:int,level:int)->ArrayMesh:
+	var cache_key:=kind*100+variant*10+level
 	if meshes.has(cache_key): return meshes[cache_key]
-	var noise := FastNoiseLite.new()
-	noise.seed = 3761+key
-	noise.frequency = 2.4
-	noise.fractal_octaves = 5
-	var crater_rng := RandomNumberGenerator.new()
-	crater_rng.seed=3761+key
-	var craters := []
-	for i in (15 if asteroid else 3):
-		var dir := Vector3(crater_rng.randfn(),crater_rng.randfn(),crater_rng.randfn()).normalized()
-		craters.append(Vector4(dir.x,dir.y,dir.z,crater_rng.randf_range(.11,.39)))
-	var sphere := SphereMesh.new()
-	sphere.radius = 1
-	sphere.height = 2
-	sphere.radial_segments = 288 if detail else (44 if asteroid else 32) if low else (120 if asteroid else 72)
-	sphere.rings = 180 if detail else (26 if asteroid else 19) if low else (75 if asteroid else 48)
-	var data := sphere.get_mesh_arrays()
-	var verts: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
-	var amount := .16 if asteroid else .31
-	for i in verts.size():
-		var v := verts[i].normalized()
-		var radius := 1+amount*noise.get_noise_3dv(v)+.023*noise.get_noise_3dv(v*6.)
-		for c in craters:
-			var d:float = v.distance_to(Vector3(c.x,c.y,c.z))/c.w
-			if d<1.38:
-				radius += c.w*(.115*exp(-pow((d-.93)*6.,2))-.37*(1.-smoothstep(.15,.95,d)))
-		if detail: radius+=.009*noise.get_noise_3dv(v*25.)+.003*noise.get_noise_3dv(v*90.)
-		verts[i] = v*radius
-	data[Mesh.ARRAY_VERTEX] = verts
-	var model := ArrayMesh.new()
-	model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
-	meshes[cache_key] = model
+	var rough:=FastNoiseLite.new()
+	rough.seed=3761+kind*61+variant*17
+	rough.frequency=1.
+	rough.fractal_octaves=3
+	var random:=RandomNumberGenerator.new()
+	random.seed=kind*1301+variant*97+5
+	var cuts:Array=[]
+	var craters:Array=[]
+	for i in (9 if kind==0 else 3 if kind==1 and variant%3==2 else 0):
+		var direction:=Vector3(random.randfn(),random.randfn(),random.randfn()).normalized()
+		cuts.append([direction,random.randf_range(.60,.86)])
+	for i in (0 if kind==0 else 7):
+		var direction:=Vector3(random.randfn(),random.randfn(),random.randfn()).normalized()
+		craters.append([direction,random.randf_range(.16,.46)])
+	# Bennu : toupie. Itokawa et 67P : deux lobes réunis par un col.
+	var round_body:=kind==1 and variant==0
+	var spinning_top:=kind==1 and variant%3==1
+	var lobes:=kind==2 and variant%4!=2 or kind==1 and variant==3
+	var neck:=random.randf_range(.38,.54)
+	var head:=random.randf_range(.66,.86)
+	var sphere:=SphereMesh.new()
+	sphere.radius=1.
+	sphere.height=2.
+	sphere.radial_segments=[44,104,184][level]
+	sphere.rings=[24,56,100][level]
+	var data:=sphere.get_mesh_arrays()
+	var points:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		var v:=points[i].normalized()
+		var radius:=1.
+		if lobes: radius=lerpf(neck,1. if v.x>0. else head,pow(absf(v.x),.85))+.10*absf(v.y)
+		if spinning_top: radius=1.-.20*pow(absf(v.y),1.4)+.055*exp(-pow(v.y*5.5,2.))
+		var bulk:=.045 if round_body else .11 if spinning_top else .26 if kind==0 else .19
+		radius+=bulk*rough.get_noise_3dv(v*1.15)+bulk*.34*rough.get_noise_3dv(v*3.7)
+		for cut in cuts:
+			var toward:float=v.dot(cut[0])
+			if toward>.05: radius=minf(radius,lerpf(radius,cut[1]/toward,.86))
+		if not round_body:
+			for crater in craters:
+				var d:float=v.distance_to(crater[0])/crater[1]
+				if d<1.45: radius+=crater[1]*(.075*exp(-pow((d-1.)*5.,2.))-.23*(1.-smoothstep(.25,1.,d)))
+		points[i]=v*radius
+	data[Mesh.ARRAY_VERTEX]=points
+	var surface:=SurfaceTool.new()
+	surface.create_from_arrays(data)
+	surface.generate_normals()
+	var model:=surface.commit()
+	meshes[cache_key]=model
 	return model
+
+func ring_mesh(inner:float,outer:float)->ArrayMesh:
+	var key:=int(outer*1000.)+2000000
+	if meshes.has(key): return meshes[key]
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 128:
+		var a:=Vector3(cos(i*TAU/128.),0.,sin(i*TAU/128.))
+		var b:=Vector3(cos((i+1)*TAU/128.),0.,sin((i+1)*TAU/128.))
+		for point in [a*inner,a*outer,b*outer,a*inner,b*outer,b*inner]:
+			surface.set_normal(Vector3.UP)
+			surface.add_vertex(point)
+	var mesh:=surface.commit()
+	meshes[key]=mesh
+	return mesh
+
+func ball(radius:float,detail:=false)->SphereMesh:
+	var sphere:=SphereMesh.new()
+	sphere.radius=radius
+	sphere.height=radius*2.
+	if detail:
+		sphere.radial_segments=128
+		sphere.rings=64
+	return sphere
+
+func shaded(shader:Shader,values:Dictionary)->ShaderMaterial:
+	var result:=ShaderMaterial.new()
+	result.shader=shader
+	for key in values: result.set_shader_parameter(key,values[key])
+	return result
+
+# Halo, faisceau : décor lumineux exclu des dimensions et de l'assemblage.
+func effect(parent:Node3D,mesh:Mesh,material:ShaderMaterial,extent:float)->MeshInstance3D:
+	var item:=MeshInstance3D.new()
+	item.mesh=mesh
+	item.material_override=material
+	item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	item.custom_aabb=AABB(-Vector3.ONE*extent,Vector3.ONE*extent*2.)
+	item.set_meta("effect",true)
+	parent.add_child(item)
+	return item
+
+func dress_world(item:MeshInstance3D,kind:int,slot:int,level:int):
+	var look:=Variety.world(kind,slot)
+	item.material_override=shaded(preload("celestial.gdshader"),{"quality":level,"world_type":look.world,"color_a":look.colors[0],"color_b":look.colors[1],"color_c":look.colors[2],
+		"seed":look.seed,"cap":look.cap,"cloud":look.cloud,"heat":look.heat,"spot":look.spot,"tilt":look.tilt})
+	if look.ring>0.:
+		var rings:=MeshInstance3D.new()
+		rings.mesh=ring_mesh(1.25,2.3)
+		rings.material_override=shaded(preload("rings.gdshader"),{"quality":level,"ring_color":Color(look.colors[2]).lerp(Color("cbbd9f"),.5),"opacity":look.ring,"seed":look.seed,"inner":1.32,"outer":2.25})
+		rings.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rings.set_meta("rings",true)
+		rings.rotation.z=look.tilt
+		rings.scale=Vector3.ONE*item.mesh.radius
+		item.add_child(rings)
+
+func dress_star(item:MeshInstance3D,kind:int,slot:int,level:int):
+	var look:=Variety.star(kind,slot)
+	var values:={"quality":level,"tint":look.tint,"seed":look.seed,"activity":look.activity,"compact":kind>=11,"phase":0.,"ignition":1.}
+	item.material_override=shaded(preload("star_surface.gdshader"),values)
+	var quad:=QuadMesh.new()
+	quad.size=Vector2.ONE*2.
+	var corona:=effect(item,quad,shaded(preload("star_corona.gdshader"),values),2.4)
+	corona.scale=Vector3.ONE*item.mesh.radius
+	if kind==12:
+		for side in [-1.,1.]:
+			var cone:=CylinderMesh.new()
+			cone.height=3.1
+			cone.top_radius=.62 if side>0. else .06
+			cone.bottom_radius=.06 if side>0. else .62
+			cone.radial_segments=40
+			cone.cap_top=false
+			cone.cap_bottom=false
+			var beam:=SurfaceTool.new()
+			beam.append_from(cone,0,Transform3D(Basis.IDENTITY,Vector3.UP*side*2.45))
+			effect(item,beam.commit(),shaded(preload("pulsar_beam.gdshader"),{"seed":look.seed,"tint":look.tint}),4.2)
+
+# Répercute l'évolution d'une étoile sur sa surface et sa couronne.
+func set_stellar_parameter(model:Node3D,key:String,value:float):
+	if not is_instance_valid(model) or model.get_child_count()==0: return
+	var surface:=model.get_child(0)
+	for node in [surface]+surface.get_children():
+		if node is MeshInstance3D and node.material_override is ShaderMaterial: node.material_override.set_shader_parameter(key,value)
 
 func launch_duration(kind:int) -> float:
 	return 5.7 if kind==0 else 8.0+(kind-1)*.35
 
-func create_model(kind:int, laboratory:=false, detail:=false) -> Node3D:
-	var item := MeshInstance3D.new()
-	if kind<=3:
-		item.mesh = shape(kind*5,kind==1 or kind==3,detail,not laboratory and not detail)
-	else:
-		var sphere := SphereMesh.new()
-		sphere.radius=1.
-		sphere.height=2.
-		if detail:
-			sphere.radial_segments=256
-			sphere.rings=128
-		item.mesh=sphere
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("mineral.gdshader")
-	mat.set_shader_parameter("regolith",texture)
-	mat.set_shader_parameter("seed_shift",kind*1.83)
-	mat.set_shader_parameter("tint",Color("bfb6a8") if kind else Color("939daa"))
-	mat.set_shader_parameter("studio",laboratory or detail)
-	mat.set_shader_parameter("close_detail",detail)
-	if kind<=3:
-		if kind==2:
-			mat.set_shader_parameter("tint",Color("b1c8cc"))
-			item.scale=Vector3(1.,.72,.8)
-		if kind==0: item.scale=Vector3(1.0,.62,.78)
-		item.material_override = mat
-	elif kind in [14,16,17]:
-		var quad := QuadMesh.new()
-		quad.size=Vector2(2.4,2.4)
-		item.mesh=quad
-		var m:=ShaderMaterial.new()
-		m.shader=preload("galactic.gdshader")
-		m.set_shader_parameter("image",preload("res://ngc1232.jpg"))
-		m.set_shader_parameter("noise_map",texture)
-		m.set_shader_parameter("kind",kind)
-		item.material_override=m
-		if kind==17:
-			for j in 4:
-				var galaxy := MeshInstance3D.new()
-				galaxy.mesh=quad
-				galaxy.material_override=m
-				galaxy.position=Vector3(cos(j*TAU/4.),sin(j*TAU/4.),0.)*1.1
-				galaxy.scale=Vector3.ONE*.44
-				galaxy.rotate_z(j*.7)
-				item.add_child(galaxy)
-	elif kind==15:
-		var sun:=StandardMaterial3D.new()
-		sun.albedo_color=Color("fff3d4")
-		sun.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		item.material_override=sun
-		var central:=SphereMesh.new()
-		central.radius=.23
-		central.height=.46
-		item.mesh=central
-		for j in 3:
-			var planet:=MeshInstance3D.new()
-			var globe:=SphereMesh.new()
-			globe.radius=.11+j*.035
-			globe.height=globe.radius*2.
-			planet.mesh=globe
-			var planet_mat:=ShaderMaterial.new()
-			planet_mat.shader=preload("celestial.gdshader")
-			planet_mat.set_shader_parameter("regolith",texture)
-			planet_mat.set_shader_parameter("kind",4+j)
-			planet_mat.set_shader_parameter("tint",Color("668ab4") if j==1 else Color("afa08a"))
-			planet.material_override=planet_mat
-			planet.position=Vector3(cos(j*2.39),sin(j*.8)*.21,sin(j*2.39))*(.53+j*.27)
-			item.add_child(planet)
-	elif kind>=7 and kind<=12:
-		var stellar_material:=ShaderMaterial.new()
-		stellar_material.shader=preload("star_surface.gdshader")
-		stellar_material.set_shader_parameter("regolith",texture)
-		stellar_material.set_shader_parameter("tint",Stellar.COLORS[kind-7])
-		stellar_material.set_shader_parameter("detail",1. if detail else 0.)
-		item.material_override=stellar_material
-	elif kind==13 and not laboratory and not detail:
+func create_model(kind:int, laboratory:=false, detail:=false, slot:=0) -> Node3D:
+	var level:=2 if detail else 1 if laboratory else 0
+	var item:=MeshInstance3D.new()
+	var margin:=1. # Place laissée au halo ou aux anneaux dans une vue cadrée.
+	if kind<=2:
+		var look:=Variety.rock(kind,slot)
+		item.mesh=rock_shape(kind,Variety.rock_shape(slot),level)
+		item.scale=look.stretch
+		item.material_override=shaded(preload("mineral.gdshader"),{"quality":level,"tint":look.tint,"tint2":look.tint2,"seed":look.seed,"ice":look.ice,"metal":look.metal,"crater_density":look.craters})
+	elif kind<=6:
+		item.mesh=ball(1.,detail)
+		dress_world(item,kind,slot,level)
+		if level>0 and item.get_child_count()>0: margin=.58
+	elif kind<=12:
+		item.mesh=ball(1.,detail)
+		dress_star(item,kind,slot,level)
+		if level>0: margin=.42 if kind==12 else .70
+	elif kind==13 and level==0:
 		var plane:=QuadMesh.new()
 		plane.size=Vector2.ONE*22.
 		item.mesh=plane
-		var shader:=ShaderMaterial.new()
-		shader.shader=preload("black_hole_sky.gdshader")
-		item.material_override=shader
+		item.material_override=shaded(preload("black_hole_sky.gdshader"),{})
 		item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	elif kind==13:
-		var m:=StandardMaterial3D.new()
-		m.albedo_color=Color.BLACK
-		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		item.material_override=m
+		item.mesh=ball(1.,detail)
+		var dark:=StandardMaterial3D.new()
+		dark.albedo_color=Color.BLACK
+		dark.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		item.material_override=dark
 		var disk:=MeshInstance3D.new()
 		disk.mesh=accretion_mesh()
-		var glow:=ShaderMaterial.new()
-		glow.shader=preload("accretion_disk.gdshader")
-		glow.set_shader_parameter("regolith",texture)
-		disk.material_override=glow
+		disk.material_override=shaded(preload("accretion_disk.gdshader"),{"regolith":texture})
 		item.add_child(disk)
 		var halo:=MeshInstance3D.new()
-		var shell:=SphereMesh.new()
-		shell.radius=1.06
-		shell.height=2.12
-		shell.radial_segments=128
-		shell.rings=64
-		halo.mesh=shell
-		var photon:=ShaderMaterial.new()
-		photon.shader=preload("photon_ring.gdshader")
-		halo.material_override=photon
+		halo.mesh=ball(1.06,true)
+		halo.material_override=shaded(preload("photon_ring.gdshader"),{})
 		item.add_child(halo)
+	elif kind==14:
+		var look:=Variety.nebula(slot)
+		item.mesh=ball(1.)
+		item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		item.material_override=shaded(preload("nebula.gdshader"),{"quality":level,"volume":volume,"seed":look.seed,"form":look.form,"stretch":look.stretch,"core_color":look.colors[0],"shell_color":look.colors[1],"outer_color":look.colors[2]})
+	elif kind==15:
+		item.mesh=ball(.23)
+		var host:int=[9,8,7,9,10][absi(slot)%5]
+		dress_star(item,host,slot,level)
+		var random:=Variety.random_for(kind,slot)
+		for j in random.randi_range(3,5):
+			var pivot:=preload("orrery.gd").new()
+			item.add_child(pivot)
+			pivot.rotation.y=random.randf()*TAU
+			pivot.rate=.34/pow(1.+j*.55,1.5)
+			var planet:=MeshInstance3D.new()
+			planet.mesh=ball(random.randf_range(.05,.075) if j<2 else random.randf_range(.08,.125))
+			planet.set_meta("rings",true)
+			pivot.add_child(planet)
+			planet.position.x=.46+j*.17
+			dress_world(planet,4 if j<2 else 6 if j%2==0 else 5,1+random.randi_range(1,90),level)
+			planet.material_override.set_shader_parameter("quality",0 if level==0 else 1)
+		# Le plan des orbites fixe aussi les dimensions du modèle.
+		var tracks:=MeshInstance3D.new()
+		tracks.mesh=ring_mesh(.4,1.3)
+		tracks.material_override=shaded(preload("orbit_tracks.gdshader"),{})
+		tracks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		item.add_child(tracks)
 	else:
-		var m := ShaderMaterial.new()
-		m.shader=preload("celestial.gdshader")
-		m.set_shader_parameter("regolith",texture)
-		m.set_shader_parameter("kind",kind)
-		m.set_shader_parameter("close_detail",detail)
-		var colors := ["828b91","5d9bb8","d0b18a","e68161","e7ad6c","fff1cd","acd6ff","effaff","b9d9ff"]
-		m.set_shader_parameter("tint",Color(colors[kind-4]))
-		item.material_override=m
-	var model := Node3D.new()
+		var quad:=QuadMesh.new()
+		quad.size=Vector2(2.4,2.4)
+		item.mesh=quad
+		item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		item.material_override=galaxy_material(kind,slot,0,level)
+		if kind==17:
+			var random:=Variety.random_for(17,slot)
+			item.scale=Vector3.ONE
+			for j in 9:
+				var member:=MeshInstance3D.new()
+				member.mesh=quad
+				member.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				member.material_override=galaxy_material(17,slot,j+1,level)
+				item.add_child(member)
+				var bearing:=j*2.399963+random.randf()*.7
+				var reach:=.55+.95*sqrt((j+.6)/9.)
+				member.position=Vector3(cos(bearing)*reach,sin(bearing)*reach,random.randf_range(-.2,.2))
+				member.rotation=Vector3(random.randf_range(-1.05,1.05),random.randf_range(-.9,.9),random.randf()*TAU)
+				member.scale=Vector3.ONE*random.randf_range(.16,.36)
+	var model:=Node3D.new()
 	model.add_child(item)
-	var bounds := mesh_bounds(model)
-	var extent := maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
-	var factor := 1./maxf(extent,.001)
-	item.scale *= factor
-	item.position = (item.position-bounds.get_center())*factor
+	var bounds:=mesh_bounds(model)
+	var extent:=maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
+	var factor:=margin/maxf(extent,.001)
+	item.scale*=factor
+	item.position=(item.position-bounds.get_center())*factor
 	return model
+
+func galaxy_material(kind:int,slot:int,member:int,level:int)->ShaderMaterial:
+	var look:=Variety.galaxy(kind,slot,member)
+	# L'élément central d'un amas est une elliptique géante.
+	if kind==17 and member==0: look.elliptical=1.
+	return shaded(preload("galactic.gdshader"),{"quality":level,"seed":look.seed,"arms":look.arms,"pitch":look.pitch,"bar":look.bar,"bulge":look.bulge,"elliptical":look.elliptical,"warm":look.warm,"gain":.8 if kind==17 and member==0 else 1.})
 
 func accretion_mesh()->ArrayMesh:
 	if meshes.has(1300): return meshes[1300]
@@ -223,7 +313,7 @@ func accretion_mesh()->ArrayMesh:
 
 func mesh_bounds(root:Node3D) -> AABB:
 	var meshes_in_model := []
-	collect_meshes(root,Transform3D.IDENTITY,meshes_in_model)
+	collect_meshes(root,Transform3D.IDENTITY,meshes_in_model,true)
 	var bounds := AABB()
 	var first := true
 	for entry in meshes_in_model:
@@ -232,12 +322,13 @@ func mesh_bounds(root:Node3D) -> AABB:
 		first=false
 	return bounds
 
-func collect_meshes(node:Node3D,parent_transform:Transform3D,result:Array):
+func collect_meshes(node:Node3D,parent_transform:Transform3D,result:Array,bodies_only:=false):
 	var local := parent_transform*node.transform
-	if node is MeshInstance3D and node.mesh:
+	if node.has_meta("effect"): return
+	if node is MeshInstance3D and node.mesh and not (node.has_meta("rings") and bodies_only):
 		result.append({"mesh":node.mesh,"transform":local})
 	for child in node.get_children():
-		if child is Node3D: collect_meshes(child,local,result)
+		if child is Node3D: collect_meshes(child,local,result,bodies_only)
 
 func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dictionary={}, automatic:=false, release_port:=-1) -> Dictionary:
 	var slot:int = saved.get("slot",launch_counts.get(kind,0))
@@ -262,7 +353,7 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 		orientation=axis.get_rotation_quaternion()*Quaternion(Vector3.RIGHT,sin(slot*1.72+kind)*.85)*Quaternion(Vector3.FORWARD,slot*2.39+kind*.3)
 	var item:Node3D=null
 	if not faint:
-		item=create_model(kind)
+		item=create_model(kind,false,false,slot)
 		add_child(item)
 		item.scale=Vector3.ONE*apparent_size*visual_factor
 		item.quaternion=orientation
@@ -510,7 +601,7 @@ func promote_detail(entry:Dictionary):
 	if not entry.get("faint",false) or not entry.settled: return
 	faint_entries.erase(entry)
 	entry.faint=false
-	entry.body=create_model(entry.kind)
+	entry.body=create_model(entry.kind,false,false,entry.slot)
 	add_child(entry.body)
 	detailed_sky.append(entry)
 	attempt_orbit(entry)
@@ -591,9 +682,9 @@ func update_faint():
 
 func build_launch_effects(obj:Dictionary):
 	if not obj.direct:
-		var payload:=create_model(obj.kind,true)
+		var payload:=create_model(obj.kind,true,false,obj.slot)
 		add_child(payload)
-		payload.scale=Vector3.ONE*.52
+		payload.scale=Vector3.ONE*.46
 		payload.position=MUZZLE
 		payload.hide()
 		obj.payload=payload
@@ -607,11 +698,13 @@ func build_launch_effects(obj:Dictionary):
 	if not obj.direct:
 		var portal:=MeshInstance3D.new()
 		var quad:=QuadMesh.new()
-		quad.size=Vector2.ONE*3.15
+		quad.size=Vector2.ONE*(3.4 if obj.kind<4 else 5.2)
 		portal.mesh=quad
 		var material:=ShaderMaterial.new()
 		material.shader=preload("launch_glow.gdshader")
 		material.set_shader_parameter("transfer",true)
+		material.set_shader_parameter("tint",launch_tint(obj.kind))
+		material.set_shader_parameter("arrival",0 if obj.kind<4 else 1 if obj.kind<7 else 2 if obj.kind<13 else 3 if obj.kind==13 else 4)
 		portal.material_override=material
 		portal.position=transfer_position()
 		portal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -632,6 +725,36 @@ func trajectory(obj:Dictionary,t:float)->Vector3:
 	var b:=end+Vector3(0.,.31,1.8 if obj.direct else 3.1)
 	return start.bezier_interpolate(a,b,end,u)
 
+const TRAIL_STEPS:=38
+
+# Le ruban fait toujours face au joueur ; vu par la tranche, il paraissait haché.
+func trail_eye()->Vector3:
+	var camera:=get_viewport().get_camera_3d() if is_inside_tree() else null
+	return to_local(camera.global_position) if camera else Vector3.ZERO
+
+func ribbon_side(p:Vector3,q:Vector3,eye:Vector3)->Vector3:
+	var side:=(q-p).cross(eye-p)
+	return side.normalized() if side.length_squared()>.0000000001 else Vector3.RIGHT
+
+func launch_tint(kind:int)->Color:
+	if Stellar.is_star(kind): return Variety.PLASMA[kind-7]
+	if kind==13: return Color("ff9a3c")
+	if kind in [4,5,6]: return Color("ffb277")
+	if kind==14: return Color("f08a5c")
+	if kind>=15: return Color("8fb4ff")
+	return Color("35b4c9")
+
+# La charge lévite au fond du rail, puis franchit les bobines jusqu'à la bouche.
+const LOAD_TIME:=.36
+const RAIL_TIME:=.17
+func update_payload_in_rail(obj:Dictionary,t:float):
+	if obj.direct or not is_instance_valid(obj.payload): return
+	obj.payload.visible=t>=FIRE_TIME-LOAD_TIME
+	if not obj.payload.visible: return
+	var run:=clampf((t-FIRE_TIME+RAIL_TIME)/RAIL_TIME,0.,1.)
+	obj.payload.position=Launcher.MOUNT+Launcher.AXIS*lerpf(Launcher.LOAD_HEIGHT,Launcher.LENGTH,run*run)
+	obj.payload.scale=Vector3.ONE*.46*smoothstep(0.,.13,t-FIRE_TIME+LOAD_TIME)
+
 func update_trail(obj:Dictionary,t:float):
 	if not is_instance_valid(obj.trail): return
 	var line:MeshInstance3D=obj.trail
@@ -642,19 +765,21 @@ func update_trail(obj:Dictionary,t:float):
 		return
 	line.show()
 	mesh_line.surface_begin(Mesh.PRIMITIVE_TRIANGLES,trail_material)
-	for i in 22:
-		var h1:=minf(t-float(i)*.020,FLIGHT_END)
-		var h2:=minf(t-float(i+1)*.020,FLIGHT_END)
+	var eye:=trail_eye()
+	var tint:=launch_tint(obj.kind)
+	for i in TRAIL_STEPS:
+		var h1:=minf(t-float(i)*.014,FLIGHT_END)
+		var h2:=minf(t-float(i+1)*.014,FLIGHT_END)
 		if h1<=FIRE_TIME: continue
 		var p:=trajectory(obj,h1)
 		var q:=trajectory(obj,maxf(FIRE_TIME,h2))
 		if p.distance_to(q)<.001: continue
-		var side:Vector3=(q-p).normalized().cross(-p.normalized()).normalized()
-		var radius1:=.102*(1.-float(i)/23.)
-		var radius2:=.102*(1.-float(i+1)/23.)
+		var side:=ribbon_side(p,q,eye)
+		var radius1:=.115*pow(1.-float(i)/TRAIL_STEPS,.8)
+		var radius2:=.115*pow(1.-float(i+1)/TRAIL_STEPS,.8)
 		var fade:=1.-smoothstep(FLIGHT_END,FLIGHT_END+.32,t)
-		var c1:=Color(1.,1.,1.,.82*(1.-float(i)/22.)*fade)
-		var c2:=Color(1.,1.,1.,.82*(1.-float(i+1)/22.)*fade)
+		var c1:=Color(tint,.90*pow(1.-float(i)/TRAIL_STEPS,1.5)*fade)
+		var c2:=Color(tint,.90*pow(1.-float(i+1)/TRAIL_STEPS,1.5)*fade)
 		for point in [[p-side*radius1,Vector2(0,0),c1],[p+side*radius1,Vector2(1,0),c1],[q-side*radius2,Vector2(0,1),c2],[p+side*radius1,Vector2(1,0),c1],[q+side*radius2,Vector2(1,1),c2],[q-side*radius2,Vector2(0,1),c2]]:
 			mesh_line.surface_set_color(point[2])
 			mesh_line.surface_set_uv(point[1])
@@ -878,17 +1003,19 @@ func update_auto_plume(entry:Dictionary,u:float,start:Vector3,a:Vector3,b:Vector
 		return
 	plume.show()
 	mesh_line.surface_begin(Mesh.PRIMITIVE_TRIANGLES,trail_material)
+	var eye:=trail_eye()
+	var tint:=launch_tint(entry.kind)
 	for i in 8:
 		var t1:=maxf(0.,u-float(i)*.016)
 		var t2:=maxf(0.,u-float(i+1)*.016)
 		var p:=start.bezier_interpolate(a,b,destination,.68*t1+.32*smoothstep(0.,1.,t1))
 		var q:=start.bezier_interpolate(a,b,destination,.68*t2+.32*smoothstep(0.,1.,t2))
 		if p.distance_to(q)<.001: continue
-		var side:Vector3=(q-p).normalized().cross(-p.normalized()).normalized()
+		var side:=ribbon_side(p,q,eye)
 		var width:=.048*(1.-float(i)/9.)
 		var fade:=.56*(1.-float(i)/8.)*(1.-smoothstep(.3,.62,u))
 		for point in [[p-side*width,Vector2(0,0),fade],[p+side*width,Vector2(1,0),fade],[q+side*width,Vector2(1,1),fade*.65],[p-side*width,Vector2(0,0),fade],[q+side*width,Vector2(1,1),fade*.65],[q-side*width,Vector2(0,1),fade*.65]]:
-			mesh_line.surface_set_color(Color(1.,1.,1.,point[2]))
+			mesh_line.surface_set_color(Color(tint,point[2]))
 			mesh_line.surface_set_uv(point[1])
 			mesh_line.surface_add_vertex(point[0])
 	mesh_line.surface_end()
@@ -1431,7 +1558,7 @@ func apply_stellar_phase(entry:Dictionary,animate:=false):
 		if entry.get("gravity_tracked",false) and is_instance_valid(entry.body):
 			if not entry.get("residual_visual",false):
 				entry.body.queue_free()
-				entry.body=create_model(Stellar.remnant_kind(entry.kind,entry.slot))
+				entry.body=create_model(Stellar.remnant_kind(entry.kind,entry.slot),false,false,entry.slot)
 				entry.residual_visual=true
 				add_child(entry.body)
 				update_projection(entry,true)
@@ -1439,12 +1566,11 @@ func apply_stellar_phase(entry:Dictionary,animate:=false):
 		faint_dirty=true
 		return
 	if is_instance_valid(entry.body) and entry.body.get_child_count()>0:
-		var surface=entry.body.get_child(0).material_override
-		if surface is ShaderMaterial:
-			if animate:
-				var start:float=surface.get_shader_parameter("phase")
-				create_tween().tween_method(func(value:float): surface.set_shader_parameter("phase",value),start,float(entry.phase),4.)
-			else: surface.set_shader_parameter("phase",float(entry.phase))
+		var body:Node3D=entry.body
+		if animate:
+			var start:float=body.get_child(0).material_override.get_shader_parameter("phase")
+			body.create_tween().tween_method(func(value:float): set_stellar_parameter(body,"phase",value),start,float(entry.phase),4.)
+		else: set_stellar_parameter(body,"phase",float(entry.phase))
 	if entry.get("faint",false): faint_dirty=true
 
 func update_stars(dt:float):
@@ -1464,8 +1590,42 @@ func update_stars(dt:float):
 			for phase in range(previous+1,entry.phase+1):
 				stellar_events.append({"kind":entry.kind,"phase":phase})
 
+# Tout le ciel partage une même lumière. Elle vient d'un astre lointain au début,
+# puis de l'étoile du joueur qui paraît la plus brillante depuis l'Arche.
+const FAR_SUN:=Vector3(-.80,.52,.30)
+const LUMINOSITY=[.0017,.5,1.,120000.,.05,.0]
+var sun_direction:=FAR_SUN.normalized()
+var sun_color:=Color(1.,.96,.90)
+var sun_target:=FAR_SUN.normalized()
+var sun_target_color:=Color(1.,.96,.90)
+var sun_tick:=1.
+func update_sunlight(dt:float):
+	sun_tick+=dt
+	if sun_tick>=1.5:
+		sun_tick=0.
+		var brightest:=0.
+		sun_target=FAR_SUN.normalized()
+		sun_target_color=Color(1.,.96,.90)
+		for i in mini(stellar_entries.size(),240):
+			var star:Dictionary=stellar_entries[i]
+			if not star.settled or star.phase>=3 or not entry_visible(star): continue
+			var ratio:float=float(star.distance_m)/1.0e11
+			var apparent:float=LUMINOSITY[star.kind-7]/maxf(ratio*ratio,1.0e-20)
+			if apparent>brightest:
+				brightest=apparent
+				sun_target=star.origin_direction
+				# Teinte adoucie : les couleurs propres des mondes doivent rester lisibles.
+				sun_target_color=Color(1.,.98,.95).lerp(Variety.PLASMA[star.kind-7],.22)
+	var blend:=1.-exp(-dt*1.6)
+	if sun_direction.dot(sun_target)>-.995: sun_direction=sun_direction.slerp(sun_target,blend).normalized()
+	else: sun_direction=sun_target
+	sun_color=sun_color.lerp(sun_target_color,blend)
+	RenderingServer.global_shader_parameter_set("celestial_sun",navigation.world_to_ship(sun_direction))
+	RenderingServer.global_shader_parameter_set("celestial_sun_color",Vector3(sun_color.r,sun_color.g,sun_color.b))
+
 func _process(dt):
 	advance_navigation(dt)
+	update_sunlight(dt)
 	update_auto_traffic(dt)
 	update_stars(dt)
 	var settled:Array=[]
@@ -1484,7 +1644,9 @@ func _process(dt):
 				if not obj.population_sample and not obj.expanded: queue_population(obj)
 			settled.append(obj)
 			continue
-		if t<FIRE_TIME: continue
+		if t<FIRE_TIME:
+			update_payload_in_rail(obj,t)
+			continue
 		if obj.direct:
 			obj.body.show()
 			obj.body.position=trajectory(obj,t)
@@ -1492,6 +1654,7 @@ func _process(dt):
 		elif t<FLIGHT_END:
 			if is_instance_valid(obj.payload):
 				obj.payload.show()
+				obj.payload.scale=Vector3.ONE*.46*(1.-.7*smoothstep(FLIGHT_END-.16,FLIGHT_END,t))
 				obj.payload.position=trajectory(obj,t)
 				obj.payload.rotate_x(dt*2.8)
 		else:
