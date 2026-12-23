@@ -9,7 +9,7 @@ func snapshot(name:String):
 	if not OS.get_cmdline_user_args().has("--capture"): return
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../"+name+".png"))
+	root.get_texture().get_image().save_png(OS.get_temp_dir().path_join(""+name+".png"))
 
 func run():
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)

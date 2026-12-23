@@ -125,6 +125,7 @@ void fragment(){
 		float lat=p.y+(giant?.095:.05)*warp+(giant?.034:.012)*curls;
 		float band=vnoise(vec3(lat*(giant?8.5:3.6)+seed,seed*.7,.3))*.62+vnoise(vec3(lat*(giant?21.:9.)-seed,1.7,seed))*.38;
 		float streak=fbm(vec3(q.x*2.6,lat*46.,q.z*2.6)+seed,detail_octaves(2));
+		if(quality==2) streak=mix(streak,fbm(vec3(q.x*9.,lat*150.,q.z*9.)+seed+warp*3.,4),.42);
 		band+=(giant?.26:.08)*(streak-.5)+(giant?.16:.05)*curls;
 		albedo=mix(color_a,color_b,smoothstep(.24,.50,band));
 		albedo=mix(albedo,color_c,smoothstep(.48,.72,band));

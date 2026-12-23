@@ -160,16 +160,17 @@ func run():
 		game.close_dialog()
 	if wants(["carte"]):
 		game.show_universe_map()
-		await shot("carte",10)
+		await shot("carte",120)
 		game.close_dialog()
 	if wants(["observatoire"]):
 		game.toggle_observatory()
 		await shot("observatoire",20)
+		game.observatory.toggle_desk()
 		for entry in game.space.rocks.objects:
 			if entry.kind==6:
 				game.observatory.select(entry)
 				break
-		await shot("observatoire-cible",30)
+		await shot("observatoire-cible",140)
 		game.close_dialog()
 	if wants(["victoire"]):
 		game.victory()

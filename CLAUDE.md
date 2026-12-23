@@ -1,6 +1,6 @@
 # MATIÈRE — contexte permanent pour Claude Code
 
-Tu reprends un jeu Godot existant et jouable, version 0.23.0. Le créateur s'appelle Léon. Les échanges et les textes du jeu sont en français. Dépôt : https://github.com/llecalvez-dotcom/matiere.
+Tu reprends un jeu Godot existant et jouable, version 0.25.0. Le créateur s'appelle Léon. Les échanges et les textes du jeu sont en français. Dépôt : https://github.com/llecalvez-dotcom/matiere.
 
 ## Au début d'une session
 
@@ -18,7 +18,7 @@ Tu reprends un jeu Godot existant et jouable, version 0.23.0. Le créateur s'app
 - Le laboratoire découvre les plans avant leur construction physique. Une étude prend du temps, se voit dans une chambre et ne ferme jamais le laboratoire. Les machines, les améliorations, les pôles et les lois physiques se débloquent progressivement. La barre du bas, petite et sans texte, sert surtout à rejoindre les machines ; les actions importantes nécessitent leur utilisation sur place. L'Atlas (ancienne machine « Archives », clé interne `archives`) n'y figure pas.
 - Le canon tire les constructions manuelles. Les automates déploient leurs productions par les ouvertures périphériques de l'Arche et exigent des lancements manuels préalables. Leurs productions ne déclenchent aucun message à l'écran.
 - Le carnet propose des défis facultatifs, que le joueur valide lui-même contre des insignes et des avantages permanents.
-- L'Arche est en déplacement continu. L'univers doit entourer le joueur, avec distances et dimensions cohérentes. Les nouveaux lancements préservent les anciens représentants. Rien ne traverse jamais l'Arche, sauf un impact annoncé que le joueur a laissé venir. Pas de lignes ni de tracés d'orbite dans le ciel.
+- L'Arche est en déplacement continu. L'univers doit entourer le joueur, avec distances et dimensions cohérentes. Les nouveaux lancements préservent les anciens représentants. Rien ne traverse jamais l'Arche, sauf un impact annoncé que le joueur a laissé venir. Pas de lignes ni de tracés d'orbite dans le ciel. La souris dirige le regard ; le télescope s'ouvre sans aucune interface.
 - Les orbites apparaissent lorsque les conditions physiques les permettent. Éviter la création forcée de systèmes. Le temps peut être accéléré pour rendre les mouvements visibles. L'évolution stellaire apporte des découvertes et des récompenses sans freiner la progression.
 - Chaque nouvelle découverte explique la science au joueur. Les premiers objets de chaque famille portent des noms historiques appropriés, accessibles dans la carte et l'Atlas.
 - Direction artistique : « une Arche blanche et calme, un univers spectaculaire ». Habitat blanc cassé, lisse, formes arrondies, très peu de détails ; la couleur vient de la matière et du ciel. Un peu de chêne (anneau du sol, banquette, laboratoire, Atlas). Interfaces en verre dépoli, boutons en pilule, peu de texte. Couleur secondaire : vert sauge pâle, sable avec parcimonie. Jamais de bleu ou de turquoise électrique dans l'interface ni dans l'Arche.

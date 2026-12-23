@@ -31,6 +31,8 @@ var comfort:Dictionary={} # Feuille suivie et alertes choisies par le joueur.
 const STUDY_BAYS:=2
 const YIELD:=12. # Rythme général de la production.
 const WORK:=.25 # Part des durées de fabrication de référence.
+const HAND:=.0075 # Secondes de production récoltées par clic.
+const OFFLINE_FROM:=300. # Absence minimale, en secondes, pour sceller un stock.
 const LAW_TIME:={"pole:industry":9.,"foundry":8.,"archives":8.,"automates":12.,"inertia":15.,"angular":20.,"gravity":25.,"kepler":35.,"fusion":45.,"radiation":50.,"relativity":70.}
 var studies:Array=[]
 var study_events:Array=[] # Études terminées, à annoncer.
@@ -120,7 +122,10 @@ func bonus() -> float:
 func click_amount()->float:
 	var base:=1
 	for i in solved: base+=CLICK_REWARDS[int(i)]
-	return float(base)*multiplier()*pow(1.04,click_rank)*pow(1.12,prestige_ranks[1])*(1.+.20*perk("main"))
+	# La main suit la production : sans cela, clics, branche « Clics » et avantage
+	# « Main sûre » ne vaudraient plus rien dès le premier collecteur.
+	var follows:=rate()*HAND*(1.+(base-1)/100.)
+	return (float(base)*multiplier()*pow(1.04,click_rank)+follows)*pow(1.12,prestige_ranks[1])*(1.+.20*perk("main"))
 
 ## Avantage permanent acheté dans le carnet de défis (challenges.gd).
 func perk(id:String)->int:
@@ -154,11 +159,10 @@ const MATURITY:=1.08   # par point de Big Bang laissé en attente
 const MATURE_FROM:=20 # au-delà de ce nombre de points
 var maturity_key:=""
 var maturity_now:=1.
+var gain_now:=0
+var point_now:="0"
 func maturity()->float:
-	var key:=cycle_value+"/"+str(bangs)
-	if key!=maturity_key:
-		maturity_key=key
-		maturity_now=pow(MATURITY,maxi(0,gain()-MATURE_FROM))
+	weigh()
 	return maturity_now
 
 func rate() -> float:
@@ -172,14 +176,23 @@ func threshold() -> String:
 	return "25"+"0".repeat(4*bangs)
 
 func gain() -> int:
-	if bangs>=8 or C.less(cycle_value,threshold()): return 0
-	var reward := 5
-	var at := threshold()
-	while true:
+	weigh()
+	return gain_now
+
+## Points, prochain seuil et maturité ne changent qu'avec la valeur lancée : jusqu'à
+## 120 doublements de 35 chiffres, trop longs à refaire à chaque image.
+func weigh():
+	var key:=cycle_value+"/"+str(bangs)
+	if key==maturity_key: return
+	maturity_key=key
+	var at:=threshold()
+	var passed:=0
+	while not C.less(cycle_value,at):
 		at=C.plus(at,at)
-		if C.less(cycle_value,at): break
-		reward+=1
-	return reward
+		passed+=1
+	point_now=at
+	gain_now=4+passed if passed>0 and bangs<8 else 0
+	maturity_now=pow(MATURITY,maxi(0,gain_now-MATURE_FROM))
 
 func finished() -> bool:
 	return sent==total
@@ -190,8 +203,7 @@ func update_progress():
 	else:
 		var ratio := float(weighted_sent)*100./float(weighted_total)
 		if ratio<.001:
-			var exponent := floori(log(ratio)/log(10.))
-			progress_text = ("%.3f" % (ratio/pow(10.,exponent))).replace(".",",")+" × 10"+C.exponent(exponent)+" %"
+			progress_text=C.scientific(ratio,3)+" %"
 		elif ratio>=99.999999: progress_text="> 99,999999 %"
 		else: progress_text=("%.6f" % ratio).replace(".",",").rstrip("0").rstrip(",")+" %"
 
@@ -221,7 +233,7 @@ func upgrade() -> bool:
 	return true
 
 func missing(i:int) -> String:
-	return C.plus(C.TARGETS[i],credited[i],-1)
+	return C.plus(C.TARGETS[i],credited[i],-1) if C.less(credited[i],C.TARGETS[i]) else "0"
 
 func category_unlocked(i:int) -> bool:
 	return level>=C.UNLOCK[i] and (i==0 or not C.less(credited[i-1],C.PREVIOUS_REQUIRED[i]))
@@ -316,9 +328,8 @@ func purge()->float:
 
 # Valeur de cycle à atteindre pour gagner un point de plus au Big Bang.
 func next_point()->String:
-	var at:=threshold()
-	while not C.less(cycle_value,at): at=C.plus(at,at)
-	return at
+	weigh()
+	return point_now
 
 # ---- Études ----
 
@@ -564,7 +575,7 @@ func finish_allocation()->bool:
 
 func snapshot_save()->Dictionary:
 	var state:={}
-	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet","prestige_ranks","prestige_earned","big_bang_discovered","researched","built","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry","milestones","milestone_events","comfort","studies"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet","prestige_ranks","prestige_earned","big_bang_discovered","researched","built","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry","milestones","milestone_events","comfort","studies","purge_wait"]:
 		var value=get(key)
 		if key!="visual_layout" and (value is Array or value is Dictionary): value=value.duplicate(true)
 		state[key]=value
@@ -605,10 +616,15 @@ func persist_snapshot(snapshot:Dictionary,path:String)->bool:
 		snapshot["layout_format"]=2
 	var file:=FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not file: return false
-	file.store_string(JSON.stringify(snapshot,"",true,true))
+	var bytes:=JSON.stringify(snapshot,"",true,true).to_utf8_buffer()
+	snapshot.erase("visual_layout") # Libéré ici, hors du fil du jeu : 10 ms avec 80 000 astres.
+	var ok:=file.store_buffer(bytes)
 	file.flush()
-	var ok:=file.get_error()==OK
+	ok=ok and file.get_error()==OK
 	file.close()
+	# Un disque plein tronque parfois sans le dire : seule la taille écrite fait foi.
+	file=FileAccess.open(path+".tmp",FileAccess.READ)
+	ok=ok and file!=null and file.get_length()==bytes.size()
 	return ok and DirAccess.rename_absolute(path+".tmp",path)==OK
 
 func save_game(path:=PATH)->bool:
@@ -618,7 +634,9 @@ func save_game(path:=PATH)->bool:
 # chargement réussi la remplace.
 const BACKUP:=".secours"
 const DAMAGED:=".abimee"
-var recovered:="" # "", "secours" ou "perdue"
+const NEWER:=".recente"
+var lapsed:=false # Le défi hors ligne a expiré pendant l'absence.
+var recovered:="" # "", "secours", "perdue" ou "récente"
 var keep_backup:=false # Les tests n'en laissent pas derrière eux.
 
 static func read_save(path:String):
@@ -626,10 +644,13 @@ static func read_save(path:String):
 	var parser:=JSON.new()
 	if parser.parse(FileAccess.get_file_as_string(path))!=OK: return null
 	var data=parser.data
-	return data if data is Dictionary and data.has("last_save") and data.has("bodies") else null
+	return data if data is Dictionary and data.has("last_save") and data.get("bodies") is Array else null
 
 func load_game(path := PATH):
 	var wanted:=path
+	# Windows efface l'ancien fichier avant de renommer le nouveau : une coupure entre
+	# les deux ne laisse que l'écriture complète.
+	if not FileAccess.file_exists(path) and read_save(path+".tmp")!=null: DirAccess.copy_absolute(path+".tmp",path)
 	# Copy the previous save into the new version without writing to the original.
 	if path==PATH and not FileAccess.file_exists(PATH):
 		for previous in ["user://arche-18.json","user://arche-17.json","user://arche-16.json","user://arche-15.json","user://arche-14.json","user://arche-13.json","user://arche-12.json","user://arche-11.json","user://arche-10.json","user://arche-09.json","user://arche-08.json","user://arche-07.json","user://arche-06.json","user://arche-051.json","user://arche-05.json"]:
@@ -653,11 +674,12 @@ func load_game(path := PATH):
 	for key in ["stock","produced","remaining","sealed"]:
 		set(key,float(state.get(key,0)))
 	for key in ["level","construction","bangs","points","refining","last_save"]:
-		set(key,int(state[key]))
+		set(key,int(state.get(key,get(key))))
 	for key in ["solved","atlas","fast","sound","challenge"]:
-		set(key,state[key])
+		if state.has(key): set(key,state[key])
 	for i in solved.size():
 		solved[i] = int(solved[i])
+	purge_wait=clampf(float(state.get("purge_wait",0.)),0.,PURGE_DELAY)
 	batch = state.get("batch","1")
 	visual_layout=state.get("visual_layout",null)
 	if state.get("layout_format",0)==2 and visual_layout is Array: visual_layout=decode_layout(visual_layout)
@@ -684,8 +706,23 @@ func load_game(path := PATH):
 		known_foundry=foundry_rank
 		big_bang_discovered=level>=6 or bangs>0
 		prestige_earned=points+bangs*5
+	# Écrite par une version plus récente : l'original est mis de côté, et on garde ce
+	# que cette version sait montrer.
+	if state.bodies.size()>bodies.size() or level>C.PRICE.size() or state.get("layout_format",0)>2 or solved.any(func(i): return i>=KNOWLEDGE.size()):
+		DirAccess.copy_absolute(path,path+NEWER)
+		recovered="récente"
+		level=mini(level,C.PRICE.size())
+		known_collector=mini(known_collector,C.PRICE.size())
+		foundry_rank=mini(foundry_rank,bodies.size()-1)
+		known_foundry=mini(known_foundry,bodies.size()-1)
+		if construction>=bodies.size(): construction=-1
+		solved=solved.filter(func(i): return i<KNOWLEDGE.size())
+		for list in [factory_ranks,factory_enabled,factory_orders]: list.resize(bodies.size())
+		for key in ["credited","manual_sent","automatic_sent","legacy_sent"]: if state.get(key) is Array: state[key].resize(bodies.size())
+		if state.get("layout_format",0)>2: visual_layout=null # Le ciel se replace seul.
+		elif visual_layout is Array: visual_layout=visual_layout.filter(func(entry): return int(entry.kind)<bodies.size())
 	# Older saves only recorded the current universe. Ignore their matter-based percentage.
-	for i in state.bodies.size():
+	for i in mini(state.bodies.size(),bodies.size()):
 		var old = state.bodies[i]
 		bodies[i] = old if old is String else str(int(old))
 		credited[i] = state.credited[i] if state.has("credited") else bodies[i]
@@ -706,14 +743,22 @@ func load_game(path := PATH):
 		sent = C.plus(sent,credited[i])
 		weighted_sent = C.plus(weighted_sent,C.launch_value(i,credited[i]))
 		cycle_value = C.plus(cycle_value,C.launch_value(i,bodies[i]))
+	# JSON relit les entiers en décimaux, et `has` les distingue : sans conversion, chaque
+	# lancement ajoutait 5 % par famille complète. Les listes déjà gonflées sont réparées.
+	var complete:=milestones.map(func(i): return int(i))
+	milestones=[]
 	for i in bodies.size():
-		if missing(i)=="0" and not milestones.has(i): milestones.append(i)
+		if missing(i)=="0" or complete.has(i): milestones.append(i)
+	milestone_events=milestone_events.map(func(i): return int(i)).filter(func(i): return i<bodies.size())
+	for i in prestige_ranks.size(): prestige_ranks[i]=int(prestige_ranks[i])
 	update_progress()
 	var now := Time.get_unix_time_from_system()
 	# Une étude lancée se poursuit pendant l'absence du joueur.
 	for item in studies: item.remaining=maxf(.5,float(item.remaining)-maxf(0.,now-last_save))
 	if not challenge.is_empty() and now >= challenge.deadline:
+		lapsed=sealed>0
 		sealed = 0
 		challenge.clear()
-	elif sealed == 0 and now-last_save >= 1:
-		sealed = floor(rate()*0.05*minf(14400,now-last_save))
+	elif challenge.is_empty() and now-last_save>=OFFLINE_FROM:
+		# Un vieux stock laissé de côté ne s'ajoute pas, mais ne bloque pas un meilleur.
+		sealed = maxf(sealed,floor(rate()*0.05*minf(14400,now-last_save)))

@@ -13,7 +13,7 @@ float rounded(vec2 p,vec2 b,float r){
 void fragment(){
 	vec2 p=(UV-.5)*extent;
 	float d=rounded(p,extent*.5-.75,radius);
-	float scale=1./(SCREEN_PIXEL_SIZE.x*1440.);
+	float scale=1./(SCREEN_PIXEL_SIZE.y*880.);
 	float lod=blur+log2(max(scale,.5));
 	vec2 spread=SCREEN_PIXEL_SIZE*exp2(lod)*.75;
 	vec3 c=textureLod(behind,SCREEN_UV,lod).rgb*2.;

@@ -55,7 +55,7 @@ func run():
 			game.space.turn(float(pose[1])-game.space.yaw,0.)
 			await process_frame
 			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../arche19-"+pose[2]+".png"))
+			root.get_texture().get_image().save_png(OS.get_temp_dir().path_join("arche19-"+pose[2]+".png"))
 	game.save(true)
 	game.queue_free()
 	await process_frame

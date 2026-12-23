@@ -65,6 +65,18 @@ func run():
 		for origin in [space.POLE_HOME,space.POLE_INDUSTRY,Vector3(-1.1,0,0),Vector3(1.1,.1,-.3),Vector3(0,.2,0)]:
 			if hits(origin,origin+direction*14.).is_empty(): leaks+=1
 	assert(leaks==0,"Fuites, porte ouverte : %d" % leaks)
+	# La plinthe rejoint la collerette, dont les pieds s'enfoncent dans le plancher.
+	for side in [-1.,1.]:
+		for way in [-1.,1.]:
+			for k in 40:
+				var turn:float=way*lerpf(.336,.50,k/39.)
+				var at:=Vector3(side*(4.35-cos(turn)*2.965),0.,sin(turn)*2.965)
+				var above:Array=[]
+				for step in [-.012,0.,.012]: above+=hits(at+Vector3(side*step,-1.30,0.),at+Vector3(side*step,-1.488,0.))
+				assert(not above.is_empty(),"Trou au pied de la collerette, côté %s, angle %.3f" % [side,turn])
+	# Le plafond du corridor garde ses distances avec les lampes : au-delà, il brûle.
+	for child in space.get_children()+shell.get_children():
+		if child is OmniLight3D and absf(child.position.x)<1. and child.light_energy>.1: assert(child.position.y<.9)
 	# Devant la baie, seul le verre sépare le joueur de l'espace.
 	for angle in [-30.,-12.,0.,14.,30.]:
 		var direction:=Basis(Vector3.UP,deg_to_rad(angle))*Vector3.FORWARD

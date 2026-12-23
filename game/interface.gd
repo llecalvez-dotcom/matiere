@@ -3,6 +3,7 @@ extends Control
 ## Le sauge sert à agir et à suivre une progression, le sable signale un rang ou
 ## une action sur place, l'abricot ce qui manque. Rien d'autre n'est coloré.
 
+const Frame = preload("frame.gd")
 const WHITE = Color("f7f6f1")
 const MUTED = Color("b3beb8")
 const SAGE = Color("b4cfb9")
@@ -30,6 +31,20 @@ func _init():
 	regular.font_weight = 500
 	heavy.font_names = regular.font_names
 	heavy.font_weight = 650
+
+# Bulles d'aide du système, au même style que les panneaux.
+func tip_theme() -> Theme:
+	var look := Theme.new()
+	var pill := box(Color(BG,.96),DIM,12)
+	pill.content_margin_left = 14
+	pill.content_margin_right = 14
+	pill.content_margin_top = 7
+	pill.content_margin_bottom = 7
+	look.set_stylebox("panel","TooltipPanel",pill)
+	look.set_font("font","TooltipLabel",regular)
+	look.set_font_size("font_size","TooltipLabel",14)
+	look.set_color("font_color","TooltipLabel",WHITE)
+	return look
 
 func put(parent: Node, child: Control,x,y,w,h):
 	parent.add_child(child)
@@ -60,11 +75,17 @@ func screen(parent,x,y,w,h,radius := 28,opacity := .60) -> Panel:
 	frost(face,radius,opacity)
 	return face
 
+# Les graphismes légers remplacent le verre dépoli par une teinte unie.
+static var plain_glass := false
+static func glass_shader() -> Shader:
+	return preload("glass_plain.gdshader") if plain_glass else preload("frost.gdshader")
+
 func frost(face:Control,radius := 28,opacity := .60):
 	var pane := ColorRect.new()
 	pane.mouse_filter = MOUSE_FILTER_IGNORE
 	pane.material = ShaderMaterial.new()
-	pane.material.shader = preload("frost.gdshader")
+	pane.material.shader = glass_shader()
+	pane.add_to_group("glass")
 	pane.material.set_shader_parameter("tint",Color(Color("18201d"),opacity))
 	pane.show_behind_parent = true
 	face.add_child(pane,false,Node.INTERNAL_MODE_FRONT)
@@ -139,8 +160,21 @@ func paragraph(parent,content,x,y,w,h,font_size := 18,color := MUTED) -> Label:
 	child.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	return child
 
+# Une ligne qui doit tenir : elle rapetisse un peu, puis finit par « … ».
+func fit_line(target:Label,text:String,width:float,largest:int,smallest:=12):
+	var font:=target.get_theme_font("font")
+	var chosen:=largest
+	while chosen>smallest and font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,chosen).x>width: chosen-=1
+	target.add_theme_font_size_override("font_size",chosen)
+	target.clip_text=true
+	target.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	target.text=text
+	target.size.x=width
+
 func text_height(content:String,width:float,font_size:int) -> float:
-	return regular.get_multiline_string_size(content,HORIZONTAL_ALIGNMENT_LEFT,width,font_size).y+font_size*.45
+	# Un Label ajoute 3 points entre deux lignes ; sans eux, la dernière était coupée.
+	var tall:=regular.get_multiline_string_size(content,HORIZONTAL_ALIGNMENT_LEFT,width,font_size).y
+	return tall+3.*roundf(tall/regular.get_height(font_size)-1.)+font_size*.45
 
 func soft(color:Color,border:Color,radius) -> Soft:
 	var bright := color.a>.8 and color.get_luminance()>.35
@@ -159,7 +193,9 @@ func dress(btn:Button,base:Color,hover:Color,border:Color,ink:Color,radius := 22
 func action(parent,content,x,y,w,h,callback: Callable,primary := false,font_size := 17) -> Button:
 	var btn := Button.new()
 	btn.text = content
-	if primary: dress(btn,SAGE,SAGE_UP,CLEAR,INK)
+	if primary:
+		dress(btn,SAGE,SAGE_UP,CLEAR,INK)
+		btn.set_meta("main",true) # Entrée l'actionne aussi.
 	else: dress(btn,Color(1,1,1,.085),Color(1,1,1,.15),Color(1,1,1,.26),WHITE)
 	btn.add_theme_font_override("font",heavy)
 	btn.add_theme_font_size_override("font_size",font_size)
@@ -284,18 +320,19 @@ func family_grid(parent,x,y,columns:int,cell_w:float,cell_h:float,size:float,qua
 			var title := paragraph(btn,PLURALS[i],2,size+6.,cell_w-10.,44,13,WHITE if present else FADED)
 			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			label(btn,amount(quantities[i]) if present else "—",2,size+50.,cell_w-10.,18,13,SAGE if present else FADED,true,1)
+			fit_line(label(btn,"",2,size+50.,cell_w-10.,18,13,SAGE if present else FADED,true,1),amount(quantities[i]) if present else "—",cell_w-10.,13,10)
 		buttons.append(btn)
 	return buttons
 
 # Quantité exacte et lisible : 6 577, puis 1,2 × 10¹² au-delà du million.
 func amount(quantity:String) -> String:
 	if quantity.length()>6: return preload("campaign.gd").compact(quantity)
-	return quantity.insert(quantity.length()-3," ") if quantity.length()>3 else quantity
+	return quantity.insert(quantity.length()-3," ") if quantity.length()>3 else quantity
 
 func counted(quantity:String,kind:int) -> String:
 	var rules = preload("campaign.gd")
-	return "%s %s" % [amount(quantity),rules.NAMES[kind] if quantity=="1" else PLURALS[kind]]
+	var name_of:String=rules.NAMES[kind] if quantity in ["0","1"] else PLURALS[kind]
+	return "%s %s" % [amount(quantity),name_of.left(1).to_lower()+name_of.substr(1)]
 
 # Jauge des grandes quantités : les objectifs vont jusqu'à 10³⁴, une échelle
 # linéaire resterait vide presque toute la partie.

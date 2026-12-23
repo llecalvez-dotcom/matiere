@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
+uniform float aspect = 1.636;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
@@ -14,7 +15,7 @@ float stars(vec2 p, float scale, float seed) {
 }
 void fragment() {
 	vec2 uv=UV;
-	vec2 p=vec2((uv.x-.5)*1.636,uv.y-.5);
+	vec2 p=vec2((uv.x-.5)*aspect,uv.y-.5);
 	vec3 col=mix(vec3(.012,.018,.020),vec3(.038,.054,.054),uv.y);
 	float blue=exp(-length((p-vec2(-.52,.47))*vec2(1.05,3.8))*3.4);
 	float copper=exp(-length((p-vec2(.55,.53))*vec2(1.1,4.0))*3.3);

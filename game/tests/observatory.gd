@@ -11,7 +11,7 @@ func snapshot(key:String):
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../"+key+".png"))
+	root.get_texture().get_image().save_png(OS.get_temp_dir().path_join(""+key+".png"))
 
 func click_at(pos:Vector2):
 	for pressed in [true,false]:
@@ -44,26 +44,53 @@ func run():
 	click_at(game.dock.tool_center(1))
 	assert(game.dialog=="observe" and game.space.observing)
 	game.observatory.cycle(1)
-	assert(game.observatory.selected.kind==0)
-	game.observatory.zoom_by(4.)
-	for i in 30:
-		game.space._process(.05)
-	assert(is_equal_approx(game.space.observation_zoom,4.))
-	assert(game.space.camera.fov<20.)
-	assert(game.space.rocks.inspect_at(Vector2(720,440),game.space.camera).kind==0)
+	var scope=game.observatory
+	# À l'ouverture, aucun élément d'interface ne couvre le ciel.
+	assert(scope.bare and not scope.desk.visible and not game.signs.visible and not game.notice.visible)
+	assert(not scope.selected.is_empty() and is_instance_valid(scope.stage))
+	scope.select(scope.catalogue[0])
+	assert(scope.selected.kind==0)
+	# L'approche part de la taille réelle dans le ciel et grandit sans jamais reculer.
+	assert(scope.stage.share_start<.2)
+	var share:=0.
+	for i in 60:
+		scope._process(.05)
+		if i<30: assert(scope.stage.share+.0001>=share)
+		share=scope.stage.share
+	assert(scope.stage.arrived() and absf(scope.stage.share-scope.stage.share_goal)<.02)
+	assert(scope.space.observation_zoom<1.35)
 	await snapshot("arche09-zoom")
-	game.observatory.enter_close()
-	assert(is_instance_valid(game.observatory.close_view))
-	var camera_before:Vector3=game.observatory.close_view.camera.position
-	game.observatory.close_view.orbit(Vector2(230,44))
-	assert(not camera_before.is_equal_approx(game.observatory.close_view.camera.position))
+	# La souris tourne autour de l'astre, la molette rapproche puis rend la main au ciel.
+	var camera_before:Vector3=scope.stage.camera.position
+	scope.sweep(Vector2(24.,5.))
+	for i in 10: scope._process(.05)
+	assert(not camera_before.is_equal_approx(scope.stage.camera.position))
+	var framed:float=scope.stage.share_goal
+	scope.zoom_by(1.5)
+	assert(scope.stage.share_goal>framed)
+	for i in 40: scope.zoom_by(1./1.22)
+	assert(scope.stage.leaving)
+	for i in 60: scope._process(.05)
+	assert(not is_instance_valid(scope.stage) and scope.selected.is_empty())
+	# Zoom libre : progressif, borné, et le champ de l'image le suit.
+	scope.release()
+	scope.zoom_goal=4.
+	for i in 40: scope._process(.05)
+	assert(not is_instance_valid(scope.stage) and is_equal_approx(game.space.observation_zoom,4.) and game.space.camera.fov<20.)
+	for i in 30: scope.zoom_goal=clampf(scope.zoom_goal*1.5,1.,scope.FULL)
+	assert(is_equal_approx(scope.zoom_goal,scope.FULL))
+	# Les instruments apparaissent et disparaissent d'une touche.
+	scope.toggle_desk()
+	assert(scope.desk.visible and game.notice.visible)
 	await snapshot("arche09-orbite")
-	game.observatory.exit_close()
-	game.observatory.overview()
-	for i in 30: game.space._process(.05)
+	scope.toggle_desk()
+	assert(not scope.desk.visible)
+	assert(scope.back() and not scope.back())
+	for i in 40: scope._process(.05)
+	assert(is_equal_approx(game.space.observation_zoom,1.))
 	await snapshot("arche08-observatoire")
 	game.close_dialog()
-	assert(not game.space.observing and game.dialog=="")
+	assert(not game.space.observing and game.dialog=="" and game.signs.visible and game.notice.visible)
 	game.big_bang()
 	await snapshot("arche08-loom")
 	game.close_dialog()

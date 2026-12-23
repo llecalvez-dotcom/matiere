@@ -559,7 +559,8 @@ func draw_network():
 	for i in item.edges.size():
 		var at:=badge(i)
 		var on:bool=answer[i]>0
-		slab(Rect2(at-Vector2(25,16),Vector2(50,32)),UI.CHOSEN if on else Color("1e2724"),SAGE if on else Color(SAND,.8 if hover==i else .5),10)
+		# Fond opaque : le trait épais du lien choisi passe dessous et brouillerait le nombre.
+		slab(Rect2(at-Vector2(25,16),Vector2(50,32)),Color("3a4a41") if on else Color("1e2724"),SAGE if on else Color(SAND,.8 if hover==i else .5),10)
 		text(Rect2(at-Vector2(25,16),Vector2(50,32)),"%d/%d" % [answer[i],item.edges[i][2]] if flux else str(item.edges[i][2]),17,WHITE,true)
 	for i in item.nodes.size():
 		var at:=node_at(i)
@@ -647,7 +648,7 @@ func figure_densite(frame:Rect2):
 	var count:int=item.mass.size()
 	for i in count:
 		var column:=Rect2(frame.position.x+i*frame.size.x/count,frame.position.y,frame.size.x/count,frame.size.y)
-		var side:=pow(float(item.volume[i]),1./3.)*(frame.size.y*.30 if item.kind=="lot" else frame.size.y*.34)
+		var side:=pow(float(item.volume[i]),1./3.)*(frame.size.y*.30 if item.kind=="lot" else frame.size.y*.31)
 		var at:=column.get_center()-Vector2(0,14)
 		if item.kind=="choix": sphere(at,side*.62,[Color("c98d6a"),Color("8aa5b5"),Color("d8bd8a")][i])
 		else: slab(Rect2(at-Vector2.ONE*side*.5,Vector2.ONE*side),Color(["8d7a68","6f7f86","a08a6a"][i]),Color(1,1,1,.25),6)
@@ -655,7 +656,7 @@ func figure_densite(frame:Rect2):
 		for j in int(item.mass[i]):
 			var spot:=Vector2(fmod(j*.6180339+.21,1.)-.5,fmod(j*.7548776+.33,1.)-.5)*side*.82
 			disc(at+spot,4.6,Color("fff2d2"))
-		text(Rect2(column.position+Vector2(0,frame.size.y-34.),Vector2(column.size.x,26)),"masse %d   ·   volume %d" % [item.mass[i],item.volume[i]],16,MUTED)
+		if not item.has("facts"): text(Rect2(column.position+Vector2(0,frame.size.y-34.),Vector2(column.size.x,26)),"masse %d   ·   volume %d" % [item.mass[i],item.volume[i]],16,MUTED)
 
 func figure_detecteurs(frame:Rect2):
 	for i in 3:
@@ -700,22 +701,22 @@ func figure_ellipse(frame:Rect2):
 	sphere(place.call(kepler(fposmod(clock*.75,TAU),e)),9.,Color("e6e0d4"))
 
 func figure_flux(frame:Rect2):
-	var values:=[36,int(answer[0]),int(answer[1])]
+	var values:=[100,int(answer[0]),int(answer[1])]
 	var star:=Vector2(frame.position.x+80.,frame.get_center().y-10.)
-	var step:=230.
-	var spread:=.085
-	draw_colored_polygon(PackedVector2Array([star,star+Vector2(step*3.25,-step*3.25*spread),star+Vector2(step*3.25,step*3.25*spread)]),Color(1.,.88,.55,.10))
+	var step:=150.
+	var spread:=.115
+	draw_colored_polygon(PackedVector2Array([star,star+Vector2(step*5.5,-step*5.5*spread),star+Vector2(step*5.5,step*5.5*spread)]),Color(1.,.88,.55,.10))
 	glow(star,26.,Color("ffd98a"),.2)
 	sphere(star,26.,Color("ffdf9a"))
 	for i in 3:
-		var d:=i+1
+		var d:int=item.distances[i]
 		var x:=star.x+step*d
 		var cell:=33.
 		var size:=cell*d
 		for r in d:
 			for c in d:
 				var rect:=Rect2(x-size*.5+c*cell,star.y-size*.5+r*cell,cell-2.,cell-2.)
-				draw_rect(rect,Color(1.,.88,.55,clampf(values[i]/36.,.06,1.)))
+				draw_rect(rect,Color(1.,.88,.55,clampf(values[i]/100.,.06,1.)))
 				draw_rect(rect,Color(SAND,.7),false,1.4)
 		text(Rect2(x-100,frame.end.y-64,200,24),"Distance %d" % d,16,MUTED)
 		text(Rect2(x-100,frame.end.y-38,200,28),str(values[i]),22,WHITE if i==0 else SAGE,true)
@@ -757,19 +758,18 @@ func figure_vitesse(frame:Rect2):
 
 func figure_periodes(frame:Rect2):
 	var center:=frame.get_center()-Vector2(120,0)
-	var radius:=frame.size.y*.115
-	glow(center,20.,Color("d8b88a"))
-	sphere(center,20.,Color("d9b98c"))
+	var radius:=frame.size.y*.033
+	glow(center,6.,Color("7fb0c9"))
+	sphere(center,6.,Color("6f9fb8"))
 	for i in 2:
-		var r:=radius*(1. if i==0 else 4.)
-		var period:=2. if i==0 else maxf(.5,float(answer[0]))
-		var angle:=-PI*.5+TAU*clock/period
+		var r:=radius*(1. if i==0 else float(answer[0]))
+		var angle:=-PI*.5+TAU*clock/(2. if i==0 else 54.)
 		ring(center,r,Color(SAND,.5))
 		ring(center,r,Color(SAGE,.8),3.,angle-.7,angle)
-		sphere(center+Vector2.from_angle(angle)*r,8.,Color("e6e0d4"))
-	text(Rect2(frame.end.x-290,frame.position.y+80,270,60),"Premier satellite\ntaille 1, période 2 jours",16,MUTED)
-	text(Rect2(frame.end.x-290,frame.position.y+170,270,60),"Second satellite\ntaille 4, période %d jours" % int(answer[0]),16,SAGE)
-	text(Rect2(frame.end.x-290,frame.position.y+266,270,60),"Une seconde de l’image\nvaut un jour",14,MUTED)
+		sphere(center+Vector2.from_angle(angle)*r,3.5 if i==0 else 8.,Color("e6e0d4"))
+	text(Rect2(frame.end.x-290,frame.position.y+80,270,60),"Satellite\ndistance 1, 1 jour",16,MUTED)
+	text(Rect2(frame.end.x-290,frame.position.y+170,270,60),"Lune\ndistance %d, 27 jours" % int(answer[0]),16,SAGE)
+	text(Rect2(frame.end.x-290,frame.position.y+266,270,60),"Deux secondes de l’image\nvalent un jour",14,MUTED)
 
 func figure_resonance(frame:Rect2):
 	var center:=Vector2(frame.position.x+300.,frame.get_center().y)
@@ -786,7 +786,7 @@ func figure_resonance(frame:Rect2):
 		ring(center,r,Color(SAND,.35))
 		if absf(turns-roundf(turns))>.01: ok=false
 		sphere(center+Vector2.from_angle(angle)*r,8.+i,[Color("d8b088"),Color("7fb8c9"),Color("cfa7d8")][i])
-		text(Rect2(frame.end.x-380,frame.position.y+38+i*62.,350,50),"%s : %s tours" % [["Intérieure","Milieu","Extérieure"][i],String.num(turns,2).replace(".",",")],18,SAGE if absf(turns-roundf(turns))<.01 else MUTED,true)
+		text(Rect2(frame.end.x-380,frame.position.y+38+i*62.,350,50),"%s : %s tours" % [["Intérieure","Milieu","Extérieure"][i],String.num(turns,2).trim_suffix(".0").replace(".",",")],18,SAGE if absf(turns-roundf(turns))<.01 else MUTED,true)
 	text(Rect2(frame.end.x-380,frame.position.y+230,350,40),"Position au jour %d" % int(day),16,WHITE if ok else MUTED)
 
 func figure_transit(frame:Rect2):
@@ -855,7 +855,6 @@ func figure_spectres(frame:Rect2):
 	for i in 3:
 		var y:=frame.position.y+158.+i*74.
 		var chosen:=answer==[i]
-		text(Rect2(frame.position.x+24,y,120,50),item.options[i],16,SAGE if chosen else MUTED,chosen,HORIZONTAL_ALIGNMENT_LEFT)
 		band(Rect2(frame.position.x+24,y,W-48,50),item.library[i],item.span,0.,false,null if chosen else Color(.62,.70,.72),4.)
 		text(Rect2(frame.position.x+36,y,140,50),item.options[i],15,WHITE if chosen else MUTED,chosen,HORIZONTAL_ALIGNMENT_LEFT)
 	if answer.size()==1:
@@ -877,6 +876,8 @@ func figure_melange(frame:Rect2):
 		if answer[i]>0: lines.append_array(item.library[i])
 	text(Rect2(frame.position+Vector2(24,10),Vector2(400,24)),"Signal observé",15,WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
 	band(Rect2(frame.position.x+24,frame.position.y+38,W-48,62),item.observed,item.span)
+	# Les cartes parlent de « raies 1 et 4 » : chaque position porte son numéro.
+	for n in range(1,8): text(Rect2(frame.position.x+24.+(W-48.)*n/8.-20.,frame.position.y+106.,40,26),str(n),15,MUTED)
 	text(Rect2(frame.position+Vector2(24,112),Vector2(400,24)),"Ton mélange",15,SAGE,true,HORIZONTAL_ALIGNMENT_LEFT)
 	band(Rect2(frame.position.x+24,frame.position.y+140,W-48,62),lines,item.span)
 
@@ -921,7 +922,7 @@ func figure_equilibre(frame:Rect2):
 	glow(center,radius,Color("ffb35c").lerp(Color("ff7a4a"),clampf(swell-1.,0.,1.)),.13)
 	sphere(center,radius,Color("ffc36e"))
 	for i in 8:
-		var way:=Vector2.from_angle(TAU*i/8.+.2)
+		var way:=Vector2.from_angle(TAU*i/8.+PI/8.)
 		arrow(center+way*(radius+66.),center+way*(radius+14.),GOLD)
 		if push>0.: arrow(center+way*(radius*.35),center+way*(radius*.35+push*3.4),Color("eef6ef"))
 	text(Rect2(frame.position.x+20,frame.position.y+24,230,60),"Gravité\n12",18,GOLD,true)
@@ -963,10 +964,10 @@ func timeline(rect:Rect2,ticks:Array,last:float,color:Color):
 
 func figure_pulsar(frame:Rect2):
 	var star:=Vector2(frame.position.x+120.,frame.position.y+110.)
-	var beat:=pow(.5+.5*cos(TAU*clock/2.),18.)
+	var beat:=pow(.5+.5*cos(TAU*clock/4.),18.)
 	for side in [0.,PI]:
-		var way:=Vector2.from_angle(TAU*clock/4.+side)
-		draw_colored_polygon(PackedVector2Array([star,star+way.rotated(.13)*120.,star+way.rotated(-.13)*120.]),Color(.55,.86,1.,.22+.4*beat))
+		var way:=Vector2.from_angle(TAU*clock/8.+side)
+		draw_colored_polygon(PackedVector2Array([star,star+way.rotated(.13)*100.,star+way.rotated(-.13)*100.]),Color(.55,.86,1.,.22+.4*beat))
 	glow(star,18.+8.*beat,Color("9fd8ff"),.2)
 	sphere(star,18.,Color("cfeaff"))
 	var plot:=Rect2(frame.position.x+40.,frame.position.y+230.,W-80.,96.)
@@ -1030,7 +1031,7 @@ func figure_paquets(frame:Rect2):
 	for i in item.packs.size():
 		var pack:Array=item.packs[i]
 		var y:float=frame.position.y+30.+i*112.
-		text(Rect2(frame.position.x+24,y,190,80),"%s\n%d paquets de %d" % [pack[0],pack[1],pack[2]],17,colors[i],true,HORIZONTAL_ALIGNMENT_LEFT)
+		text(Rect2(frame.position.x+24,y,190,80),"%s\n%d paquet%s de %d" % [pack[0],pack[1],"s" if pack[1]>1 else "",pack[2]],17,colors[i],true,HORIZONTAL_ALIGNMENT_LEFT)
 		for j in int(pack[1]):
 			var at:=Vector2(frame.position.x+260.+(j%12)*54.,y+40.)
 			for k in int(pack[2]): sphere(at+Vector2.from_angle(TAU*k/maxf(1.,pack[2])+.4)*(11. if pack[2]>1 else 0.),9.,colors[i])
@@ -1065,7 +1066,7 @@ func figure_filtres(frame:Rect2):
 			var covers:bool=item.covers[i].has(part)
 			disc(at,16.,(colors[part] if answer[i]>0 else colors[part].darkened(.66)) if covers else Color("18201d"))
 			text(Rect2(at-Vector2(16,16),Vector2(32,32)),"ABCDEF"[i],14,(UI.INK if answer[i]>0 else WHITE) if covers else Color(1,1,1,.13),true)
-		text(Rect2(frame.end.x-170,y,146,48),"vue %d fois" % seen[part],17,SAGE if seen[part]>=2 else GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
+		text(Rect2(frame.end.x-170,y,146,48),"%d fois" % seen[part],17,SAGE if seen[part]>=2 else GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func figure_attraction(frame:Rect2):
 	var y:=frame.get_center().y-10.
@@ -1075,7 +1076,7 @@ func figure_attraction(frame:Rect2):
 		text(Rect2(at.x-100,frame.end.y-52,200,30),"masse %d" % item.masses[i],18,WHITE,true)
 		var way:=1. if i==0 else -1.
 		var force:=float([1,2,3,6][answer[0]]) if answer.size()==1 else 0.
-		if force>0.: arrow(at+Vector2(way*(100. if i==0 else 150.),0),at+Vector2(way*((108. if i==0 else 158.)+force*16.),0),SAGE,4.)
+		if force>0.: arrow(at+Vector2(way*(130. if i==0 else 150.),0),at+Vector2(way*((138. if i==0 else 158.)+force*14.),0),SAGE,4.)
 	dashed(Vector2(frame.position.x+230,frame.position.y+36),Vector2(frame.end.x-230,frame.position.y+36),Color(SAND,.8))
 	text(Rect2(frame.position.x,frame.position.y+42,W,26),"distance 3",16,MUTED)
 
@@ -1099,12 +1100,8 @@ func figure_venn3(frame:Rect2):
 		ring(at,126.,colors[i],2.2)
 		var name_at:=center+Vector2.from_angle(-PI*.5+TAU*i/3.)*(150. if i>0 else 138.)
 		text(Rect2(name_at-Vector2(70,26),Vector2(140,52)),"%s\n%d" % [["A","B","C"][i],item.sets[i]],19,colors[i],true)
-	for pair in [[0,1,"1"],[0,2,"2"],[1,2,"1"]]:
-		var a:=Vector2.from_angle(-PI*.5+TAU*pair[0]/3.)
-		var b:=Vector2.from_angle(-PI*.5+TAU*pair[1]/3.)
-		text(Rect2(center+(a+b).normalized()*76.-Vector2(30,16),Vector2(60,32)),pair[2],18,WHITE,true)
 	text(Rect2(center-Vector2(30,16),Vector2(60,32)),"0,5",18,WHITE,true)
-	text(Rect2(frame.end.x-300,frame.position.y+70,280,180),"Entre A et B : 1\nEntre A et C : 2\nEntre B et C : 1\nDans les trois : 0,5",18,MUTED)
+	text(Rect2(frame.end.x-300,frame.position.y+70,280,180),"Communes à A et B : 1\nCommunes à A et C : 2\nCommunes à B et C : 1\ndont 0,5 dans les trois",18,MUTED)
 
 func figure_hubble(frame:Rect2):
 	var plot:=Rect2(frame.position.x+110.,frame.position.y+20.,W-190.,frame.size.y-74.)

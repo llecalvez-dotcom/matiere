@@ -1,4 +1,4 @@
-# MATIÈRE · Arche 0.23.0
+# MATIÈRE · Arche 0.25.0
 
 Ce guide conserve des sections historiques par version. Pour les règles actuelles, les décisions qui remplacent les anciennes et la reprise du projet, commencer par le [README racine](../README.md), [CLAUDE.md](../CLAUDE.md) et la [direction du jeu](../docs/direction-actuelle.md). Les procédures d’export à jour sont dans le [guide de développement](../docs/developpement.md).
 
@@ -8,7 +8,7 @@ Ouvre `Matiere.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Chois
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
-Utilise ZQSD (ou WASD sur un clavier QWERTY) pour marcher, Maj pour courir et Espace pour sauter. Glisse ou utilise les flèches pour tourner. Tab oriente vers la machine suivante, B revient à la baie, O ouvre l’observatoire et Échap ouvre les réglages ou ferme un panneau.
+Utilise ZQSD (ou WASD sur un clavier QWERTY) pour marcher, Maj pour courir et Espace pour sauter. La souris dirige ton regard ; Alt fait réapparaître le curseur et la molette grossit. Un réglage permet de revenir au curseur permanent. Tab oriente vers la machine suivante, B revient à la baie, O ouvre le télescope et Échap ouvre les réglages ou ferme un panneau.
 
 - **Matière** collecte des unités par clic après la création du premier atome.
 - **Laboratoire** permet de découvrir les plans et les lois physiques. Chaque feuille est étudiée quelques secondes à une minute dans une chambre, sans quitter l’écran ; deux études peuvent avancer en même temps. Le collecteur et les améliorations de fonderie sont ensuite construits en matière à leur emplacement.
@@ -27,7 +27,9 @@ Le canon est réservé à la Fonderie manuelle. Les automates utilisent douze ou
 
 Arche dispose d’une baie circulaire ouverte sur les stations progressivement découvertes. Les corps sont disposés sur toute la sphère céleste. Une structure spatiale vérifie les séparations angulaires locales. Le télescope peut pivoter dans toutes les directions, jusqu’aux pôles.
 
-La carte (M) affiche les positions enregistrées dans le cycle courant, à distance logarithmique d’Arche. Elle est orientable à la souris, zoomable et filtrable par familles. Un clic sur une position sélectionne le corps et ouvre le télescope. Les anciennes sauvegardes sont redistribuées autour du vaisseau lors de leur migration.
+Le télescope (O) s’ouvre sur le ciel seul, sans aucune interface. La souris vise, la molette grossit, un clic s’approche de l’astre visé : il grandit au milieu du vrai ciel, et la souris tourne alors autour de lui. Clic droit ou Échap revient au ciel. Espace affiche les instruments : fiche, familles, systèmes et visite guidée.
+
+La carte (M) est un disque en relief autour de l’Arche, à distance logarithmique. Glisse pour tourner, utilise la molette pour plonger vers ce que montre le curseur, clique pour choisir un astre et double-clique pour l’observer. Espace masque l’interface. Les anciennes sauvegardes sont redistribuées autour du vaisseau lors de leur migration.
 
 Les lots modestes sont répartis sur des positions individuelles persistantes. Les grandes populations sont échantillonnées dans une enveloppe graphique de 24 000 positions supplémentaires. Les représentants déjà lancés restent présents. Les corps trop petits pour être résolus sont rendus avec des points instanciés et restent accessibles dans l’observatoire. Le jeu conserve les quantités décimales exactes des lancements.
 

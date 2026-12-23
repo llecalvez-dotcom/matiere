@@ -13,7 +13,7 @@ func snapshot(key):
 		await process_frame
 		await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../"+key+".png"))
+		root.get_texture().get_image().save_png(OS.get_temp_dir().path_join(""+key+".png"))
 
 func click_at(pos: Vector2):
 	for pressed in [true,false]:
@@ -156,7 +156,10 @@ func run():
 	debris_entry.age=1.02
 	game.space.rocks._process(0.)
 	game.space.launcher.update_mechanism(debris_entry.age)
-	assert(not debris_entry.body.visible and game.space.launcher.barrel.position.y>=-.01)
+	# Comme toute charge, le débris se voit dans le rail avant le tir, à la taille d'une charge.
+	var rail=game.space.launcher
+	assert(debris_entry.body.visible and debris_entry.body.scale.x<=game.space.rocks.LOAD_SIZE+.01)
+	assert(debris_entry.body.position.distance_to(rail.MOUNT)<=rail.LENGTH+.01 and rail.barrel.position.y>=-.01)
 	debris_entry.age=game.space.launcher.FIRE_TIME+.12
 	game.space.rocks._process(0.)
 	game.space.launcher.update_mechanism(debris_entry.age)
@@ -191,7 +194,7 @@ func run():
 		game.validate_puzzle()
 		assert(s.solved.has(i))
 		game.close_dialog()
-	assert(s.knowledge()==18 and s.click_amount()==7. and is_equal_approx(s.bonus(),1.90))
+	assert(s.knowledge()==18 and s.click_amount()==7.+s.rate()*s.HAND*1.06 and is_equal_approx(s.bonus(),1.90))
 	assert(game.space.click_icons[2].visible and game.space.auto_icons[4].visible)
 	Pilot.reach(game,0)
 	await snapshot("icone-matiere-evolution")

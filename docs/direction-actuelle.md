@@ -1,4 +1,4 @@
-# Direction du jeu — décisions de référence (0.23)
+# Direction du jeu — décisions de référence (0.25)
 
 ## Vision et expérience
 
@@ -25,7 +25,7 @@ L'Arche comprend deux pôles reliés par un corridor et un buzzer. La recherche 
 
 La direction artistique est blanche, sobre, avec des coques arrondies, matériaux techniques, éclairages intégrés, vitrages panoramiques et détails discrets. La présence du vaisseau doit rester palpable. Les dernières inspirations sont les bâtiments sous-marins de science-fiction (Subnautica) et les machines de Moon Sweeper. Les références servent à guider les matériaux et silhouettes originaux.
 
-L'univers doit être tridimensionnel et immersif, avec des objets visibles dans toutes les directions, une parallaxe et des distances perceptibles. Les nouvelles salves ne doivent pas effacer l'historique visible. Observer permet de zoomer, sélectionner et tourner autour de modèles détaillés. Une carte et un registre retracent les lancements manuels et automatiques.
+L'univers doit être tridimensionnel et immersif, avec des objets visibles dans toutes les directions, une parallaxe et des distances perceptibles. Les nouvelles salves ne doivent pas effacer l'historique visible. La souris dirige le regard, sans clic. Le télescope s'ouvre sans aucune interface, et c'est son mode normal ; les instruments sont facultatifs. On zoome sans flou ni rupture jusqu'à l'astre fixé, puis on tourne autour. La carte est un univers en relief où l'on plonge ; elle et un registre retracent les lancements manuels et automatiques.
 
 La gravitation est progressivement débloquée. Les corps libres suivent l'inertie, ceux dont les conditions le permettent peuvent former de véritables trajectoires liées. Une masse centrale plus importante peut attirer d'autres corps quelles que soient leurs familles ; une hiérarchie visuelle arbitraire ne suffit pas à justifier une orbite. Autoriser les passages libres et échappements. Le temps est volontairement accéléré ; l'échelle et les approximations doivent être documentées. Les comètes bougent et les anciens cônes lumineux statiques ont été supprimés.
 

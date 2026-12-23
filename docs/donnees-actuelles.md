@@ -1,6 +1,6 @@
-# Données de campagne 0.23 — référence de lecture
+# Données de campagne 0.25 — référence de lecture
 
-Tableaux extraits des constantes GDScript. Après toute modification d'équilibrage, le code demeure la référence. Les quotas sont des objectifs du jeu et des extrapolations cosmologiques ; ils ne constituent pas un recensement scientifique exact.
+Tableaux extraits des constantes GDScript. Après toute modification d'équilibrage, le code demeure la référence. Les quotas sont des objectifs du jeu et des extrapolations cosmologiques ; ils ne constituent pas un recensement scientifique exact. Repères et sources : [sources.md](sources.md).
 
 ## Familles et prérequis
 
@@ -48,7 +48,7 @@ La durée réelle utilise en plus les niveaux supplémentaires, le facteur de lo
 | 10 | Un photon en voyage | 11 | +5 | +0 |
 | 11 | Le destin du Soleil | 13 | +0 | +30 |
 | 12 | Densité extrême | 16 | +6 | +0 |
-| 13 | Fusion stellaire | 18 | +0 | +35 |
+| 13 | Le combustible de la fusion | 18 | +0 | +35 |
 | 14 | L’effondrement massif | 21 | +7 | +0 |
 | 15 | Horizon des événements | 24 | +0 | +40 |
 | 16 | Décalage spectral | 28 | +8 | +0 |
@@ -70,19 +70,19 @@ Les 64 suivantes (`game/experiments.gd`) se jouent à la souris. Leur ordre d'ar
 | 27 | Une lune en mouvement | Choisir | 8 | +0 | +2 |
 | 28 | Loi du carré inverse | Régler | 9 | +2 | +0 |
 | 29 | Le bon équilibre orbital | Choisir | 9 | +0 | +2 |
-| 30 | Quatre tours | Régler | 9 | +0 | +2 |
+| 30 | Le satellite et la Lune | Régler | 9 | +0 | +2 |
 | 31 | Transit d’une planète | Choisir | 10 | +2 | +0 |
 | 32 | Système stable de démonstration | Relier | 11 | +0 | +2 |
 | 33 | Résonance 2:1 | Régler | 11 | +0 | +2 |
 | 34 | Couleur et température | Relier | 12 | +3 | +0 |
 | 35 | Fusion du Soleil | Choisir | 12 | +0 | +3 |
-| 36 | Spectre d’hydrogène | Choisir | 13 | +0 | +3 |
+| 36 | L’empreinte d’un gaz | Choisir | 13 | +0 | +3 |
 | 37 | Le réseau des panneaux | Trier | 13 | +3 | +0 |
 | 38 | En équilibre | Choisir | 13 | +0 | +3 |
 | 39 | Cycle du Soleil | Relier | 14 | +0 | +3 |
 | 40 | Le système double | Régler | 15 | +3 | +0 |
 | 41 | Énergie distribuée | Trier | 15 | +0 | +3 |
-| 42 | La naine blanche | Choisir | 16 | +0 | +3 |
+| 42 | Après le Soleil | Choisir | 16 | +0 | +3 |
 | 43 | Une impulsion régulière | Choisir | 16 | +3 | +0 |
 | 44 | Résidus d’étoiles | Relier | 17 | +0 | +3 |
 | 45 | Le disque chauffé | Ranger | 17 | +0 | +3 |
@@ -123,7 +123,7 @@ Les 64 suivantes (`game/experiments.gd`) se jouent à la souris. Leur ordre d'ar
 | 80 | Le dernier registre | Régler | 34 | +0 | +4 |
 | 81 | Le modèle de l’univers | Composer | 34 | +0 | +4 |
 
-Le niveau minimal n'est qu'une condition d'éligibilité. La première énigme est imposée, les autres attendent le calendrier d'invitations (480 s puis 900 s). Les 18 premières sont dans `game/research.gd`, les autres dans `game/experiments.gd`. Le catalogue historique est dans `design/puzzles.json`.
+Le niveau minimal n'est qu'une condition d'éligibilité. La première énigme est imposée, les autres attendent le calendrier d'invitations (480 s puis 900 s). Une énigme reportée revient une invitation sur deux. Les 18 premières sont dans `game/research.gd`, les autres dans `game/experiments.gd`. Le catalogue historique est dans `design/puzzles.json`.
 
 ## Maturité et fins de vie
 
@@ -134,8 +134,10 @@ Le niveau minimal n'est qu'une condition d'éligibilité. La première énigme e
 | Rencontre étudiée | 12 s de production, 25 au minimum ; une toutes les 130 à 230 s | `REWARD`, `WAIT` (`passages.gd`) |
 | Rencontre dangereuse | Toutes les 1 800 à 5 400 s de jeu ; 46 s pour réagir | `INTERVAL`, `WARNING` (`threats.gd`) |
 | Danger esquivé ou détruit | 45 s de production, 60 au minimum | `REWARDS` (`threats.gd`) |
-| Fissure | −12 % de production, trois au plus ; quatre clics pour la réparer, 60 s de production gagnées | `hull` (`economy.gd`), `MENDS`, `REWARDS` |
+| Fissure | −12 % de production, trois au plus ; quatre clics pour la réparer, 15 s de production gagnées | `hull` (`economy.gd`), `MENDS`, `REWARDS` |
 | Défi du moment validé | 6 à 40 s de production, 20 au minimum ; 45 s avant le suivant | `TYPES`, `PAUSE` (`missions.gd`) |
+| Récolte au clic | Valeur de base des expériences, plus 0,75 % d'une seconde de production (+1 % par matière gagnée aux expériences) ; branche « Clics » et « Main sûre » multiplient le tout | `HAND`, `click_amount` (`economy.gd`) |
+| Stock hors ligne | 5 % de la production, quatre heures au plus, à partir de cinq minutes d'absence ; un meilleur stock remplace celui qui attendait | `OFFLINE_FROM`, `load_game` (`economy.gd`) |
 | Rythme général | Production × 12, durées de fabrication × 0,25 ; 5 s au moins à la main | `YIELD`, `WORK`, `SHOW_TIME` (`economy.gd`) |
 | Étude au laboratoire | 6 à 57 s pour le Collecteur, 10 à 61 s pour la Fonderie, 8 à 46 s pour un automate, 8 à 70 s pour le reste ; deux chambres | `study_time`, `LAW_TIME`, `STUDY_BAYS` (`economy.gd`) |
 | Première fin de vie de chaque sorte | 20 s de production et une page d'Atlas | `reveal` (`main.gd`) |
@@ -163,10 +165,10 @@ Les avantages survivent au Big Bang.
 
 | Big Bang | Profil | Durée |
 |---:|---|---:|
-| 8 | Typique (1 clic/s, un quart du temps perdu) | 19,5 h |
-| 8 | Assidu (3 clics/s) | 15,5 h |
-| 8 | Manuel, sans automates ni améliorations de clic | 23,4 h |
-| 4 | Typique | 20,2 h |
-| 0 | Typique | 48,7 h |
+| 8 | Typique (1 clic/s, un quart du temps perdu) | 19,4 h |
+| 8 | Assidu (3 clics/s) | 15,2 h |
+| 8 | Manuel, sans automates ni améliorations de clic | 23,0 h |
+| 4 | Typique | 19,8 h |
+| 0 | Typique | 47,1 h |
 
 Chaque Big Bang repart de zéro, plans compris. Obtenues avec `tests/pacing_full.gd`, qui compte 8 % de production en plus pour le carnet et les rencontres (15 % pour le profil assidu). Les avantages du carnet arrivent peu à peu (14 h pour tous les avoir en jouant assidûment, 26 h sinon). Les dangers ne sont pas simulés. Le joueur simulé ne se trompe pas : une vraie partie sera plus longue.

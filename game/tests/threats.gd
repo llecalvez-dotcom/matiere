@@ -58,6 +58,8 @@ func run():
 	delai()
 	esquive()
 	tir()
+	baies()
+	gestes()
 	await impact()
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
 	for tail in [".secours",".tmp"]:
@@ -145,6 +147,121 @@ func tir():
 				for i in 12: threats.step(.05)
 		check(not threats.busy() and shots>=2 and shots<20,"Toutes les roches sont détruites : %d tirs" % shots)
 	check(threats.breaches.is_empty() and int(state.comfort.dangers.tir)==3 and int(state.comfort.dangers.esquive)==30,"Le bilan des dangers est tenu")
+
+# Où que regarde le joueur, chaque fissure se voit et se répare depuis l'arrêt proposé.
+func baies():
+	var space=game.space
+	for key in ["foundry","automates","archives","collector"]:
+		state.researched[key]=true
+		state.built[key]=true
+	state.big_bang_discovered=true
+	game.refresh()
+	for west in [true,false]:
+		for heading in range(-180,180,24):
+			space.player_position=space.POLE_HOME if west else space.POLE_INDUSTRY
+			space.yaw=heading
+			space.pitch=0.
+			space.target=null
+			space.update_camera()
+			threats.begin(0)
+			for body in threats.current.bodies.duplicate(): threats.strike(body)
+			threats.clear()
+			while not threats.breaches.is_empty():
+				space.face_breach(threats.breaches[0].node.position)
+				for i in 60: space._process(.05)
+				var at:Vector2=space.camera.unproject_position(threats.breaches[0].node.global_position)
+				check(space.hit(at)==space.BREACH and threats.breach_hit(space.camera.position,-space.camera.global_basis.z)==0,"Fissure hors d'atteinte : cap %d, vitre %d" % [heading,threats.breaches[0].record.yaw])
+				for i in threats.MENDS: threats.mend(0)
+	# Une fissure enregistrée avant cette règle, derrière une machine, rejoint une vitre libre.
+	state.comfort["breaches"]=[{"yaw":-45.,"y":.12,"west":true,"mend":0.,"kind":0.,"slot":3.}]
+	threats.restore()
+	check(threats.clear_bay(state.comfort.breaches[0].yaw,true),"Une ancienne fissure cachée devient réparable")
+	for i in threats.MENDS: threats.mend(0)
+	check(threats.REWARDS.repare*threats.MAX_BREACHES<=threats.REWARDS.esquive,"Encaisser ne rapporte pas plus qu'esquiver")
+	state.big_bang_discovered=false
+	space.player_position=space.POLE_HOME
+	game.refresh()
+
+func press(code:int):
+	var event:=InputEventKey.new()
+	event.keycode=code
+	event.physical_keycode=code
+	event.pressed=true
+	game._input(event)
+
+func click(at:Vector2):
+	for down in [true,false]:
+		var event:=InputEventMouseButton.new()
+		event.button_index=MOUSE_BUTTON_LEFT
+		event.position=at
+		event.pressed=down
+		game._input(event)
+
+func live(seconds:float):
+	for i in int(seconds*30.):
+		game.space._process(1./30.)
+		game._process(1./30.)
+
+# Les vraies touches et les vrais clics, en mode « Regard » puis « Curseur ».
+func gestes():
+	var gaze=game.gaze
+	gaze.enabled=true
+	game.science_queue.clear()
+	state.milestone_events.clear()
+	for free in [false,true]:
+		if free: state.comfort["free_mouse"]=true
+		else: state.comfort.erase("free_mouse")
+		for keys in [true,false]:
+			threats.begin(1)
+			game.space.player_position=game.space.POLE_HOME+Vector3(-1.,0.,1.)
+			live(.2)
+			gaze.adapt()
+			check(gaze.steering!=free,"La souris suit le réglage")
+			game.dock.open(1)
+			gaze.adapt()
+			press(KEY_R)
+			gaze.adapt()
+			check(game.dock.opened<0 and gaze.steering!=free,"R referme un tiroir resté ouvert")
+			live(2.)
+			check(game.space.at_lever() and game.space.hit(gaze.CENTER)==game.space.LEVER,"R mène au levier, juste sous le regard")
+			if keys: press(KEY_R)
+			else: click(gaze.CENTER)
+			check(threats.aligning,"Le levier se tire (clavier %s, curseur %s)" % [keys,free])
+			live(.1)
+			threats.needle=asin(threats.zone*2.-1.)
+			if keys: press(KEY_SPACE)
+			else: click(Vector2(760,120)) # Sur le cadran lui-même.
+			check(threats.current.get("phase","")=="esquive","L'aiguille s'arrête (clavier %s, curseur %s)" % [keys,free])
+			threats.clear()
+	state.comfort.erase("free_mouse")
+	# Rien ne couvre une alerte, et une autre fenêtre la suspend.
+	threats.begin(1)
+	live(.2)
+	state.milestone_events.append(0)
+	live(.2)
+	check(game.dialog=="" and game.alert.banner.visible,"Une famille complète attend la fin de l'alerte")
+	state.milestone_events.clear()
+	game.find_family(1)
+	game.signs._process(.1)
+	check(not game.signs.banner.visible,"Le bandeau de recherche laisse la place à l'alerte")
+	game.stop_finding()
+	gaze.focused=false
+	var age:float=threats.current.age
+	live(1.)
+	check(is_equal_approx(age,threats.current.age),"Une fenêtre à l'arrière-plan suspend l'approche")
+	threats.clear()
+	state.comfort["danger_in"]=0.
+	threats.step(1.)
+	check(not threats.busy(),"Aucun danger ne commence sans le joueur")
+	gaze.focused=true
+	gaze.enabled=false
+	gaze.steering=false
+	game.space.player_position=game.space.POLE_HOME
+	game.space.target=null
+	game.space.yaw=0.
+	game.space.update_camera()
+	threats.schedule()
+	game.clear(game.notice)
 
 func impact():
 	var full:float=state.rate()

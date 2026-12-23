@@ -1,12 +1,13 @@
 extends Control
+const Stellar=preload("stellar.gd")
 
 # Original scientific plates, drawn at a stable scale for the book.
-const DARK := Color("10252b")
-const LINE := Color("76999c")
-const LIGHT := Color("e6f4f2")
+const DARK := Color("17211c")
+const LINE := Color("86998c")
+const LIGHT := Color("eef4ee")
 const CYAN := Color("b9d6c0")
 const GOLD := Color("e9be78")
-const PALE := Color("adcbcf")
+const PALE := Color("c2d0c6")
 var entry:Dictionary
 var scene_source:Node3D
 var viewport:SubViewport
@@ -20,13 +21,22 @@ func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
 	if entry.art=="photo":
 		var rect:=TextureRect.new()
-		rect.texture=load(entry.photo)
+		# Certains clichés gardent un filet blanc au bord : on le rogne.
+		var picture:=AtlasTexture.new()
+		picture.atlas=load(entry.photo)
+		picture.region=Rect2(Vector2(3,3),picture.atlas.get_size()-Vector2(6,6))
+		rect.texture=picture
 		rect.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		rect.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		rect.mouse_filter=MOUSE_FILTER_IGNORE
 		add_child(rect)
 		queue_redraw()
+	elif entry.get("phase",0)==2 and entry.kind==10: # Supernova, en expansion sous les yeux du lecteur.
+		var viewer:SubViewportContainer=preload("close_observation.gd").new()
+		add_child(viewer)
+		viewer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		viewer.build(scene_source,10,2,0)
 	elif entry.art=="celestial":
 		viewport=SubViewport.new()
 		viewport.size=Vector2i(640,350)
@@ -43,14 +53,19 @@ func _ready():
 		environment.background_mode=Environment.BG_COLOR
 		environment.background_color=DARK
 		environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-		environment.ambient_light_color=Color("cadcde")
+		environment.ambient_light_color=Color("d6dcd4")
 		environment.ambient_light_energy=.55
 		camera.environment=environment
 		stage.add_child(camera)
-		var object:Node3D=scene_source.create_model(entry.kind,entry.kind!=13)
+		var phase:int=entry.get("phase",0)
+		var kind:int=entry.kind
+		if phase==3: kind=Stellar.remnant_kind(kind,0)
+		elif phase==2 and kind!=7: kind=14
+		var object:Node3D=scene_source.create_model(kind,kind!=13)
+		if phase>0 and Stellar.is_star(kind): scene_source.set_stellar_parameter(object,"phase",float(phase))
 		stage.add_child(object)
 		object.scale=Vector3.ONE*1.65
-		object.rotation=Vector3(.1,.30,-.12) if entry.kind in [14,16,17] else Vector3(.26,.65,-.13)
+		object.rotation=Vector3(.1,.30,-.12) if kind in [14,16,17] else Vector3(.26,.65,-.13)
 		var lamp:=DirectionalLight3D.new()
 		lamp.rotation_degrees=Vector3(-32,-26,0)
 		lamp.light_energy=1.1
@@ -71,8 +86,8 @@ func _draw():
 		return
 	draw_set_transform(Vector2.ZERO,0.,size/Vector2(640.,350.))
 	draw_rect(Rect2(0,0,640,350),DARK)
-	for i in range(24,640,40): draw_line(Vector2(i,0),Vector2(i,350),Color(.22,.40,.42,.09),1.)
-	for i in range(15,350,40): draw_line(Vector2(0,i),Vector2(640,i),Color(.22,.40,.42,.09),1.)
+	for i in range(24,640,40): draw_line(Vector2(i,0),Vector2(i,350),Color(.34,.42,.37,.09),1.)
+	for i in range(15,350,40): draw_line(Vector2(0,i),Vector2(640,i),Color(.34,.42,.37,.09),1.)
 	random.seed=193+int(entry.kind)*97
 	match entry.art:
 		"atom","isotopes","molecule","charge","reaction","fusion": particles()
@@ -145,7 +160,7 @@ func particles():
 			atom_at(Vector2(255,174),3,1,53.)
 			arrow(Vector2(330,174),Vector2(414,174))
 			atom_at(Vector2(507,174),4,2,70.)
-			text_at(Vector2(370,132),"Transformation")
+			text_at(Vector2(309,214),"Transformation")
 
 func matter():
 	match entry.art:
@@ -155,7 +170,7 @@ func matter():
 				dot(p,random.randf_range(1.3,4.),Color(PALE,random.randf_range(.45,.94)))
 			arrow(Vector2(298,175),Vector2(384,175))
 			var tight:bool=entry.art in ["condensation","pressure"]
-			draw_rect(Rect2(408,87,169,174),Color("18363c"),true)
+			draw_rect(Rect2(408,87,169,174),Color("1f2f27"),true)
 			draw_rect(Rect2(408,87,169,174),LINE,false,2.)
 			for y in 8:
 				for x in 8:
@@ -168,10 +183,10 @@ func matter():
 			for i in 13:
 				var a:=i*TAU/12.
 				points.append(Vector2(171,170)+Vector2.from_angle(a)*(91.+random.randf_range(-18.,21.)))
-			draw_colored_polygon(points,Color("586b6e"))
+			draw_colored_polygon(points,Color("606c64"))
 			for j in 18:
 				var p:=Vector2(171,170)+Vector2.from_angle(random.randf()*TAU)*random.randf_range(0.,66.)
-				dot(p,random.randf_range(3.,11.),PALE if j%3==0 else Color("374c51"))
+				dot(p,random.randf_range(3.,11.),PALE if j%3==0 else Color("3e4c44"))
 			arrow(Vector2(280,170),Vector2(370,170))
 			for j in 3:
 				var c:=Vector2(445+j*59,180.+sin(float(j))*34.)
@@ -187,7 +202,7 @@ func network():
 	for i in centers.size():
 		var p:Vector2=centers[i]
 		var col:=CYAN if i==4 else PALE
-		draw_rect(Rect2(p-Vector2(34,28),Vector2(68,56)),Color("28434a"))
+		draw_rect(Rect2(p-Vector2(34,28),Vector2(68,56)),Color("2d3e35"))
 		draw_rect(Rect2(p-Vector2(34,28),Vector2(68,56)),col,false,2.)
 		for j in 3: line(p+Vector2(-20,j*11-10),p+Vector2(20,j*11-10),col,2.)
 	text_at(Vector2(40,310),"Entrées")
@@ -233,7 +248,7 @@ func astronomy():
 				dot(center+Vector2.from_angle(angle)*radius,random.randf_range(1.3,4.),CYAN)
 			orb(center,34.,Color("09171c") if art=="accretion" else GOLD)
 			arrow(Vector2(420,45),Vector2(369,123))
-			text_at(Vector2(361,314),"Attraction gravitationnelle")
+			text_at(Vector2(205,340),"Attraction gravitationnelle")
 		"scale":
 			atom_at(Vector2(89,170),2,2,43.)
 			arrow(Vector2(144,170),Vector2(205,170))

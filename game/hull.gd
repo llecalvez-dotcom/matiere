@@ -78,8 +78,10 @@ func wall_radius(y:float)->float:
 	return WALL[-1].x
 
 # Abscisse de la paroi d'un pôle ; lift avance vers l'intérieur de la pièce.
+# Les cassures du profil sont adoucies : la collerette ne s'y froisse pas.
 func wall_x(y:float,z:float,lift:float)->float:
-	var radius:=wall_radius(y)-lift
+	var radius:=-lift
+	for k in 7: radius+=wall_radius(y+(k-3)*.02)/7.
 	return POLE_X-sqrt(maxf(0.,radius*radius-z*z))
 
 func skin(rows:Array,closed:bool,color:String,parent:Node3D)->MeshInstance3D:
@@ -112,14 +114,14 @@ func tube_sweep(parent:Node3D,side:float,profile:Array,color:String,sill:=.1)->M
 # Profil balayé sur la paroi du pôle, autour de l'ouverture.
 func wall_sweep(parent:Node3D,side:float,profile:Array,color:String)->MeshInstance3D:
 	var rows:Array=[]
+	var edge:=half_width(FLOOR_Y)-.001
 	for p in profile:
 		var row:=PackedVector3Array()
 		for item in loop:
-			# Pleine épaisseur jusqu'au plancher, puis le profil passe dessous.
-			var under:bool=item[1].x<-.99
-			var at:Vector2=item[0]+item[1]*(maxf(p.x,.02) if under else p.x)
-			var lift:float=p.y*(.1 if under else 1.)
-			row.append(Vector3(side*wall_x(at.x,at.y,lift),at.x,at.y))
+			# Pleine épaisseur jusqu'au plancher, puis le profil s'enfonce dessous.
+			var corner:float=signf(item[0].y)*.7*p.x if absf(item[0].y)>edge else 0.
+			var at:Vector2=item[0]+(Vector2(-.08,corner) if item[1].x<-.99 else item[1]*p.x)
+			row.append(Vector3(side*wall_x(at.x,at.y,p.y),at.x,at.y))
 		rows.append(row)
 	return skin(rows,true,color,parent)
 
@@ -148,13 +150,16 @@ func band(parent:Node3D,side:float,sections:Array,color:String)->MeshInstance3D:
 
 # Tore interrompu devant le passage lorsqu'il est à hauteur de l'ouverture.
 func rail(parent:Node3D,side:float,y:float,radius:float,thickness:float,color:String,flat:=1.)->MeshInstance3D:
-	# Les filets incrustés dans le sol restent continus.
-	var gap:=asin(clampf((half_width(y)+.20)/radius,0.,1.)) if y<TOP and flat==1. else 0.
+	# Les filets incrustés dans le sol restent continus. Ailleurs, les deux bouts du
+	# tore, fermés, se cachent sous la collerette ; la plinthe s'arrête contre elle.
+	var gap:=asin(clampf((half_width(y)+(.12 if y>-1.4 else .15))/radius,0.,1.)) if y<TOP and flat==1. else 0.
 	var rows:Array=[]
 	for j in 13:
 		var turn:=TAU*j/12.
 		var row:=PackedVector3Array()
+		row.append(around(gap,radius,y,side))
 		for i in 161: row.append(around(lerpf(gap,TAU-gap,i/160.),radius+cos(turn)*thickness,y+sin(turn)*thickness*flat,side))
+		row.append(around(TAU-gap,radius,y,side))
 		rows.append(row)
 	return skin(rows,false,color,parent)
 
@@ -229,6 +234,9 @@ func bench(root:Node3D,from:float,to:float):
 
 func planter(root:Node3D,angle:float,seed_value:int):
 	arc_sweep(root,angle-6.5,angle+6.5,[Vector2(2.66,-1.51),Vector2(2.64,-1.30),Vector2(2.63,-1.225),Vector2(2.65,-1.215),Vector2(2.675,-1.225),Vector2(2.68,-1.265),Vector2(2.95,-1.265),Vector2(2.955,-1.225),Vector2(2.98,-1.215),Vector2(2.99,-1.51)],"@gres")
+	# Les deux bouts montent jusqu'au rebord et retiennent la terre.
+	for bout in [angle-6.35,angle+6.35]:
+		arc_sweep(root,bout-.25,bout+.25,[Vector2(2.662,-1.51),Vector2(2.642,-1.30),Vector2(2.632,-1.225),Vector2(2.65,-1.215),Vector2(2.98,-1.215),Vector2(2.988,-1.51)],"@gres")
 	arc_sweep(root,angle-6.3,angle+6.3,[Vector2(2.67,-1.245),Vector2(2.97,-1.245)],"3a2c22")
 	var random:=RandomNumberGenerator.new()
 	random.seed=seed_value
@@ -366,7 +374,7 @@ func junction(parent:Node3D,side:float):
 		for item in loop:
 			var offset:=ridge*lerpf(.08,1.,item[2])
 			var at:Vector2=item[0]+item[1]*offset
-			row.append(Vector3(side*lerpf(LOCK_X-.01,wall_x(item[0].x,item[0].y,0.)+lerpf(.06,.01,item[2]),w),at.x+.004*(1.-item[2]),at.y))
+			row.append(Vector3(side*lerpf(LOCK_X-.01,wall_x(item[0].x,item[0].y,0.)+(.06 if item[1].x<-.99 else .01),w),at.x+.004*(1.-item[2]),at.y))
 		rows.append(row)
 	skin(rows,true,space.SHELL,parent)
 
@@ -405,7 +413,7 @@ func corridor():
 		space.box(self,Vector3(side*.60,1.39,0),Vector3(.05,.15,.92),"@email",.024)
 		var sign:Label3D=space.print_on(self,Vector3(side*.60-side*.027,1.39,0),"INDUSTRIE" if side>0. else "RECHERCHE",.064,"5d6a62")
 		sign.rotation.y=-side*PI*.5
-	space.lamp(self,Vector3(0,1.25,0),"fff9ee",.34,3.5)
+	space.lamp(self,Vector3(0,.42,0),"fff9ee",.14,3.5)
 
 func porthole(side:float):
 	# Contour arrondi du hublot, suivi par un cadre blanc et son joint.
@@ -474,7 +482,9 @@ func build_gate():
 	plate(.10,LOCK_X-.055,space.PAPER)
 	var face:=LOCK_X-.06
 	# Deux vantaux et une poignée.
-	space.box(gate,Vector3(face,-.10,0),Vector3(.012,2.50,.010),space.STEEL,.004)
+	# Le joint central s'interrompt autour du texte.
+	space.box(gate,Vector3(face,-.565,0),Vector3(.012,1.57,.010),space.STEEL,.004)
+	space.box(gate,Vector3(face,.835,0),Vector3(.012,.63,.010),space.STEEL,.004)
 	space.box(gate,Vector3(face-.01,-.42,0),Vector3(.05,.050,.50),"@satin",.022)
 	space.print_on(gate,Vector3(face-.014,.43,0),"PÔLE INDUSTRIEL",.075,"4b5750").rotation.y=-PI*.5
 	space.print_on(gate,Vector3(face-.014,.29,0),"VERROUILLÉ",.042,"7d8a82").rotation.y=-PI*.5

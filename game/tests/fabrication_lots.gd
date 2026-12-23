@@ -85,6 +85,35 @@ func run():
 	s.remaining=0.
 	game.build_or_launch(0)
 	assert(game.space.launcher.shots.size()==3 and s.credited[0]=="102")
+	# Un envoi arrive devant le joueur, à travers la vitre, sans que ses astres
+	# se recouvrent quand ils sont montrés en grand ; le cap de l'Arche n'y change rien.
+	var rocks=game.space.rocks
+	for turn in [0.,130.]:
+		for kind in [0,1,6,9,13,17]:
+			game.space.launcher.stop_fire()
+			rocks.clear_all()
+			rocks.navigation.time=turn
+			game.space.launch_body(kind,false,"10")
+			var salvo:Array=game.space.salvo
+			assert(salvo.size()==10)
+			var seen:=0
+			for i in 10:
+				if game.space.through_glass(salvo[i].direction): seen+=1
+				for j in i:
+					var apart:float=rad_to_deg(salvo[i].direction.angle_to(salvo[j].direction))
+					var needed:float=rad_to_deg(salvo[i].angular_radius+salvo[j].angular_radius)
+					assert(apart>needed,"Famille %d : %d et %d se recouvrent (%.1f° pour %.1f°)" % [kind,i,j,apart,needed])
+			assert(seen>=9,"Famille %d : %d astres visibles sur 10" % [kind,seen])
+	# Un Big Bang pendant un envoi emporte l'envoi et ses repères.
+	game.process_arrivals()
+	s.big_bang_discovered=true
+	s.construction=1
+	s.batch="3"
+	s.remaining=0.
+	game.build_or_launch(1)
+	assert(not game.signs.salvos.is_empty())
+	game.reset_universe()
+	assert(rocks.objects.is_empty() and rocks.flights.is_empty() and game.signs.salvos.is_empty() and game.space.launcher.shots.is_empty())
 	print("Fabrication validée : 1, 3, 10, 50, maximum, quota restant et tir de chaque objet.")
 	game.queue_free()
 	await process_frame

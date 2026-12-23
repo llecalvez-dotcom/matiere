@@ -22,6 +22,7 @@ const SAVE_PATH="user://arche-19.json"
 var dock:Control
 var tally:Control
 var signs:Control
+var gaze:Control # Regard à la souris et point de visée.
 var missions:Control # Carnet de bord, dans le bandeau du haut.
 var passages:Node3D # Astres qui frôlent l'Arche.
 var threats:Node3D # Rencontres dangereuses.
@@ -51,6 +52,7 @@ var bang_sheet:Dictionary={}
 var launch_button:Button
 var lot := 1 # Objets par fabrication ; 0 = le plus possible.
 var archive_page := 0
+var archive_chapter := 0
 var research_buttons:Array=[]
 var research_sheet:=0
 var research_key:="" # Feuille choisie : la sélection survit à une étude terminée.
@@ -90,6 +92,8 @@ var helper := 0.
 var in_flight := 0.
 var score := AudioStreamPlayer.new()
 var looking := true
+var last_rank:=-1
+var last_rank_time:=-10000
 
 func _ready():
 	Engine.max_fps = 60
@@ -97,17 +101,29 @@ func _ready():
 	state.load_game(save_path)
 	if state.recovered=="secours": science_queue.append(["Sauvegarde réparée","Ta dernière sauvegarde était illisible. L’Arche a repris la copie de secours, prise au lancement précédent."])
 	elif state.recovered=="perdue": science_queue.append(["Sauvegarde illisible","Impossible de lire ta sauvegarde. Elle est conservée à côté de la nouvelle, avec le suffixe « .abimee »."])
+	elif state.recovered=="récente": science_queue.append(["Sauvegarde plus récente","Ta partie vient d’une version plus récente du jeu. Mets-le à jour : l’original est conservé avec le suffixe « .recente »."])
+	if state.lapsed: science_queue.append(["Stock hors ligne dissipé","Le délai pour identifier les isotopes s’est écoulé pendant ton absence."])
+	if state.comfort.has("finale_running"):
+		for key in ["finale_running","finale_seen"]: state.comfort.erase(key)
+		state.comfort["finale_again"]=true
 	if state.researched.has("foundry") or state.researched.has("automates") or state.researched.has("archives"):
 		state.researched["pole:industry"]=true
+	theme=tip_theme()
 	add_child(space)
+	fit_screen()
+	get_viewport().size_changed.connect(fit_screen)
 	apply_graphics()
 	apply_comfort()
+	# Jamais pendant un essai lancé par un script.
+	if state.comfort.has("fullscreen") and DisplayServer.get_name()!="headless" and get_tree().get_script()==null: get_window().mode=Window.MODE_FULLSCREEN
 	space.rocks.restore_navigation(state.navigation_state)
 	var cabin:Array=state.navigation_state.get("cabin_position",[-4.35,0.])
 	space.industry_open=state.researched.has("pole:industry")
 	space.player_position=space.limit_position(Vector3(cabin[0],0.,cabin[1]))
 	space.update_camera()
 	add_child(score)
+	# Impacts, tirs et alarme peuvent se cumuler : le limiteur évite la saturation.
+	if AudioServer.get_bus_effect_count(0)==0: AudioServer.add_bus_effect(0,AudioEffectHardLimiter.new())
 	space.update_fabrication(state.construction,state.remaining,state.construction_total,0.)
 	if state.visual_layout is Array:
 		space.rocks.restore_layout(state.visual_layout)
@@ -135,6 +151,7 @@ func _ready():
 
 func start_game():
 	space.show()
+	claim_save()
 	if DisplayServer.get_name()!="headless":
 		var warmup:=preload("warmup.gd").new()
 		add_child(warmup)
@@ -164,10 +181,14 @@ func build_hud():
 	intro_shade.texture = shade
 	intro_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	put(hud,intro_shade,0,700,1440,180)
+	Frame.cover(intro_shade)
 	feats = preload("challenges.gd").new(self)
 	signs = preload("signs.gd").new()
 	tally = preload("tally.gd").new()
 	dock = preload("dock.gd").new()
+	gaze = preload("gaze.gd").new()
+	put(hud,gaze,0,0,1440,880)
+	gaze.build(self)
 	for part in [signs,tally,dock]:
 		part.portraits = portraits
 		put(hud,part,0,0,1440,880)
@@ -258,8 +279,8 @@ func watch_alerts():
 		if not conditions[key]: alerted.erase(key)
 		elif not alerted.has(key):
 			alerted[key]=true
-			if key=="collector": announce("Collecteur finançable","Tu as assez de matière pour le niveau %d. Construis-le sur place." % (state.level+1))
-			else: announce("Feuille finançable",goal[1]+"\nÉtudie-la au laboratoire.")
+			if key=="collector": announce("Collecteur à construire","Tu as assez de matière pour le niveau %d. Construis-le sur place." % (state.level+1))
+			else: announce("Feuille prête à étudier",goal[1]+"\nÉtudie-la au laboratoire.")
 	if state.comfort.get("bang",false):
 		var gain:int=state.gain()
 		if alerted.has("bang") and gain>int(alerted["bang"]): announce("Un point de plus","Un Big Bang te rapporterait maintenant %d points." % gain)
@@ -269,7 +290,9 @@ func watch_alerts():
 
 func toggle_finder():
 	if intro or dialog not in ["","observe"]: return
-	if dialog=="observe": close_dialog()
+	if dialog=="observe":
+		observatory.toggle_desk() # Les 18 familles sont dans les instruments.
+		return
 	dock.toggle(dock.FINDER)
 
 func find_family(kind:int):
@@ -341,6 +364,8 @@ func begin_transmission():
 			bytes.encode_s16(i*2,int(clampf(sample,-1,1)*9400))
 		wave.data = bytes
 		score.stream = wave
+	if score_fade!=null: score_fade.kill()
+	score.volume_db=0.
 	score.play()
 
 func transmission(t:float):
@@ -353,8 +378,12 @@ func transmission(t:float):
 	elif t>17.9: show_caption("Aucun signal. Aucune matière. Pour survivre, il faut créer un nouvel univers.",true)
 	if t>=22.5: enter_ship()
 
+var score_fade:Tween
 func enter_ship():
-	score.stop()
+	if score.playing: # Passer la traversée n'interrompt pas le grondement net.
+		score_fade=create_tween()
+		score_fade.tween_property(score,"volume_db",-50.,.7)
+		score_fade.tween_callback(score.stop)
 	intro = false
 	playing = false
 	state.arrived = true
@@ -376,34 +405,65 @@ func snapshot_layout():
 	state.navigation_state["motion_epoch"]=space.rocks.motion_epoch
 	state.navigation_state["cabin_position"]=[space.player_position.x,space.player_position.z]
 
+# L'écriture est retentée sans cesse, mais le message ne couvre pas toutes les annonces.
+var warned:=-INF
+func save_failed(title:="Sauvegarde impossible",text:="Vérifie l’espace disponible sur le disque."):
+	var now:=Time.get_ticks_msec()
+	if now-warned<60000.: return
+	warned=now
+	announce(title,text)
+
+# Deux fenêtres du jeu ouvertes s'effaceraient l'une l'autre : la dernière lancée signe
+# un petit fichier, et seule celle qui l'a signé enregistre.
+const CLAIM:=".session"
+var claim:=""
+var guard_save:=false
+func claim_save():
+	claim=""
+	if save_path!=SAVE_PATH and not guard_save: return
+	var mark:="%d-%d" % [OS.get_process_id(),get_instance_id()]
+	var file:=FileAccess.open(save_path+CLAIM,FileAccess.WRITE)
+	if file==null: return
+	file.store_string(mark)
+	file.close()
+	if FileAccess.get_file_as_string(save_path+CLAIM)==mark: claim=mark
+
+func outdated()->bool:
+	if claim=="" or not FileAccess.file_exists(save_path+CLAIM): return false
+	var holder:=FileAccess.get_file_as_string(save_path+CLAIM)
+	return holder!="" and holder!=claim
+
 func save(force_sync:=false):
 	if is_instance_valid(missions): missions.store()
 	if is_instance_valid(menu): return
+	if outdated():
+		save_failed("Partie ouverte ailleurs","Une autre fenêtre du jeu enregistre maintenant ta partie. Ferme celle-ci.")
+		return
 	if save_thread!=null:
 		if not force_sync and save_thread.is_alive():
 			pending_save=true
 			return
 		var ok:bool=save_thread.wait_to_finish()
 		save_thread=null
-		if not ok: announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
+		if not ok: save_failed()
 	pending_save=false
 	snapshot_layout()
 	# Tests and explicitly flushing a close request use synchronous writes.
 	if force_sync or (save_path!=SAVE_PATH and not background_save):
-		if not state.save_game(save_path): announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
+		if not state.save_game(save_path): save_failed()
 		return
 	var snapshot:Dictionary=state.snapshot_save()
 	save_thread=Thread.new()
 	var result:=save_thread.start(state.persist_snapshot.bind(snapshot,save_path))
 	if result!=OK:
 		save_thread=null
-		if not state.persist_snapshot(snapshot,save_path): announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
+		if not state.persist_snapshot(snapshot,save_path): save_failed()
 
 func poll_save():
 	if save_thread==null or save_thread.is_alive(): return
 	var ok:bool=save_thread.wait_to_finish()
 	save_thread=null
-	if not ok: announce("Sauvegarde impossible","Vérifie l’espace disponible sur le disque.")
+	if not ok: save_failed()
 	if pending_save: save()
 
 func _exit_tree():
@@ -421,9 +481,7 @@ func _notification(what):
 		if is_node_ready(): save(what==NOTIFICATION_WM_CLOSE_REQUEST)
 
 func number(value: float) -> String:
-	if value>=1e9:
-		var exp10 := floori(log(value)/log(10.))
-		return ("%.2f" % (value/pow(10.,exp10))).replace(".",",")+" × 10"+C.exponent(exp10)
+	if value>=999995000.: return C.scientific(value)
 	if value >= 1e6: return ("%.2f M" % (value/1e6)).replace(".",",")
 	var digits := str(floori(value))
 	var pos := digits.length()-3
@@ -505,10 +563,10 @@ func note(key:String) -> String:
 func study_title(key:String)->String:
 	var parts:=key.split(":")
 	match parts[0]:
-		"collector": return "Plan du Collecteur · Niv. %d" % (int(parts[1])+1)
+		"collector": return "Collecteur · Niv. %d" % (int(parts[1])+1)
 		"forge": return "Fonderie · "+C.NAMES[int(parts[1])]
-		"click": return "Plan de l’amplificateur · Niv. %d" % (int(parts[1])+1)
-		"auto": return "Automate %s · Niv. %d" % [C.NAMES[int(parts[1])],int(parts[2])+1]
+		"click": return "Amplificateur · Niv. %d" % (int(parts[1])+1)
+		"auto": return "Automate %s · Niv. %d" % [C.NAMES[int(parts[1])],int(parts[2])+1]
 	return {"pole:industry":"Pôle industriel · ouverture du corridor","foundry":"Plan de la Fonderie","archives":"Plan de l’Atlas","automates":"Plan des Automates",
 		"inertia":"Loi d’inertie","gravity":"Gravitation universelle","angular":"Conservation du moment cinétique","kepler":"Lois de Kepler",
 		"fusion":"Fusion nucléaire stellaire","radiation":"Rayonnement et pression de radiation","relativity":"Relativité générale"}.get(key,key)
@@ -548,15 +606,26 @@ func laboratory_options()->Array:
 			if s.factory_ranks[i]<5 and i<=s.foundry_rank and s.automation_eligible(i) and s.missing(i)!="0": keys.append(["auto:%d:%d" % [i,s.factory_ranks[i]],s.factory_price(i)*.1])
 	return keys.filter(func(item): return not s.researched.has(item[0]) and not s.studying(item[0])).map(func(item): return [item[0],study_title(item[0]),item[1]])
 
+# Plus aucune feuille ne viendra, même plus tard.
+func studied_all(laws_only:=false)->bool:
+	var s:=state
+	if not s.researched.has_all(LAW_PAGES.keys()): return false
+	if laws_only: return true
+	return s.known_collector>=C.MODULE.size() and s.known_foundry>=C.NAMES.size()-1 and s.known_click_rank>=10 and s.researched.has_all(["pole:industry","foundry","archives","automates"]) and range(C.NAMES.size()).all(func(i): return s.missing(i)=="0" or s.factory_ranks[i]>=5 or s.researched.has("auto:%d:4" % i))
+
 func open_lab(category:String="all"):
 	if research_category!=category:
 		research_sheet=0
 		research_key=""
 	research_category=category
+	research_list=null
 	laboratory()
 
+var research_list:ScrollContainer
 func laboratory():
 	arrange_studies()
+	# Une étude qui se termine redessine le bureau : la liste reste où le joueur l’a laissée.
+	var kept:=research_list.scroll_vertical if dialog=="research" and is_instance_valid(research_list) else -1
 	var card=modal("research","Laboratoire",true,1130.,826.,"lab")
 	var room=preload("study_room.gd").new()
 	put(card,room,30,612,1070,186)
@@ -568,7 +637,8 @@ func laboratory():
 	segments(card,[["all","Tout"],["machines","Machines"],["physics","Lois"]],research_category,30,96,440,42,open_lab,15)
 	research_buttons.clear()
 	if options.is_empty():
-		paragraph(card,"Rien à étudier ici pour l’instant.\nDe nouveaux envois amèneront d’autres feuilles.",315,320,500,80,18).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var over:=studied_all(research_category=="physics")
+		paragraph(card,"Tu as tout étudié." if over else "Rien à étudier ici pour l’instant.\nDe nouveaux envois amèneront d’autres feuilles.",315,320,500,80,18).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		refresh()
 		return
 	for i in options.size():
@@ -591,7 +661,8 @@ func laboratory():
 		var title:=label(row,option[1],60,8,358,24,15,WHITE,true)
 		title.clip_text=true
 		research_buttons.append([null,option[2],label(row,"",60,32,358,19,13,MUTED)])
-	scroll.set_deferred("scroll_vertical",maxi(0,(research_sheet-4)*64))
+	scroll.set_deferred("scroll_vertical",kept if kept>=0 else maxi(0,(research_sheet-4)*64))
+	research_list=scroll
 	var item:Array=options[research_sheet]
 	var x:=510.
 	var frame:=panel(card,x,96,590,232,Color(0,0,0,.20),CLEAR,26)
@@ -603,9 +674,8 @@ func laboratory():
 	heading.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	paragraph(card,research_description(item[0]),x+4,378,582,46,15,MUTED)
 	var cost:float=state.laboratory_cost(item[2])
-	var cost_text: String=("%.1f" % cost).replace(".",",").rstrip("0").rstrip(",") if cost<100. else number(cost)
 	label(card,"Coût",x+4,432,120,26,16,MUTED)
-	label(card,cost_text+" matière",x+130,432,456,26,17,WHITE,true,2)
+	label(card,number(ceil(cost))+" matière",x+130,432,456,26,17,WHITE,true,2)
 	label(card,"Durée",x+4,460,120,26,16,MUTED)
 	label(card,dock.delay(state.study_time(item[0])/state.speed()),x+130,460,456,26,17,WHITE,true,2)
 	var bar:=gauge(card,x+4,498,582,4.)
@@ -642,7 +712,7 @@ func refresh_laboratory():
 			row[0].text="Chambres occupées" if full else "Étudier"
 			row[3].visible=not enough
 			row[3].set_value(state.stock/maxf(1.,cost))
-			row[2].text="" if enough else "Encore %s matière   ·   %s" % [number(ceil(cost-state.stock)),dock.delay(dock.wait_for(cost))]
+			row[2].text="" if enough else "Encore %s matière%s" % [number(ceil(cost-state.stock)),dock.eta(cost)]
 
 func research_description(key:String)->String:
 	match key:
@@ -650,9 +720,10 @@ func research_description(key:String)->String:
 		"gravity": return "Mesurer l’attraction entre des masses et prévoir les trajectoires liées ou libres."
 		"angular": return "Étudier la rotation et la conservation du moment cinétique."
 		"kepler": return "Calculer la période, le périastre et l’excentricité des orbites."
-		"fusion": return "Déterminer les conditions de fusion au cœur des étoiles."
+		"pole:industry": return "Ouvrir le corridor vers la Fonderie, les Automates et l’Atlas. Il s’ouvre dès la fin de l’étude."
+		"fusion": return "Déterminer les conditions de fusion au cœur des étoiles. Mène au plan des naines rouges."
 		"radiation": return "Étudier le transfert de quantité de mouvement par la lumière."
-		"relativity": return "Étudier la courbure de l’espace-temps près des corps compacts."
+		"relativity": return "Étudier la courbure de l’espace-temps près des corps compacts. Mène au plan des trous noirs."
 		_: return "Une fois le plan compris, tu pourras le construire sur place, dans l’Arche."
 
 func laboratory_samples():
@@ -798,7 +869,7 @@ func process_studies(dt:float):
 func install_click_amplifier():
 	var cost:float=state.click_upgrade_price(state.click_rank)*.5
 	if state.stock<cost:
-		announce("Amplificateur", "Construire pour %s matière." % number(cost))
+		announce("Amplificateur","Il te manque %s matière pour l’installer." % number(ceil(cost-state.stock)))
 		return
 	state.stock-=cost
 	state.factory_wallet=minf(state.factory_wallet,state.stock)
@@ -813,7 +884,8 @@ func build_station(key:String,id:int,cost:float)->bool:
 		space.animate_station(id)
 		play(660)
 		save()
-	else: announce("Plan de construction","Construire pour %s matière." % number(cost))
+	elif state.researched.has(key): announce("À construire","Il te manque %s matière." % number(ceil(cost-state.stock)))
+	else: announce("Plan à étudier","Son plan t’attend au laboratoire.")
 	return false
 
 func refresh():
@@ -823,23 +895,27 @@ func refresh():
 	if dialog=="map" and is_instance_valid(universe_map): universe_map.update()
 	if dialog=="observe" and is_instance_valid(observatory): observatory.update()
 	if is_instance_valid(purse): purse.text=number(state.stock)
-	if dialog=="map" and is_instance_valid(universe_map): universe_map.update_status(number(state.stock)+" matière",state.progress_text)
 	var collect := "MAX"
 	var maxed := state.level>=C.PRICE.size()
 	var locked := not state.solved.has(0)
 	if not maxed:
-		collect = "ATOME REQUIS" if locked else number(ceil(state.collector_build_price()))
-	if state.known_click_rank>state.click_rank: collect="AMPLIFICATEUR"
+		collect = "ATOME REQUIS" if locked else "CONSTRUIRE  ·  "+number(ceil(state.collector_build_price())) if state.known_collector>state.level else "PLAN À ÉTUDIER"
+	if state.known_click_rank>state.click_rank: collect="AMPLIFIER  ·  "+number(ceil(state.click_upgrade_price(state.click_rank)*.5))
 	var forge_caption := "FABRIQUER"
 	if state.construction>=0:
 		forge_caption = "ENVOYER" if state.remaining<=0. else "%d %%" % floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))
+	elif state.known_foundry>state.foundry_rank: forge_caption="AMÉLIORER  ·  "+number(ceil(C.COST[state.foundry_rank+1]*.05))
 	var running:=0
 	for enabled in state.factory_enabled:
 		if enabled: running+=1
-	var texts := ["+"+number(state.click_amount())+" / CLIC",collect,"%d ACTIFS" % running,
-		"PRÊT" if state.can_reset() else "OPTIONNEL","%d PAGES" % archive_entries().size(),
-		"NIVEAU 1" if state.level==0 else forge_caption]
-	texts.append("RECHERCHE")
+	var pages:=archive_entries().size()
+	var texts := ["+"+number(state.click_amount())+" / CLIC",collect,"%d ACTIF%s" % [running,"S" if running>1 else ""],
+		"PRÊT" if state.can_reset() else "OPTIONNEL","%d PAGE%s" % [pages,"S" if pages>1 else ""],
+		"COLLECTEUR REQUIS" if state.level==0 else forge_caption]
+	texts.append("RECHERCHE" if state.studies.is_empty() else "ÉTUDE EN COURS  ·  %d %%" % floori(100.*space.study_load))
+	# Un plan connu mais pas encore bâti annonce son prix (voir use_machine).
+	for plan in [["automates",2,150],["archives",4,25],["foundry",5,20]]:
+		if state.researched.has(plan[0]) and not state.built.has(plan[0]): texts[plan[1]]="CONSTRUIRE  ·  %d" % plan[2]
 	var ready := [true,not maxed and not locked and state.stock>=state.collector_build_price(),state.level>0,state.can_reset(),true,state.level>0,true]
 	space.update_research_icons(state.research_rank(true)+state.click_rank,state.research_rank(false)+state.click_rank)
 	space.update_unlocks(state)
@@ -851,7 +927,7 @@ func refresh():
 	space.rocks.set_gravity_population(state.bodies)
 	space.rocks.enable_physics(state.researched.has("inertia"),state.researched.has("gravity"),state.researched.has("kepler"),state.researched.has("angular"),state.researched.has("radiation"))
 	space.update_factories(state.factory_ranks,state.factory_enabled)
-	space.works.update(state,archive_entries().size())
+	space.works.update(state,pages)
 	for i in space.STATION_IDS:
 		var machine = space.machines[i]
 		machine.active = ready[i]
@@ -881,47 +957,77 @@ func refresh():
 			match space.focus:
 				0: text = "Matière    ·    Maintiens le clic pour produire" if state.solved.has(0) else "Créer ton premier atome"
 				1:
-					if state.level==C.MODULE.size(): text = "Collecteur    ·    Niveau maximal"
+					# Même ordre que le clic, dans use_machine.
+					if state.known_click_rank>state.click_rank: text = "Installer l’amplificateur    ·    "+number(ceil(state.click_upgrade_price(state.click_rank)*.5))+" matière"
+					elif state.level==C.MODULE.size(): text = "Collecteur    ·    Niveau maximal"
 					elif not state.solved.has(0): text = "Crée ton premier atome"
-					else: text = "Acheter    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.collector_build_price()))+" matière"
-				2: text = "Automates    ·    Installer et gérer la production continue"
+					elif state.known_collector<=state.level: text = "Collecteur    ·    "+("Plan à l’étude" if state.studying("collector:"+str(state.level)) else "Étudier son prochain plan")
+					else: text = "Construire    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.collector_build_price()))+" matière"
+				2: text = "Automates    ·    Installer et gérer la production continue" if state.built.has("automates") else "Construire les Automates    ·    150 matière"
 				3: text = "Big Bang    ·    Examiner le prochain cycle"
-				4: text = "Atlas    ·    Relire les découvertes"
-				5: text = "Fonderie    ·    Fabriquer et lancer" if state.level>0 else "Fonderie verrouillée    ·    Active le collecteur"
+				4: text = "Atlas    ·    Relire les découvertes" if state.built.has("archives") else "Construire l’Atlas    ·    25 matière"
+				5: text = "Construire la Fonderie    ·    20 matière" if not state.built.has("foundry") else "Fonderie    ·    Fabriquer et lancer" if state.level>0 else "Fonderie verrouillée    ·    Active le collecteur"
 				6: text = "Bureau    ·    Consulter les plans"
 				60: text = "Feuilles de physique    ·    Étudier les lois"
 				61: text = "Microscope    ·    Examiner un échantillon"
 				62: text = "Lampe de bureau    ·    Interrupteur"
 				space.BENCH: text = "S’asseoir face à l’univers"
-				space.LEVER: text = "Poste de manœuvre    ·    "+("Tire le levier pour esquiver" if threats.busy() else "Propulseurs latéraux")
+				space.LEVER: text = "Poste de manœuvre    ·    "+("Tire le levier pour esquiver" if threats.busy() and threats.current.phase=="alerte" else "Propulseurs latéraux")
 				space.BREACH: text = "Fissure    ·    Clique plusieurs fois pour injecter la résine"
 				_:
-					if state.level==0 and state.stock>=50: text = "Construis le collecteur à droite de Matière" if state.known_collector>0 else "Découvre le collecteur au laboratoire, à l’arrière de l’Arche"
-					elif state.level==0 and state.stock<50 and helper>0: text = "Maintiens le clic sur Matière pour collecter 50 unités"
-					elif not state.solved.has(0) and helper>0: text = "Crée ton premier atome"
+					# À la toute première arrivée : regarder, marcher, puis l'étape à faire.
+					if state.produced==0 and state.bangs==0 and state.solved.has(0) and helper>0.:
+						if helper<=6.: text = "".join(walk_keys())+" : marcher  ·  Maj : courir  ·  Espace : sauter"
+						else: text = "La souris dirige ton regard    ·    Alt affiche le curseur" if gaze.steering else "Glisse pour regarder autour de toi"
+						gaze.told=0. # Dit une fois ici, pas une seconde fois plus tard.
+					else: text=first_step()
+					if text!="": pass
 					elif state.finished():
 						if helper>0 and space.rocks.spotlight<0: text = "Ton univers est complet    ·    O pour l’observer, F pour chercher un astre"
 					elif state.level==C.MODULE.size() and helper>0: text = "Fonderie    ·    Complète les objectifs de lancement"
+		if text=="" and gaze.told>0.: text = "La souris dirige ton regard    ·    Alt affiche le curseur"
 		if text=="" and space.seated: text = "Espace pour te lever    ·    F pour chercher un astre"
-		if text=="" and looking and state.produced==0 and state.solved.has(0) and space.focus<0:
-			text = "ZQSD : marcher  ·  Maj : courir  ·  Espace : sauter  ·  Glisse : regarder"
-		elif text=="" and state.level==0 and state.stock>=50 and space.focus!=1:
-			text = "Construis le collecteur à droite de Matière" if state.known_collector>0 else "Découvre le collecteur au laboratoire, à l’arrière de l’Arche"
-		elif text=="" and state.level==0 and absf(space.yaw-51.)<18 and state.stock<50:
-			text = "Maintiens le clic sur Matière pour collecter 50 unités"
-		elif text=="" and state.level==1 and state.bodies[0]=="0" and helper>0 and space.focus!=5:
-			text = "Découvre la Fonderie au laboratoire. B pour revenir à la baie."
-		elif not state.solved.has(0) and helper>0:
-			text = "Crée ton premier atome"
-	hint.visible = text!="" and not alert.banner.visible and (in_flight>0. or state.construction>=0 or helper>0 or space.focus>=0 or state.produced==0 or space.seated)
+	hint.visible = text!="" and not alert.banner.visible and (space.focus<0 and text==first_step() or in_flight>0. or state.construction>=0 or helper>0 or space.focus>=0 or state.produced==0 or space.seated or gaze.told>0.)
 	if caption.text!=text: show_caption(text)
+	hint.position.y=caption_top() # Le bandeau de recherche peut s'ouvrir sous le même texte.
+
+# Lettres des touches de marche, selon le clavier du joueur.
+func walk_keys()->Array:
+	if DisplayServer.get_name()=="headless": return ["Z","Q","S","D"]
+	return [KEY_W,KEY_A,KEY_S,KEY_D].map(func(key): return OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(key)))
+
+func caption_top()->float:
+	return 104. if signs.family>=0 else 30.
+
+# Fil conducteur jusqu'au premier astre lancé : une seule chose à faire à la fois,
+# affichée tant qu'elle n'est pas faite. Vide pendant une étude ou une fabrication.
+func first_step()->String:
+	if state.credited[0]!="0" or state.bangs>0 and helper<=0.: return ""
+	if not state.solved.has(0): return "Crée ton premier atome"
+	if state.level==0:
+		var price:=ceili(state.collector_build_price())
+		if state.known_collector>0:
+			if state.stock>=price: return "Construis le collecteur, à gauche de Matière"
+			return "Maintiens le clic sur Matière pour collecter %d unités" % price
+		if state.studying("collector:0"): return ""
+		return "Découvre le collecteur au laboratoire, à l’arrière de l’Arche" if state.stock>=50 else "Maintiens le clic sur Matière pour collecter 50 unités"
+	if not state.researched.has("pole:industry"):
+		return "" if state.studying("pole:industry") else "Ouvre le pôle industriel au laboratoire    ·    100 matière"
+	if not state.researched.has("foundry"):
+		return "" if state.studying("foundry") else "Étudie le plan de la Fonderie au laboratoire"
+	var way:=", au bout du corridor" if space.player_position.x<0. else ""
+	if not state.built.has("foundry"): return "Construis la Fonderie"+way
+	if state.known_foundry<0: return "" if state.studying("forge:0") else "Étudie le plan des débris au laboratoire"
+	if state.foundry_rank<0: return "Installe le plan des débris à la Fonderie"+way
+	if state.construction<0: return "Fabrique un débris à la Fonderie"+way
+	return "" if state.remaining>0. else "Ton débris est prêt    ·    Lance-le depuis la Fonderie"
 
 # La bulle d'aide épouse son texte, sous le bandeau de recherche s'il est ouvert.
 func show_caption(text:String,subtitles:=false):
 	caption.text=text
 	var width:=minf(900. if subtitles else 660.,heavy.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+44.)
 	hint.size=Vector2(width,46)
-	hint.position=Vector2(720.-width*.5,770. if subtitles else (104. if signs.family>=0 else 30.))
+	hint.position=Vector2(720.-width*.5,770. if subtitles else caption_top())
 	caption.size=Vector2(width-20.,44)
 
 func use_machine(id:int):
@@ -932,7 +1038,7 @@ func use_machine(id:int):
 		threats.pull(space.camera.position.x<0.)
 		return
 	if id==space.BREACH:
-		var screen_ray:=space.camera.project_ray_normal(origin)
+		var screen_ray:=Frame.ray(space.camera,origin)
 		threats.mend(threats.breach_hit(space.camera.position,screen_ray))
 		return
 	if id==space.BENCH:
@@ -959,19 +1065,28 @@ func use_machine(id:int):
 		62: space.toggle_lab_lamp()
 		5:
 			if not build_station("foundry",5,20.): return
-			if state.known_foundry>state.foundry_rank:
-				var rank:int=state.foundry_rank+1
-				if state.stock<C.COST[rank]*.05: return
-				state.stock-=C.COST[rank]*.05
-				state.factory_wallet=minf(state.factory_wallet,state.stock)
-				state.foundry_rank=rank
-				space.animate_station(5)
-				save()
+			install_forge_plan()
 			if state.construction>=0:
 				if state.remaining<=0.: build_or_launch(state.construction)
 				else: space.face_station(5)
 			elif state.level>0: forge()
 			else: announce("Fonderie verrouillée","Récolte 50 unités sur Matière, puis clique sur le Collecteur pour activer la fonderie.")
+
+## Ce que coûte la pose du plan étudié, ou 0 s'il n'y en a pas. Sans assez de
+## matière, la Fonderie s'ouvre quand même : le reste se fabrique et se lance.
+func forge_plan_cost()->float:
+	return C.COST[state.foundry_rank+1]*.05 if state.known_foundry>state.foundry_rank else 0.
+
+func install_forge_plan()->bool:
+	var cost:=forge_plan_cost()
+	if cost<=0. or state.stock<cost: return false
+	state.stock-=cost
+	state.factory_wallet=minf(state.factory_wallet,state.stock)
+	state.foundry_rank+=1
+	forge_choice=state.foundry_rank
+	space.animate_station(5)
+	save()
+	return true
 
 func default_family()->int:
 	if state.construction>=0: return state.construction
@@ -1045,7 +1160,7 @@ func refresh_forge():
 		var known:bool=k<=state.foundry_rank and state.category_unlocked(k)
 		var building:bool=state.construction==k
 		set_medallion(cell.round,known or state.credited[k]!="0",maxf(.003,1.-state.remaining/maxf(.001,state.construction_total)) if building else 0.)
-		cell.title.add_theme_color_override("font_color",WHITE if known else FADED)
+		cell.title.add_theme_color_override("font_color",WHITE if known or k==forge_choice else FADED)
 		# Une note seulement quand il y a quelque chose à faire ou à savoir.
 		var note:=""
 		var tint:=SAGE
@@ -1053,6 +1168,7 @@ func refresh_forge():
 		elif state.missing(k)=="0":
 			note="Terminé"
 			tint=MUTED
+		elif k==state.foundry_rank+1 and k<=state.known_foundry: note="À installer"
 		elif known and state.credited[k]=="0": note="Nouveau"
 		if cell.note.text!=note:
 			cell.note.text=note
@@ -1068,21 +1184,29 @@ func refresh_forge():
 	forge_sheet.quota.set_value(magnitude(state.credited[i],C.TARGETS[i]))
 	forge_sheet.price.text="%s   ·   %s matière   ·   %s" % [counted(qty,i),number(float(qty)*C.COST[i]),dock.delay(state.manual_duration(i,qty))]
 	var done:=state.missing(i)=="0"
+	var held:=not done and state.lot_request(i,1)=="0" # Les derniers sont déjà payés par un automate.
+	var plan:=forge_plan_cost() if i==state.foundry_rank+1 and not done else 0.
 	forge_sheet.work.visible=state.construction==i
 	forge_sheet.work.set_value(1.-state.remaining/maxf(.001,state.construction_total) if state.construction==i else 0.)
 	if state.construction==i:
-		btn.text="Lancer" if state.remaining<=0 else "%.1f s" % state.remaining
+		btn.text="Lancer" if state.remaining<=0 else ("%.1f s" % state.remaining).replace(".",",")
 		btn.disabled=state.remaining>0
 	else:
 		btn.text="Terminé" if done else (("Fabriquer" if qty=="1" else "Fabriquer "+C.compact(qty)) if state.category_unlocked(i) else ("Niveau "+str(C.UNLOCK[i]) if state.level<C.UNLOCK[i] else "Prérequis"))
 		btn.disabled=done or state.construction>=0 or ready_lot=="0" or i>state.foundry_rank
-		if i>state.foundry_rank and not done: btn.text="Plan requis"
+		if plan>0.:
+			btn.text="Installer son plan" if state.stock>=plan else "Manque "+number(maxf(1.,ceil(plan-state.stock)))
+			btn.disabled=state.stock<plan
+		elif i>state.foundry_rank and not done: btn.text="Plan requis"
+		elif held: btn.text="Confié aux Automates"
 		elif not done and ready_lot=="0" and state.category_unlocked(i) and state.construction<0:
 			btn.text="Manque "+number(maxf(1.,ceil(float(qty)*C.COST[i]-state.stock)))
 	if not done and state.construction!=i:
-		if i>0 and C.less(state.credited[i-1],C.PREVIOUS_REQUIRED[i]): forge_sheet.price.text="Lance d’abord %s" % counted(C.PREVIOUS_REQUIRED[i],i-1)
+		if plan>0.: forge_sheet.price.text="Plan   ·   %s matière" % number(ceil(plan))
+		elif i>0 and C.less(state.credited[i-1],C.PREVIOUS_REQUIRED[i]): forge_sheet.price.text="Lance d’abord %s" % counted(C.PREVIOUS_REQUIRED[i],i-1)
 		elif state.level<C.UNLOCK[i]: forge_sheet.price.text="Collecteur de niveau %d nécessaire" % C.UNLOCK[i]
 		elif i>state.foundry_rank: forge_sheet.price.text="Étudie son plan au laboratoire"
+		elif held: forge_sheet.price.text="L’automate fabrique déjà les derniers" if state.factory_enabled[i] else "L’automate en pause garde les derniers : relance-le"
 		elif state.construction>=0: forge_sheet.price.text="La fonderie termine d’abord : "+counted(state.batch,state.construction)
 
 func factory_panel():
@@ -1113,30 +1237,32 @@ func refresh_factories():
 		var on:bool=state.factory_enabled[k]
 		var order:Dictionary=state.factory_orders[k]
 		set_medallion(cell.round,installed>0,maxf(.003,1.-float(order.remaining)/maxf(.001,float(order.total))) if on and not order.is_empty() else 0.,SAGE,Color(1,1,1,.34) if on else Color(1,1,1,.16))
-		var note:=("Niveau %d" % installed if on else "En pause") if installed>0 else ("À installer" if factory_obstacle(k)=="" else "")
+		var over:bool=state.missing(k)=="0"
+		var note:="Terminé" if over else ("Niveau %d" % installed if on else "En pause") if installed>0 else ("À installer" if factory_obstacle(k)=="" else "")
 		if cell.note.text!=note or not cell.has("lit"):
 			cell.lit=true
 			cell.note.text=note
 			cell.note.add_theme_color_override("font_color",SAGE if note=="À installer" else MUTED)
-			cell.title.add_theme_color_override("font_color",WHITE if installed>0 or note=="À installer" else FADED)
+			cell.title.add_theme_color_override("font_color",WHITE if installed>0 or over or k==forge_choice or note=="À installer" else FADED)
 	var i:=forge_choice
 	var rank:int=state.factory_ranks[i]
 	var enabled:bool=state.factory_enabled[i]
 	var current:Dictionary=state.factory_orders[i]
 	set_medallion(factory_sheet.round,rank>0,maxf(.003,1.-float(current.remaining)/maxf(.001,float(current.total))) if not current.is_empty() else 0.,SAGE,Color(1,1,1,.34))
 	factory_sheet.rank.set_filled(rank)
-	factory_sheet.status.text="Pas encore installé" if rank==0 else "Niveau %d   ·   %s" % [rank,"en marche" if enabled else "en pause"]
+	factory_sheet.status.text="Pas encore installé" if rank==0 else "Niveau %d   ·   %s" % [rank,"terminé" if state.missing(i)=="0" else "en marche" if enabled else "en pause"]
 	var obstacle:=factory_obstacle(i)
-	var line:="Objectif atteint pour cette famille" if state.missing(i)=="0" else ("Attend de la matière" if enabled else "")
+	var line:="Cette famille est complète" if state.missing(i)=="0" else ("Attend de la matière" if enabled else "")
 	if not current.is_empty(): line="%s   ·   %s" % [counted(current.quantity,i),dock.delay(current.remaining)]
 	if line=="" and rank<5: line=obstacle
 	factory_sheet.order.text=line
 	factory_sheet.order.add_theme_color_override("font_color",GOLD if line==obstacle and line!="" and state.missing(i)!="0" else WHITE)
 	factory_sheet.buy.tooltip_text=obstacle if obstacle!="" else ("Vitesse × %s" % ("%.2f" % ((1.+.65*rank)/(1.+.65*maxi(0,rank-1)))).replace(".",",") if rank>0 and rank<5 else "")
-	factory_sheet.buy.text="Niveau maximal" if rank>=5 else "%s   ·   %s" % ["Installer" if rank==0 else "Améliorer",number(state.factory_price(i))]
+	factory_sheet.buy.text="Terminé" if state.missing(i)=="0" else "Niveau maximal" if rank>=5 else "%s   ·   %s" % ["Installer" if rank==0 else "Améliorer",number(state.factory_price(i))]
 	factory_sheet.buy.disabled=obstacle!="" or rank>=5 or state.stock<state.factory_price(i)
 	factory_sheet.toggle.text="Mettre en pause" if enabled else "Démarrer"
-	factory_sheet.toggle.disabled=rank==0 or state.missing(i)=="0"
+	factory_sheet.toggle.disabled=rank==0
+	factory_sheet.toggle.visible=state.missing(i)!="0"
 
 # Ce qui empêche encore d'installer ou d'améliorer cet automate.
 func factory_obstacle(i:int)->String:
@@ -1144,7 +1270,7 @@ func factory_obstacle(i:int)->String:
 	if state.missing(i)=="0": return "Cette famille est complète"
 	if state.level<C.UNLOCK[i]: return "Collecteur de niveau %d nécessaire" % C.UNLOCK[i]
 	if not state.category_unlocked(i): return "Lance d’abord %s" % counted(C.PREVIOUS_REQUIRED[i],i-1)
-	if i>state.foundry_rank: return "Construis d’abord son plan à la Fonderie"
+	if i>state.foundry_rank: return "Étudie d’abord son plan au laboratoire" if i>state.known_foundry else "Installe d’abord son plan à la Fonderie"
 	if not state.automation_eligible(i): return "Lance d’abord %d objets à la main" % state.AUTO_REQUIRED[i]
 	if rank<5 and not state.researched.has("auto:%d:%d" % [i,rank]): return "Plan à étudier au laboratoire"
 	return ""
@@ -1183,13 +1309,14 @@ func process_arrivals():
 		if watching_salvo and not entry.automatic and space.salvo.has(entry):
 			watching_salvo=false
 			var middle:=Vector3.ZERO
-			for body in space.salvo.slice(0,space.IN_SIGHT): middle+=body.direction
+			for body in space.salvo.slice(0,space.IN_SIGHT):
+				if space.through_glass(body.direction): middle+=body.direction
 			if dialog=="" and not dragging: space.look_at_sky(middle)
 	space.rocks.arrivals.clear()
 	space.rocks.delivered.clear()
 
 func idle_look()->bool:
-	return dialog=="" and not dragging and hold<=0. and Time.get_ticks_msec()-last_touch>2500
+	return dialog=="" and not dragging and hold<=0. and not threats.busy() and Time.get_ticks_msec()-last_touch>2500
 
 func reveal(key:String,body:String)->bool:
 	if state.atlas.has(key): return false
@@ -1271,6 +1398,10 @@ func upgrade():
 		announce(state.MODULES[state.level],"Il te manque "+number(ceil(state.collector_build_price()-state.stock))+" unités de matière.")
 
 func build_or_launch(i):
+	if i==state.foundry_rank+1 and forge_plan_cost()>0.:
+		if install_forge_plan(): play(540)
+		forge()
+		return
 	if state.construction==i:
 		var launched_quantity:String=state.batch
 		var previous_count:String=state.credited[i]
@@ -1305,6 +1436,7 @@ func build_or_launch(i):
 	refresh()
 
 func close_dialog():
+	if dialog=="win": state.comfort.erase("finale_running")
 	if is_instance_valid(ledger):
 		ledger.hide()
 		ledger=null
@@ -1313,7 +1445,6 @@ func close_dialog():
 		universe_map.hide()
 		universe_map=null
 	if is_instance_valid(observatory):
-		observatory.exit_close()
 		observatory.hide()
 		observatory=null
 		space.set_observation(false)
@@ -1331,34 +1462,40 @@ func modal(key,title,closable:=true,width:=870.,height:=650.,_glyph:="",subtitle
 	clear(notice)
 	dock.close()
 	dialog = key
-	var shade := panel(overlay,0,0,1440,880,Color("070a0985"),CLEAR,0)
+	var shade:Control = Frame.cover(panel(overlay,0,0,1440,880,Color("070a0985"),CLEAR,0))
 	shade.mouse_filter = MOUSE_FILTER_STOP
 	var card := screen(overlay,720.-width*.5,440.-height*.5,width,height,36,.68)
 	label(card,title,36,22 if subtitle=="" else 15,width-440,50 if subtitle=="" else 40,27,WHITE,true)
 	if subtitle!="": label(card,subtitle,36,54,width-180,24,15,MUTED)
 	if state.challenge.is_empty() and closable: icon_action(card,"close",width-72,24,46,close_dialog,"Fermer   ·   Échap")
 	purse=null
-	if key in ["forge","factory","research","bang"]:
+	if key in ["forge","factory","research"]:
 		purse=label(card,"",width-420,24,262,46,20,WHITE,true,2)
 		label(card,"matière",width-150,25,66,46,15,MUTED)
 	hint.hide()
 	for part in [dock,tally]: part.hide()
 	return card
 
+# Une énigme reportée revient une invitation sur deux : après toutes les nouvelles, elle ne reviendrait qu’en fin de partie.
+var novelty:=false
 func next_puzzle(_automatic:bool=true) -> int:
+	var late:=-1
+	for i in state.offered:
+		if state.solved.has(i) or state.level<Research.LEVELS[i]: continue
+		late=i
+		break
+	if late>=0 and novelty and state.offered[-1]!=late: return late
 	for i in Research.SEQUENCE:
 		if state.solved.has(i) or state.level<Research.LEVELS[i] or state.offered.has(i): continue
 		return i
-	# Deferred experiments return through periodic invitations only.
-	for i in state.offered:
-		if not state.solved.has(i) and state.level>=Research.LEVELS[i]: return i
-	return -1
+	return late
 
 func reward_text(i:int) -> String:
-	if state.CLICK_REWARDS[i]>0: return "+%d matière par clic (permanent)" % state.CLICK_REWARDS[i]
+	if state.CLICK_REWARDS[i]>0: return "+%d matière et +%d %% par clic (permanent)" % [state.CLICK_REWARDS[i],state.CLICK_REWARDS[i]]
 	return "+%d %% de collecte automatique (permanent)" % state.AUTO_REWARDS[i]
 
 func offer_puzzle(i:int):
+	novelty=not state.offered.has(i)
 	state.offered.erase(i)
 	state.offered.append(i)
 	state.puzzle_wait = state.INVITATION_INTERVAL
@@ -1431,14 +1568,21 @@ func open_puzzle(i):
 			var center := Vector2(95,65)
 			if data[2]>0:
 				for ring in 3:
-					atom_view.draw_arc(center,37.+ring*5.,0.,TAU,90,Color(.42,.68,.71,.18),1.,true)
+					atom_view.draw_arc(center,37.+ring*5.,0.,TAU,90,Color(SAGE,.22),1.,true)
+			if data[0]+data[1]==0: atom_view.draw_arc(center,12.,0.,TAU,40,Color(1,1,1,.22),1.5,true)
 			for j in data[0]+data[1]:
-				var pos := center+Vector2.from_angle(j*2.39)*minf(24.,10.*j)
+				var pos := center+Vector2.from_angle(j*2.39)*minf(24.,17.*j)
 				atom_view.draw_circle(pos,9.,SAGE if j<data[0] else Color("aeb9bd"),true,-1,true)
+				if j<data[0]:
+					atom_view.draw_line(pos-Vector2(4,0),pos+Vector2(4,0),INK,1.6,true)
+					atom_view.draw_line(pos-Vector2(0,4),pos+Vector2(0,4),INK,1.6,true)
 			for j in data[2]:
-				atom_view.draw_circle(center+Vector2.from_angle(j*TAU/maxi(1,data[2])-.58)*42.,4.,SAGE,true,-1,true)
+				var pos := center+Vector2.from_angle(j*TAU/maxi(1,data[2])-.58)*42.
+				atom_view.draw_circle(pos,5.5,SAGE,true,-1,true)
+				atom_view.draw_line(pos-Vector2(3,0),pos+Vector2(3,0),INK,1.6,true)
 		)
-		status.position.y=491
+		status.position.y=488
+		status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	if Research.ORDER_PUZZLES.has(i):
 		var names := PackedStringArray()
 		for value in data: names.append(Research.FIELDS[i][value])
@@ -1452,8 +1596,8 @@ func open_puzzle(i):
 		status.text="Budget    %d / 27          Débit    %d / s" % [data[0]*4+data[1]*7+data[2]*9,data[0]*7+data[1]*13+data[2]*16]
 	elif i==7:
 		status.text = "Budget    %d / 17            Débit    %d / s" % [data[0]*3+data[1]*5+data[2]*6+data[3]*8,data[0]*4+data[1]*7+data[2]*10+data[3]*13]
-	else:
-		status.text = reward_text(i) if not state.solved.has(i) else "Expérience déjà réussie"
+	elif first: status.text = Research.atom_state(data)
+	elif state.solved.has(i): status.text = "Expérience déjà réussie"
 	if not first: action(card,"Plus tard",39,560,135,53,close_dialog)
 	action(card,"Indice",192,560,140,53,show_hint)
 	action(card,"Créer l’atome" if i==0 else "Valider",611,560,220,53,validate_puzzle,true)
@@ -1475,7 +1619,7 @@ func show_hint():
 
 func validate_puzzle():
 	if not Research.valid(puzzle,drafts[puzzle]):
-		status.text = Experiments.advice(Research.experiment(puzzle),drafts[puzzle]) if puzzle>=Research.FIRST_SET else "Essaie encore.   "+Research.HINTS[puzzle]
+		status.text = Experiments.advice(Research.experiment(puzzle),drafts[puzzle]) if puzzle>=Research.FIRST_SET else (Research.atom_advice(drafts[0]) if puzzle==0 else "Essaie encore.   "+Research.HINTS[puzzle])
 		status.add_theme_color_override("font_color",GOLD)
 		play(148)
 		return
@@ -1508,18 +1652,25 @@ func archive_entries()->Array:
 		if not names.has(Research.NAMES[int(i)]): names.append(Research.NAMES[int(i)])
 	return names
 
+# Pages découvertes d'un chapitre.
+func chapter_entries(chapter:int)->Array:
+	return archive_entries().filter(func(key): return Atlas.chapter(key)==chapter)
+
 func atlas():
 	close_dialog()
 	clear(notice)
 	dialog="atlas"
 	hint.hide()
 	for part in [dock,tally]: part.hide()
-	panel(overlay,0,0,1440,880,Color("04080ab8"),CLEAR,0).mouse_filter=MOUSE_FILTER_STOP
-	var entries:=archive_entries()
+	Frame.cover(panel(overlay,0,0,1440,880,Color("04080ab8"),CLEAR,0)).mouse_filter=MOUSE_FILTER_STOP
+	var chapters:=range(Atlas.CHAPTERS.size()).filter(func(i): return not chapter_entries(i).is_empty())
+	if not chapters.is_empty() and not chapters.has(archive_chapter): archive_chapter=chapters[0]
+	var entries:=chapter_entries(archive_chapter)
 	var last_spread:=maxi(0,2*floori((entries.size()-1)/2.))
 	archive_page=clampi(archive_page,0,last_spread)
 	var book:=screen(overlay,132,44,1176,792,36,.68)
-	label(book,"Atlas",36,16,430,44,26,WHITE,true)
+	label(book,"Atlas",36,16,140,44,26,WHITE,true)
+	if chapters.size()>1: segments(book,chapters.map(func(i): return [i,Atlas.CHAPTERS[i]]),archive_chapter,588.-chapters.size()*74.,18,chapters.size()*148.,42,open_chapter,15)
 	icon_action(book,"close",1106,16,46,close_dialog,"Fermer   ·   Échap")
 	var left:=panel(book,24,74,559,644,TILE,CLEAR,28)
 	var right:=panel(book,593,74,559,644,TILE,CLEAR,28)
@@ -1536,9 +1687,10 @@ func atlas():
 		var turn:=create_tween().set_parallel(true)
 		turn.tween_property(page,"modulate:a",1.,.23)
 		turn.tween_property(page,"scale:x",1.,.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	icon_action(book,"left",482,730,44,flip_archive.bind(-1),"Pages précédentes").disabled=archive_page==0
-	label(book,"%d – %d  sur  %d" % [mini(archive_page+1,entries.size()),mini(archive_page+2,entries.size()),entries.size()],526,730,124,44,15,MUTED,false,1)
-	icon_action(book,"right",650,730,44,flip_archive.bind(1),"Pages suivantes").disabled=archive_page+2>=entries.size()
+	icon_action(book,"left",466,730,44,flip_archive.bind(-1),"Pages précédentes").disabled=next_spread(-1).is_empty()
+	var here:=str(archive_page+1)+(" – %d" % (archive_page+2) if archive_page+1<entries.size() else "")
+	label(book,"%s  sur  %d" % [here,entries.size()],514,730,148,44,15,MUTED,false,1)
+	icon_action(book,"right",666,730,44,flip_archive.bind(1),"Pages suivantes").disabled=next_spread(1).is_empty()
 	refresh()
 
 func create_archive_page(page:Control,key:String,_index:int,_total_pages:int):
@@ -1553,14 +1705,33 @@ func create_archive_page(page:Control,key:String,_index:int,_total_pages:int):
 	paragraph(page,entry.body,30,384,499,212,17,Color("d8dfd9"))
 	label(page,entry.source,30,608,499,22,12,FADED)
 
+# Chapitre et page de la double page voisine, vide au bout du livre.
+func next_spread(step:int)->Array:
+	var page:=archive_page+step*2
+	if page>=0 and page<chapter_entries(archive_chapter).size(): return [archive_chapter,page]
+	var chapter:=archive_chapter+step
+	while chapter>=0 and chapter<Atlas.CHAPTERS.size():
+		var count:=chapter_entries(chapter).size()
+		if count>0: return [chapter,0 if step>0 else 2*floori((count-1)/2.)]
+		chapter+=step
+	return []
+
 func flip_archive(step:int):
-	archive_page=maxi(0,archive_page+step*2)
+	var spread:=next_spread(step)
+	if spread.is_empty(): return
+	archive_chapter=spread[0]
+	archive_page=spread[1]
+	atlas()
+
+func open_chapter(chapter:int):
+	archive_chapter=chapter
+	archive_page=0
 	atlas()
 
 func read_entry(key):
-	var entries:=archive_entries()
-	var index:=entries.find(key)
+	var index:=chapter_entries(Atlas.chapter(key)).find(key)
 	if index<0: return
+	archive_chapter=Atlas.chapter(key)
 	archive_page=2*floori(index/2.)
 	atlas()
 
@@ -1573,15 +1744,18 @@ func big_bang():
 	bang_sheet.gain=label(card,"",36,92,470,72,54,WHITE,true)
 	bang_sheet.gauge=gauge(card,38,176,440,4.)
 	bang_sheet.value=label(card,"",38,188,440,24,14,MUTED)
-	var facts:=[["Production de base",""],["Tu gardes","Bonus, Atlas, expériences, rencontres"],["Tu repars sans","Matière, machines, plans, univers"]]
+	var over:bool=state.bangs>=8 or state.finished() # Il n'y en aura plus d'autre.
+	var facts:=[["Production de base",""],["Tu gardes","Bonus, Atlas, expériences, rencontres"],["Tu repars sans","Matière, machines, plans, univers"]].slice(0,1 if over else 3)
+	for part in [bang_sheet.gauge,bang_sheet.value]: part.visible=not over
 	for i in facts.size():
 		label(card,facts[i][0],38,232+i*38,150,30,15,MUTED)
 		var value:=label(card,facts[i][1],188,232+i*38,290,30,15,WHITE,i==0,2)
 		if i==0: bang_sheet.power=value
-	status=paragraph(card,"",38,364,440,62,15,MUTED)
+	status=paragraph(card,"",38,290 if over else 364,440,62,15,MUTED)
 	var btn=action(card,"Déclencher le Big Bang",36,452,444,66,arm_bang,true,20)
 	dress(btn,LACQUER,Color("d9493b"),Color(1,1,1,.45),Color("fff5ee"),24)
 	btn.name="Reset"
+	btn.visible=not over
 	# À droite : les bonus acquis. Ils se choisissent juste après le Big Bang.
 	label(card,"Bonus permanents",540,96,300,30,18,WHITE,true)
 	if state.points>0: label(card,"%d point%s en réserve" % [state.points,"s" if state.points>1 else ""],740,96,264,30,15,MUTED,false,2)
@@ -1595,7 +1769,7 @@ func big_bang():
 		icon(row,glyphs[i],18,14,WHITE)
 		label(row,state.PRESTIGE_NAMES[i],62,0,200,56,16,WHITE,true)
 		pips(row,330,23,116,5,state.prestige_ranks[i],10.)
-	label(card,"Tes points se répartissent juste après.",540,470,464,30,14,MUTED,false,1)
+	if not over: label(card,"Tes points se répartissent juste après.",540,470,464,30,14,MUTED,false,1)
 	update_bang()
 	refresh()
 
@@ -1616,18 +1790,18 @@ func factor(value:float)->String:
 
 func update_bang():
 	if bang_sheet.is_empty(): return
-	bang_sheet.gain.text="+%d point%s" % [state.gain(),"s" if state.gain()>1 else ""]
+	var over:bool=state.bangs>=8 or state.finished()
+	bang_sheet.gain.text="%d renaissance%s" % [state.bangs,"s" if state.bangs>1 else ""] if over else dock.points(state.gain())
 	bang_sheet.gauge.set_value(float(state.cycle_value)/maxf(1.,float(state.next_point())))
 	bang_sheet.value.text="Prochain point à %s de valeur lancée" % C.compact(state.next_point())
-	bang_sheet.power.text="× %s   →   × %s" % [number(state.multiplier()),number(state.multiplier()*3.)]
+	bang_sheet.power.text="× "+number(state.multiplier())+("" if over else "   →   × "+number(state.multiplier()*3.))
 	var text := ""
-	if state.bangs>=8: text = "Huit renaissances accomplies : c’est le maximum."
-	elif state.finished(): text = "Ta campagne est terminée."
+	if state.bangs>=8: text = "C’est le maximum : cet univers est le dernier."
+	elif state.finished(): text = "Ton univers est complet."
 	elif state.sealed>0: text = "Récupère d’abord ton stock hors ligne, dans les réglages."
 	elif state.construction!=-1: text = "Lance d’abord le corps en fabrication."
 	elif not state.can_reset(): text = "Disponible à partir d’une valeur lancée de %s." % C.compact(state.threshold())
-	else: text = "Rien ne presse : chaque lancement de plus augmente le gain."
-	if state.maturity()>1. and not state.finished(): text="Univers mûr : production × %s. Un Big Bang remet cette maturité à zéro." % factor(state.maturity())
+	else: text = "Rien ne presse : chaque lancement de plus augmente le gain." if state.maturity()<=1. else "Univers mûr : production × %s. Un Big Bang remet cette maturité à zéro." % factor(state.maturity())
 	status.text = text
 	var button:Button=overlay.get_node("Bang/Reset")
 	button.disabled = not state.can_reset()
@@ -1676,7 +1850,11 @@ func victory():
 	put(overlay,finale,0,0,1440,880)
 	finale.build(self)
 	space.hide()
+	# Quitter en plein film le rejoue au lancement suivant, mais une seule fois, au cas
+	# où un ordinateur ne le supporterait pas.
+	if not state.comfort.has("finale_seen") and not state.comfort.has("finale_again"): state.comfort["finale_running"]=true
 	state.comfort["finale_seen"]=true
+	finale.ended.connect(func(): state.comfort.erase("finale_running"))
 	fresh_universe=true
 	space.rocks.horizon.prepare()
 	save()
@@ -1688,6 +1866,10 @@ func reset_universe():
 	feats.best("patience",points_won)
 	study_places.clear()
 	stop_finding()
+	# Un envoi encore en vol disparaît avec son univers, ses repères aussi.
+	signs.salvos.clear()
+	watching_salvo=false
+	in_flight=0.
 	passages.finish()
 	threats.renew()
 	space.rebirth()
@@ -1725,11 +1907,13 @@ func leave_genesis():
 
 func settings():
 	if not state.challenge.is_empty(): return
-	var card = modal("settings","Réglages",true,1040.,620.)
+	var card = modal("settings","Réglages",true,1040.,720.)
 	var rows:=[
+		["Souris",[[false,"Regard"],[true,"Curseur"]],state.comfort.has("free_mouse"),func(value): choose("free_mouse",value); settings()],
+		["Sensibilité",[[0,"Douce"],[1,"Normale"],[2,"Vive"]],gaze.pace(),func(value): state.comfort["gaze_pace"]=value; save(); settings()],
 		["Son",[[0,"Coupé"],[1,"Doux"],[2,"Normal"]],0 if not state.sound else 1 if state.comfort.has("quiet") else 2,set_volume],
 		["Affichage",[[true,"Plein écran"],[false,"Fenêtre"]],get_window().mode==Window.MODE_FULLSCREEN,func(value): if value!=(get_window().mode==Window.MODE_FULLSCREEN): toggle_screen(); settings()],
-		["Graphismes",[[false,"Fluides"],[true,"Détaillés"]],state.graphics_detail,func(value): if value!=state.graphics_detail: toggle_graphics()],
+		["Graphismes",[[0,"Légers"],[1,"Fluides"],[2,"Détaillés"]],graphics_level(),choose_graphics],
 		["Éclairs",[[false,"Normaux"],[true,"Adoucis"]],state.comfort.has("soft_flashes"),func(value): choose("soft_flashes",value); apply_comfort(); settings()],
 		["Buses",[[0,"Toujours"],[1,"Parfois"],[2,"Jamais"]],int(state.comfort.get("nozzles",0)),func(value): state.comfort["nozzles"]=value; apply_comfort(); save(); settings()],
 		["Vitesse de test",[[false,"Normale"],[true,"× 30"]],state.fast,func(value): if value!=state.fast: settings_speed()]]
@@ -1737,15 +1921,15 @@ func settings():
 		var y:=96.+i*50.
 		label(card,rows[i][0],38,y,180,42,16,WHITE)
 		segments(card,rows[i][1],rows[i][2],248,y,280,42,rows[i][3],14)
-	var sealed:=action(card,"Récupérer le stock hors ligne   ·   "+number(state.sealed) if state.sealed>0 else "Aucun stock hors ligne",36,412,492,48,offline,state.sealed>0,15)
-	sealed.disabled=state.sealed==0
+	if state.sealed>0: action(card,"Récupérer le stock hors ligne   ·   "+number(state.sealed),36,512,492,48,offline,true,15)
 	var extras:=[["Revoir la traversée",begin_intro],["Crédits",show_credits]]
 	if state.finished(): extras.insert(1,["Revoir la fin",victory])
 	var wide:=(492.-(extras.size()-1)*10.)/extras.size()
-	for i in extras.size(): action(card,extras[i][0],36.+i*(wide+10.),470,wide,48,extras[i][1],false,15)
-	action(card,"Reprendre la mission",36,532,492,56,close_dialog,true,18)
+	for i in extras.size(): action(card,extras[i][0],36.+i*(wide+10.),570,wide,48,extras[i][1],false,15)
+	action(card,"Reprendre la mission",36,632,340,56,close_dialog,state.sealed<=0,18)
+	action(card,"Quitter",386,632,142,56,quit_game,false,16)
 	# Aide-mémoire du clavier.
-	var keys:=[[["Z","Q","S","D"],"Marcher"],[["Maj"],"Courir"],[["Espace"],"Sauter, se lever"],[["E"],"S’asseoir"],[["1","…","6"],"Petites actions"],[["C"],"Carnet de défis"],[["F"],"Chercher une famille"],[["O"],"Observatoire"],[["M"],"Carte"],[["L"],"Registre"],[["Tab"],"Machine suivante"],[["Échap"],"Fermer, réglages"]]
+	var keys:=[[walk_keys(),"Marcher"],[["Maj"],"Courir"],[["Espace"],"Sauter, se lever"],[["E"],"S’asseoir"],[["R"],"Réagir, réparer"],[["1","…","6"],"Machines, deux fois : y aller"],[["C"],"Carnet de défis"],[["F"],"Chercher une famille"],[["O"],"Observatoire"],[["M"],"Carte"],[["L"],"Registre"],[["Tab"],"Machine suivante"],[["Alt"],"Afficher le curseur"],[["Échap"],"Fermer, réglages"]]
 	for i in keys.size():
 		var y:=96.+i*41.
 		var x:=600.
@@ -1755,15 +1939,68 @@ func settings():
 			x+=w+5.
 		label(card,keys[i][1],780,y,240,31,15,MUTED)
 
-func apply_graphics():
-	space.rocks.detail_limit=700 if state.graphics_detail else 400
-	get_viewport().msaa_3d=Viewport.MSAA_2X if state.graphics_detail else Viewport.MSAA_DISABLED
+# Écran plus large que 1440 × 880 : l'interface se centre, les fonds s'étirent.
+func fit_screen():
+	Frame.side=maxf(0.,(get_viewport().get_visible_rect().size.x-Frame.SIZE.x)*.5)
+	position=Vector2(Frame.side,0.)
+	for node in get_tree().get_nodes_in_group("wide"): Frame.stretch(node)
 
-func toggle_graphics():
-	state.graphics_detail=not state.graphics_detail
+# 0 légers, 1 fluides, 2 détaillés.
+func graphics_level()->int:
+	return 2 if state.graphics_detail else 0 if state.comfort.has("light") else 1
+
+func set_graphics(level:int):
+	state.graphics_detail=level==2
+	if level==0: state.comfort["light"]=true
+	else: state.comfort.erase("light")
 	apply_graphics()
+
+func apply_graphics():
+	var level:=graphics_level()
+	space.rocks.detail_limit=[160,400,700][level]
+	get_viewport().msaa_3d=Viewport.MSAA_2X if level==2 else Viewport.MSAA_DISABLED
+	get_viewport().scaling_3d_scale=.7 if level==0 else 1.
+	plain_glass=level==0
+	if is_inside_tree():
+		for pane in get_tree().get_nodes_in_group("glass"): pane.material.shader=glass_shader()
+
+func choose_graphics(level:int):
+	if level==graphics_level(): return
+	state.comfort["graphics_chosen"]=true # Le jeu n'y touche plus.
+	set_graphics(level)
 	save()
 	settings()
+
+# Un ordinateur qui peine passe seul au réglage inférieur, tant que le joueur n'a
+# rien choisi. Deux mesures de suite sont nécessaires : une sauvegarde, un film ou
+# une fenêtre cachée ne comptent pas.
+const SLOW_FRAME:=1./38.
+const SLOW_SPAN:=6.
+var pace_time:=0.
+var pace_frames:=0
+var pace_wait:=8.
+var pace_slow:=0
+func watch_pace(dt:float):
+	if state.comfort.has("graphics_chosen") or graphics_level()==0: return
+	if dialog!="" or in_flight>0. or threats.busy() or not get_window().has_focus():
+		pace_wait=2.
+		pace_time=0.
+		pace_frames=0
+		return
+	pace_wait-=dt
+	if pace_wait>0.: return
+	pace_time+=dt
+	pace_frames+=1
+	if pace_time<SLOW_SPAN: return
+	pace_slow=pace_slow+1 if pace_time/pace_frames>SLOW_FRAME else 0
+	pace_time=0.
+	pace_frames=0
+	if pace_slow<2: return
+	pace_slow=0
+	pace_wait=8.
+	set_graphics(graphics_level()-1)
+	save()
+	announce("Graphismes allégés","L’image était saccadée sur cet ordinateur. Tu peux changer ce choix dans les réglages.")
 
 func set_volume(level:int):
 	state.sound=level>0
@@ -1791,6 +2028,10 @@ func show_credits():
 	sheet.portraits=portraits
 	add_child(sheet)
 	sheet.build()
+	# Deux plaques de verre l'une sur l'autre brouilleraient la lecture.
+	if dialog=="settings":
+		overlay.hide()
+		sheet.tree_exited.connect(overlay.show)
 
 func toggle_sound():
 	state.sound = not state.sound
@@ -1803,7 +2044,13 @@ func settings_speed():
 
 func toggle_screen():
 	var win := get_window()
-	win.mode = Window.MODE_WINDOWED if win.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+	var whole:=win.mode!=Window.MODE_FULLSCREEN
+	win.mode = Window.MODE_FULLSCREEN if whole else Window.MODE_WINDOWED
+	choose("fullscreen",whole)
+
+func quit_game():
+	save(true)
+	get_tree().quit()
 
 func offline():
 	var card = modal("offline","Stock hors ligne",true,870.,630.,"bell")
@@ -1812,10 +2059,10 @@ func offline():
 		paragraph(card,"Le stock contient 5 % de ta production normale pendant ton absence, sur quatre heures maximum. Identifie deux isotopes neutres pour le récupérer.\n\nUne seule tentative de 30 secondes. Une erreur ou la fin du temps efface ce stock.",40,201,780,230,21,WHITE)
 		action(card,"Abandonner le stock",40,539,291,54,resolve_offline.bind(false))
 		action(card,"Commencer    ·    30 s",481,539,350,54,start_offline,true).disabled = not state.solved.has(0)
-		if not state.solved.has(0): label(card,"Résous E01 puis reviens dans les réglages.",40,458,779,45,19,GOLD)
+		if not state.solved.has(0): label(card,"Crée d’abord ton premier atome.",40,458,779,45,19,GOLD)
 		return
 	timed_label = label(card,"",555,100,268,60,28,GOLD,true,2)
-	paragraph(card,"Sélectionne 2 atomes neutres de même élément dont les neutrons totalisent %d. Chaque carte indique les protons, neutrons et électrons." % state.challenge.target,40,183,790,113,21,WHITE)
+	paragraph(card,"Choisis 2 atomes neutres du même élément qui totalisent %d neutrons. Même élément : autant de protons (p+). Neutre : autant d’électrons (e−) que de protons." % state.challenge.target,40,183,790,113,21,WHITE)
 	for i in 5:
 		var atom = state.challenge.atoms[i]
 		action(card,"%d p+\n%d n\n%d e−" % atom,39+i*161,322,147,141,select_atom.bind(i),picked.has(i),20)
@@ -1860,6 +2107,7 @@ func toggle_observatory():
 	if signs.family>=0: observatory.set_family(signs.family)
 	hint.hide()
 	for part in [dock,tally]: part.hide()
+	gaze.adapt()
 
 func show_universe_map():
 	if intro or is_instance_valid(menu): return
@@ -1903,45 +2151,50 @@ func focus_from_map(entry:Dictionary):
 func observation_input(event,key:bool):
 	if key:
 		match event.keycode:
-			KEY_ESCAPE,KEY_B,KEY_O: close_dialog()
+			KEY_ESCAPE,KEY_BACKSPACE:
+				if not observatory.back(): close_dialog()
+			KEY_B,KEY_O: close_dialog()
+			KEY_SPACE,KEY_I: observatory.toggle_desk()
 			KEY_TAB: observatory.cycle(-1 if event.shift_pressed else 1)
-			KEY_EQUAL,KEY_KP_ADD: observatory.zoom_by(1.5)
-			KEY_MINUS,KEY_KP_SUBTRACT: observatory.zoom_by(1./1.5)
+			KEY_EQUAL,KEY_KP_ADD,KEY_PLUS: observatory.zoom_by(1.6)
+			KEY_MINUS,KEY_KP_SUBTRACT: observatory.zoom_by(1./1.6)
 			KEY_HOME: observatory.overview()
-			KEY_E: observatory.toggle_close()
+			KEY_V: observatory.toggle_tour()
+			KEY_E,KEY_ENTER: observatory.aim_at(gaze.CENTER)
+		if event.keycode!=KEY_ESCAPE or is_instance_valid(observatory): get_viewport().set_input_as_handled()
 		return
+	# Un bouton des instruments garde ses clics.
+	if event is InputEventMouse and not dragging and observatory.over_desk(event.position): return
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			observatory.zoom_by(pow(1.25,event.factor if event.button_index==MOUSE_BUTTON_WHEEL_UP else -event.factor))
-		elif event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-			if event.pressed and event.position.y>104. and event.position.y<600.:
+			observatory.zoom_by(pow(1.22,event.factor if event.button_index==MOUSE_BUTTON_WHEEL_UP else -event.factor),event.position)
+		elif event.button_index==MOUSE_BUTTON_RIGHT and event.pressed: observatory.back()
+		elif event.button_index==MOUSE_BUTTON_LEFT:
+			if event.pressed:
 				dragging=true
 				moved=false
 				origin=event.position
-			elif not event.pressed and dragging:
+			elif dragging:
 				dragging=false
-				if not moved and event.button_index==MOUSE_BUTTON_LEFT:
-					if is_instance_valid(observatory.close_view): observatory.click_close(event.position)
-					else: observatory.aim_at(event.position)
+				if not moved: observatory.aim_at(event.position)
 	elif event is InputEventMouseMotion and not dragging: observatory.hover(event.position)
 	elif event is InputEventMouseMotion and dragging:
 		if moved or origin.distance_to(event.position)>4.:
 			moved=true
-			if is_instance_valid(observatory.close_view):
-				observatory.close_view.orbit(event.relative)
-			else:
-				observatory.release()
-				space.turn(-event.relative.x*.175/space.observation_zoom,event.relative.y*.12/space.observation_zoom)
-	elif event is InputEventMagnifyGesture:
-		observatory.zoom_by(event.factor)
-	elif event is InputEventPanGesture:
-		if is_instance_valid(observatory.close_view):
-			observatory.close_view.orbit(event.delta*14.)
-		else:
-			observatory.release()
-			space.turn(event.delta.x*2.7/space.observation_zoom,event.delta.y*1.35/space.observation_zoom)
+			observatory.drag(event.relative)
+	elif event is InputEventMagnifyGesture: observatory.zoom_by(event.factor,event.position)
+	elif event is InputEventPanGesture: observatory.zoom_by(pow(1.10,-event.delta.y),event.position) # Pavé tactile.
 
 func _input(event):
+	event=make_input_local(event) # Positions dans le repère de l'interface.
+	var aiming:bool=gaze.steering and event is InputEventMouse
+	if aiming:
+		# Le curseur est au centre : aucun bouton de l'écran ne doit recevoir ce geste.
+		event.position=gaze.CENTER
+		get_viewport().set_input_as_handled()
+		if event is InputEventMouseMotion:
+			gaze.look(event)
+			return
 	var key:bool = event is InputEventKey and event.pressed and not event.echo
 	if key or event is InputEventMouseButton: last_touch=Time.get_ticks_msec()
 	if is_instance_valid(menu):
@@ -1965,6 +2218,9 @@ func _input(event):
 		toggle_finder()
 		get_viewport().set_input_as_handled()
 		return
+	if dialog=="map" and key and universe_map.handle_key(event):
+		get_viewport().set_input_as_handled()
+		return
 	if dialog=="observe":
 		observation_input(event,key)
 		return
@@ -1972,8 +2228,9 @@ func _input(event):
 		toggle_observatory()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not dragging:
-		if not intro and interface_covers(event.position): return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not dragging and not aiming:
+		# L'aiguille est dans le bandeau : un clic posé dessus doit l'arrêter.
+		if not intro and interface_covers(event.position) and not (threats.aligning and alert.covers(event.position)): return
 	if intro:
 		if key and event.keycode==KEY_ESCAPE: enter_ship()
 		elif not playing and ((event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (key and event.keycode in [KEY_ENTER,KEY_SPACE])):
@@ -2000,14 +2257,38 @@ func _input(event):
 		else: settings()
 		get_viewport().set_input_as_handled()
 		return
+	if key and (confirm() if event.keycode in [KEY_ENTER,KEY_KP_ENTER] else browse(event.keycode)):
+		get_viewport().set_input_as_handled()
+		return
 	if dialog!="": return
 	if key and event.physical_keycode>=KEY_1 and event.physical_keycode<=KEY_6:
 		var rank:int=event.physical_keycode-KEY_1
-		if rank<dock.shown.size(): dock.toggle(dock.shown[rank])
+		if rank<dock.shown.size():
+			# Deux appuis rapides : on y va, comme avec un double clic.
+			var now:=Time.get_ticks_msec()
+			if rank==last_rank and now-last_rank_time<380: dock.go(dock.shown[rank])
+			else: dock.toggle(dock.shown[rank])
+			last_rank=rank
+			last_rank_time=now
+		get_viewport().set_input_as_handled()
+		return
+	if key and event.keycode==KEY_R:
+		# Réagir : le levier pendant une alerte, sinon la fissure à réparer.
+		dock.close() # Le regard reprend la main, même si un tiroir était resté ouvert.
+		if alert.banner.visible: alert.go_to_lever()
+		elif not threats.breaches.is_empty(): alert.show_breach()
+		get_viewport().set_input_as_handled()
+		return
+	if key and event.keycode==KEY_TAB and signs.family>=0:
+		signs.step(-1 if event.shift_pressed else 1)
 		get_viewport().set_input_as_handled()
 		return
 	if key and event.keycode==KEY_E:
 		if space.seated: space.stand_up()
+		elif space.focus>=0 and space.focus!=space.BENCH:
+			# E agit comme un clic sur ce qu'on vise.
+			origin=gaze.CENTER if gaze.steering else get_local_mouse_position()
+			use_machine(space.focus)
 		else:
 			var angle:float=space.bench_angle(space.player_position,1.3)
 			if angle!=INF and absf(space.player_position.x)>2.: space.sit(angle,space.player_position.x>0.)
@@ -2051,7 +2332,9 @@ func _input(event):
 				hold = 0
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_LEFT,MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_RIGHT]:
 			looking = false
-			space.turn((-6 if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_LEFT] else 6)*event.factor,0)
+			if gaze.steering:
+				if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]: space.magnify(event.factor if event.button_index==MOUSE_BUTTON_WHEEL_UP else -event.factor)
+			else: space.turn((-6 if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_LEFT] else 6)*event.factor,0)
 	if event is InputEventMouseMotion and dragging:
 		if moved or origin.distance_to(event.position)>6:
 			moved = true
@@ -2060,19 +2343,45 @@ func _input(event):
 			clicked = -1
 			watching_salvo=false
 			space.turn(-event.relative.x*.175,event.relative.y*.12)
+	if event is InputEventMagnifyGesture and gaze.steering: space.magnify((event.factor-1.)*8.)
 	if event is InputEventPanGesture:
 		looking = false
-		space.turn(event.delta.x*2.7,event.delta.y*1.35)
+		# Le regard suit déjà le curseur : deux doigts règlent la loupe, comme la molette.
+		if gaze.steering: space.magnify(-event.delta.y*.35)
+		else: space.turn(event.delta.x*2.7,event.delta.y*1.35)
+
+# Entrée vaut un clic sur le bouton principal de l'écran, s'il n'y en a qu'un.
+# Le Big Bang se déclenche toujours à la souris.
+func confirm()->bool:
+	if dialog=="bang" or (dialog=="" and dock.opened<0): return false
+	var shown:=(dock if dialog=="" else overlay).find_children("*","Button",true,false).filter(func(btn): return btn.has_meta("main") and btn.is_visible_in_tree() and not btn.disabled)
+	if shown.size()!=1: return false
+	shown[0].pressed.emit()
+	return true
+
+# Les flèches changent de page, de feuille ou de famille.
+func browse(code:int)->bool:
+	var x:=int(code==KEY_RIGHT)-int(code==KEY_LEFT)
+	var y:=int(code==KEY_DOWN)-int(code==KEY_UP)
+	if x==0 and y==0: return false
+	match dialog:
+		"atlas": if x!=0: flip_archive(x)
+		"research": if y!=0: pick_sheet(maxi(0,research_sheet+y))
+		"forge","factory":
+			var kind:=forge_choice+x+6*y
+			if kind>=0 and kind<C.NAMES.size(): choose_family(kind)
+		_: return false
+	return true
 
 func observe_body(point:Vector2):
 	if passages.catch(point): return
-	if not space.through_glass(space.camera.project_ray_normal(point)): return
+	if not space.through_glass(Frame.ray(space.camera,point)): return
 	var choice:Array=space.rocks.choose(point,space.camera)
 	var object:Dictionary=choice[0]
 	if object.is_empty(): return
 	var ratio:float=object.diameter_m/Astro.SHIP_M
 	var relative_size := ("%.3f" % ratio).rstrip("0").rstrip(".").replace(".",",") if ratio<1000. else number(ratio)
-	announce(object.landmark if object.get("landmark","")!="" else C.NAMES[object.kind],"Diamètre : "+Astro.length_text(object.diameter_m)+"\nDistance : "+Astro.length_text(object.distance_m)+"\n"+relative_size+" × la longueur d’Arche (24 m).")
+	announce(object.landmark if object.get("landmark","")!="" else C.NAMES[object.kind],"Diamètre : "+Astro.length_text(object.diameter_m)+"\nDistance : "+Astro.length_text(object.distance_m)+"\n"+relative_size+" × la longueur de l’Arche (24 m).")
 	toast_time=9.
 
 func cockpit_input(dt):
@@ -2093,13 +2402,13 @@ func cockpit_input(dt):
 		looking=false
 		clicked=-1
 		hold=0
-	var pointer:=get_global_mouse_position()
-	var id:int = -1 if interface_covers(pointer) else space.hit(pointer)
+	var pointer:Vector2=gaze.CENTER if gaze.steering else get_local_mouse_position()
+	var id:int = -1 if not gaze.steering and interface_covers(pointer) else space.hit(pointer)
 	if id!=space.focus:
 		space.focus = id
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if id!=-1 else Input.CURSOR_ARROW)
 		refresh()
-	if dragging and clicked==0 and not moved:
+	if dragging and clicked==0 and not moved and (not gaze.steering or space.focus==0):
 		held_for += dt
 		if held_for>=.22:
 			hold = 1.
@@ -2115,14 +2424,15 @@ func _process(dt):
 			transmission(elapsed)
 		return
 	if state.allocating() and dialog!="genesis": open_genesis()
-	if state.finished() and not state.comfort.has("finale_seen") and dialog=="" and in_flight<=0. and state.milestone_events.is_empty() and state.challenge.is_empty(): victory()
+	if state.finished() and not state.comfort.has("finale_seen") and dialog=="" and in_flight<=0. and not threats.busy() and state.milestone_events.is_empty() and state.challenge.is_empty(): victory()
 	if state.solved.has(0) and dialog!="lab" and dialog!="offer" and dialog!="offline":
 		state.puzzle_wait=maxf(0.,state.puzzle_wait-dt)
 	if dialog=="" and not dragging and in_flight<=0 and state.puzzle_wait<=0 and state.credited[0]!="0" and not threats.busy():
 		var next := next_puzzle(true)
 		if next>=0: offer_puzzle(next)
+	watch_pace(dt)
 	update_horizon()
-	helper -= dt
+	if dialog=="": helper -= dt # Une consigne ne s'use pas derrière un écran.
 	in_flight -= dt
 	cockpit_input(dt)
 	state.advance(dt)
@@ -2132,7 +2442,7 @@ func _process(dt):
 	if state.maturity()>1. and not state.finished() and not state.comfort.has("mature_told") and dialog=="" and in_flight<=0:
 		state.comfort["mature_told"]=true
 		announce("Ton univers mûrit","Sans nouveau Big Bang, il se densifie : ta production augmente à mesure que tu le peuples. Un Big Bang remettrait cette maturité à zéro.")
-	if not state.milestone_events.is_empty() and dialog=="" and in_flight<=0:
+	if not state.milestone_events.is_empty() and dialog=="" and in_flight<=0 and not threats.busy():
 		var kind:int=state.milestone_events.pop_front()
 		var card=modal("milestone","Population reconstruite",true,780.,520.,"check","Cette famille est complète")
 		medallion(card,kind,300,104,180,true,1.)
@@ -2160,7 +2470,7 @@ func _process(dt):
 	if not state.challenge.is_empty():
 		var seconds: float = state.challenge.deadline-Time.get_unix_time_from_system()
 		if seconds<=0: resolve_offline(false)
-		elif timed_label: timed_label.text = "%.1f s" % seconds
+		elif timed_label: timed_label.text = ("%.1f s" % seconds).replace(".",",")
 	toast_time -= dt
 	if toast_time<=0 and notice.get_child_count(): clear(notice)
 	show_science()

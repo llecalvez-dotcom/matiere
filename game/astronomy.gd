@@ -25,11 +25,21 @@ static func render_distance(metres:float) -> float:
 static func projected_diameter(kind:int,metres:float) -> float:
 	return DIAMETER[kind]/metres*render_distance(metres)
 
+# Trois chiffres utiles, milliers groupés, puis millions et milliards en toutes lettres.
+static func readable(value:float) -> String:
+	for step in [[1e9,"milliard"],[1e6,"million"]]:
+		if value>=step[0]: return "%s %s%s d’" % [brief(value/step[0]),step[1],"s" if value>=2.*step[0] else ""]
+	return brief(value)+" "
+
+static func brief(value:float) -> String:
+	if value<100.: return ("%.2f" % value).rstrip("0").rstrip(".").replace(".",",")
+	var digits:=str(roundi(value))
+	for cut in range(digits.length()-3,0,-3): digits=digits.insert(cut," ")
+	return digits
+
 static func length_text(metres:float) -> String:
-	if metres>=LY:
-		return ("%.2f" % (metres/LY)).rstrip("0").rstrip(".").replace(".",",")+" al"
-	if metres>=AU:
-		return ("%.2f" % (metres/AU)).rstrip("0").rstrip(".").replace(".",",")+" UA"
+	if metres>=LY: return readable(metres/LY)+"al"
+	if metres>=AU: return readable(metres/AU)+"UA"
 	if metres>=1000.0:
 		if metres>=1e9: return ("%.2f" % (metres/1e9)).replace(".",",")+" M km"
 		# Au-delà de mille kilomètres, l'entier groupé par milliers se lit mieux.

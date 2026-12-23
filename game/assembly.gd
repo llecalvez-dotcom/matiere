@@ -109,7 +109,9 @@ func begin(id:int,new_model:Node3D,geometry):
 			cumulative.append(area)
 			triangles.append([a,b,c,cross_vector.normalized()])
 	# Stratified sampling distributes tiny grains evenly across the actual relief.
-	var indices: Array[int] = []
+	# Rang et numéro dans un même entier : le tri natif évite une image figée.
+	var order:=PackedInt64Array()
+	order.resize(surface_count)
 	for i in surface_count:
 		var point := Vector3.ZERO
 		var normal := Vector3.UP
@@ -140,10 +142,10 @@ func begin(id:int,new_model:Node3D,geometry):
 		normals[i]=normal
 		# Build upward along a slightly twisted front, with no abrupt planar cut.
 		ranks[i]=point.y+.055*sin(atan2(point.z,point.x)*3.+point.y*9.)+rng.randf_range(-.032,.032)
-		indices.append(i)
-	indices.sort_custom(func(a:int,b:int): return ranks[a]<ranks[b])
+		order[i]=int((ranks[i]+4.)*1.e8)*65536+i
+	order.sort()
 	for j in surface_count:
-		var i:=indices[j]
+		var i:=order[j]%65536
 		var point:=targets[i]
 		var normal:=normals[i]*.5+Vector3.ONE*.5
 		mesh.set_instance_transform(j,Transform3D(Basis.IDENTITY,point))

@@ -16,7 +16,7 @@ var licences:RichTextLabel
 
 func build():
 	size=Vector2(1440,880)
-	var shade:=panel(self,0,0,1440,880,Color("04080acc"),CLEAR,0)
+	var shade:Control=Frame.cover(panel(self,0,0,1440,880,Color("04080acc"),CLEAR,0))
 	shade.mouse_filter=MOUSE_FILTER_STOP
 	var card:=screen(self,220,90,1000,700,36,.74)
 	label(card,"Crédits",36,20,500,50,29,WHITE,true)
@@ -28,7 +28,8 @@ func build():
 		label(card,LINES[i][1],200,y,300,40,16,WHITE,true)
 		label(card,LINES[i][2],506,y,460,40,14,Color("cdd5cf"))
 	paragraph(card,"La NASA et l’ESO n’ont ni produit ni approuvé ce jeu. Les autres planètes, étoiles et galaxies sont dessinées par le jeu.",36,556,928,44,14)
-	action(card,"Licences des logiciels inclus",36,618,320,48,show_licences.bind(card),false,16)
+	var swap:=action(card,"Licences des logiciels inclus",36,618,320,48,show_licences.bind(card),false,16)
+	swap.pressed.connect(func(): swap.text="Retour aux crédits" if is_instance_valid(licences) else "Licences des logiciels inclus")
 	action(card,"Fermer",664,618,300,48,func(): closed.emit(); queue_free(),true,17)
 
 # Textes fournis par le moteur lui-même : ils suivent toujours sa version.

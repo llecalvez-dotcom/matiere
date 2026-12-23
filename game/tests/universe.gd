@@ -23,7 +23,7 @@ func snapshot(key:String):
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../"+key+".png"))
+	root.get_texture().get_image().save_png(OS.get_temp_dir().path_join(""+key+".png"))
 
 func run():
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
@@ -106,7 +106,8 @@ func run():
 	game.process_stellar_events()
 	game.toggle_observatory()
 	game.observatory.select(star)
-	game.observatory.enter_close()
+	for i in 50: game.observatory._process(.05)
+	assert(game.observatory.stage.phase==3)
 	await snapshot("arche10-residu")
 	game.close_dialog()
 	game.space.rocks.clear_all()
@@ -149,10 +150,13 @@ func run():
 	assert(game.dialog=="map")
 	await snapshot("arche10-carte")
 	assert(game.universe_map.entries.size()==count)
+	# La carte se prépare par tranches, puis tous les astres y sont.
+	for i in 400:
+		if game.universe_map.job.is_empty(): break
+		game.universe_map.advance_job(20000)
+	assert(game.universe_map.order.size()==count)
 	if OS.get_cmdline_user_args().has("--capture"):
-		assert(game.universe_map.projected_positions.size()>1000)
-		var point:Vector2=game.universe_map.projected_positions[100][0]
-		game.universe_map.pick(point)
+		game.universe_map.pick(game.universe_map.to_screen(game.universe_map.faces.values()[0].place))
 		assert(not game.universe_map.selected.is_empty())
 		Pilot.press(root,game.universe_map.observe_button)
 		assert(game.dialog=="observe")
@@ -167,6 +171,28 @@ func run():
 	game.save()
 	var layout:Array=game.space.rocks.save_layout()
 	assert(layout.size()==count and layout[0].sky)
+	# Les listes tenues à jour au fil du jeu disent la même chose que le ciel entier.
+	var rocks=game.space.rocks
+	var victim:Dictionary=rocks.objects[count/2]
+	rocks.forget_object(victim)
+	if victim.get("faint",false): rocks.drop_point(victim)
+	else: rocks.detailed_sky.erase(victim)
+	assert(rocks.layout_records.size()==count-1 and rocks.objects.size()==count-1 and rocks.bearings.size()==rocks.faint_entries.size())
+	for i in rocks.objects.size(): assert(is_same(rocks.layout_records[i],rocks.objects[i].layout_record))
+	assert(not rocks.families[victim.kind].has(victim))
+	rocks.refresh_navigation_metadata()
+	var touched:=0
+	for k in 60:
+		var toward:Vector3=(rocks.render_position(rocks.objects[k*97])-game.space.camera.position).normalized()
+		game.space.yaw=rad_to_deg(atan2(toward.x,-toward.z))
+		game.space.pitch=clampf(rad_to_deg(asin(toward.y)),-64.,58.)
+		game.space.update_camera()
+		var at:=Vector2(720+k%7,440-k%5)
+		var quick:Dictionary=rocks.inspect_at(at,game.space.camera)
+		var whole:Dictionary=rocks.inspect_at(at,game.space.camera,-1,rocks.objects.duplicate())
+		assert(quick.get("render_id",-1)==whole.get("render_id",-1),"Un clic désigne un autre astre")
+		touched+=int(not whole.is_empty())
+	assert(touched>30)
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
 	print("OK : automatisation, sauvegarde, 82 énigmes, évolution stellaire, carte et 12000 corps autour d’Arche")
 	quit()

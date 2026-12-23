@@ -51,7 +51,7 @@ func board(feats:Challenges,waiting:int):
 		var note:=label(card,"",52,34,wide-66.,20,13,MUTED)
 		note.clip_text=true
 		if not ready:
-			live.append(func(): note.text="Dans %d s" % maxi(1,ceili(here.rest)))
+			live.append(func(): note.text="Dans %d s" % ceili(here.rest) if here.rest>0. else "À ton retour dans l’Arche")
 			continue
 		var line:=gauge(card,16,66,wide-32.,4.)
 		label(card,"+"+game.number(missions.gift(here))+" matière",16,77,190,24,14,SAND,true)

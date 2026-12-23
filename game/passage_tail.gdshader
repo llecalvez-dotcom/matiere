@@ -13,5 +13,9 @@ void fragment(){
 	float rim=pow(1.-abs(dot(normalize(NORMAL),normalize(VIEW))),.6);
 	float light=pow(along,dusty>.5?2.2:1.5)*(.25+.95*flow)*(.35+1.2*strands)*(1.-rim*.75);
 	ALBEDO=mix(vec3(.38,.66,1.),vec3(1.,.82,.56),dusty)*light*(dusty>.5?.80:1.05);
-	ALPHA=1.;
+	// Même lumière ajoutée, mais une opacité égale à son éclat : dans la vue rapprochée,
+	// un halo ne découpe pas de disque noir devant le ciel.
+	float body=clamp(max(ALBEDO.r,max(ALBEDO.g,ALBEDO.b)),.0005,1.);
+	ALBEDO/=body;
+	ALPHA=body;
 }

@@ -42,6 +42,13 @@ void fragment(){
 		float active=smoothstep(.70-.17*activity,.86-.13*activity,region)*step(.01,activity);
 		float spots=smoothstep(.80-.15*activity,.86-.13*activity,region)*smoothstep(.45,.60,vnoise(p*9.+seed));
 		float energy=.30+.52*plasma+.20*cells*(quality==0?.5:1.)+.24*(strands-.4);
+		if(quality==2){
+			// Granulation : de petites cellules claires bordées de sombre.
+			float grains=vnoise(p*88.+warp*9.+vec3(0.,t*7.,seed));
+			float fine=vnoise(p*190.+warp*14.+vec3(t*9.,0.,seed));
+			energy+=.17*(grains-.5)+.10*(fine-.5);
+			energy+=.10*(ridged(p*17.+warp*5.+seed,3)-.45);
+		}
 		energy+=active*(.06+.62*pow(strands,2.2));
 		energy*=1.-spots*.74*step(.01,activity);
 		energy*=.62+.38*pow(facing,.45);

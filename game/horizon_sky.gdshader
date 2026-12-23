@@ -6,8 +6,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D panorama : source_color, filter_linear, repeat_enable;
 uniform sampler2D veil_map : filter_linear, repeat_enable;
 uniform sampler2D order_map : filter_linear, repeat_enable;
-uniform sampler2D sharp_a : filter_linear, repeat_disable;
-uniform sampler2D sharp_b : filter_linear, repeat_disable;
+uniform sampler2D sharp_a : source_color, filter_linear, repeat_disable;
+uniform sampler2D sharp_b : source_color, filter_linear, repeat_disable;
 uniform mat3 frame_a;
 uniform mat3 frame_b;
 uniform vec2 reach_a = vec2(1.);
@@ -23,14 +23,14 @@ uniform vec3 pole = vec3(0.,1.,0.);
 varying vec3 ray;
 void vertex(){ ray=VERTEX; }
 
-vec3 linear(vec3 c){ return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045))); }
-// Région repeinte : couleur, et poids nul hors du cadre.
+// Région repeinte : couleur, et poids nul hors du cadre. Tout reste en valeurs
+// d'écran : la convertir ici assombrirait le ciel dès qu'on grossit.
 vec4 sharp_view(sampler2D picture,mat3 frame,vec2 reach,vec3 d){
 	vec3 p=vec3(dot(d,frame[0]),dot(d,frame[1]),dot(d,frame[2]));
 	if(p.z<=.01) return vec4(0.);
 	vec2 at=p.xy/(p.z*reach);
 	vec2 inside=1.-smoothstep(vec2(.90),vec2(.99),abs(at));
-	return vec4(linear(textureLod(picture,vec2(.5+at.x*.5,.5-at.y*.5),0.).rgb),inside.x*inside.y);
+	return vec4(textureLod(picture,vec2(.5+at.x*.5,.5-at.y*.5),0.).rgb,inside.x*inside.y);
 }
 vec3 scatter(vec3 p){
 	p=fract(p*vec3(.1031,.1030,.0973));

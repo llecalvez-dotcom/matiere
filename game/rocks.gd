@@ -6,6 +6,7 @@ const Astro = preload("astronomy.gd")
 const Launcher = preload("launcher.gd")
 const Stellar=preload("stellar.gd")
 const C=preload("campaign.gd")
+const Frame=preload("frame.gd")
 const Variety=preload("variety.gd")
 const FLIGHT_END := 2.45
 const MUZZLE := Launcher.MUZZLE
@@ -102,6 +103,15 @@ func rock_shape(kind:int,variant:int,level:int)->ArrayMesh:
 	var model:=surface.commit()
 	meshes[cache_key]=model
 	return model
+
+# Une roche détaillée demande dix millisecondes : les formes du prochain envoi se
+# préparent une à une pendant l'assemblage.
+func prepare_shape(kind:int):
+	if kind>2: return
+	for variant in Variety.ROCK_SHAPES:
+		if not meshes.has(kind*100+variant*10+1):
+			rock_shape(kind,variant,1)
+			return
 
 func ring_mesh(inner:float,outer:float)->ArrayMesh:
 	var key:=int(outer*1000.)+2000000
@@ -275,6 +285,7 @@ func create_model(kind:int, laboratory:=false, detail:=false, slot:=0) -> Node3D
 	if kind==15: bounds=bounds.merge(AABB(Vector3(-1.3,0.,-1.3),Vector3(2.6,0.,2.6)))
 	var extent:=maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
 	var factor:=margin/maxf(extent,.001)
+	model.set_meta("margin",margin)
 	item.scale*=factor
 	item.position=(item.position-bounds.get_center())*factor
 	return model
@@ -367,7 +378,7 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 		"duration":6.2+minf(kind,12.)*.22 if automatic else launch_duration(kind),"distance_m":distance_m,"diameter_m":Astro.diameter(kind),
 		"render_depth":render_depth,"scale":apparent_size,"size_factor":visual_factor,"direction":direction,
 		"angular_radius":angular_radius(Astro.diameter(kind),distance_m,visual_factor),
-		"direct":kind==0 and direction.z<-.6 and absf(direction.y)<.5,
+		"direct":false,
 		"payload":null,"trail":null,"portal":null}
 	entry.landmark=Landmarks.title(kind,slot)
 	entry.origin_direction=direction
@@ -400,16 +411,26 @@ func launch(kind:int, animate:=true, quantity:String="1", delay:=0., saved:Dicti
 		gravity_parents.append(entry)
 		gravity_parent_counts[kind]=int(gravity_parent_counts.get(kind,0))+1
 	entry.settled=not animate
+	entry.shown=shown_angle
 	entry.automatic=automatic
 	entry.release_port=release_port
 	entry.population_sample=saved.get("population_sample",false)
 	entry.expanded=saved.get("expanded",false)
 	objects.append(entry)
+	layout_records.append(null)
+	if not families.has(kind): families[kind]=[]
+	families[kind].append(entry)
 	catalogue_revision+=1
 	if distance_m<120.: collision_entries.append(entry)
 	if not faint: detailed_sky.append(entry)
 	if gravity_active and not faint: attempt_orbit(entry)
 	update_projection(entry,true)
+	if animate and not automatic and kind==0:
+		# Un débris file droit à sa place si elle est devant l'Arche, telle qu'elle est
+		# tournée maintenant : sinon il la traverserait. L'autre trajet, par le point
+		# de transfert, demande plus de temps pour reprendre sa vraie taille.
+		entry.direct=entry.direction.z<-.6 and absf(entry.direction.y)<.5
+		if not entry.direct: entry.duration=FLIGHT_END+4.5
 	if Stellar.is_star(kind):
 		entry.stellar_age=float(saved.get("stellar_age",0.))
 		entry.phase=Stellar.stage(kind,entry.stellar_age)
@@ -507,9 +528,17 @@ func write_point(index:int):
 	block.motion[at]=Vector2(float(entry.slot),entry.motion_start)
 	block.dirty=true
 
+# Direction de chaque point vu de l'Arche, tenue à jour par advance_metadata : un clic
+# écarte ainsi presque tout le ciel sans relire les astres un à un. Un astre proche
+# ou large y compte bien plus, pour n'être écarté que s'il est derrière le curseur.
+var bearings:=PackedVector3Array()
+func bearing(entry:Dictionary)->Vector3:
+	return entry.direction*(1. if entry.distance_m>60. and entry.angular_radius<.05 else 40.)
+
 func store_point(entry:Dictionary):
 	entry.faint_index=faint_entries.size()
 	faint_entries.append(entry)
+	bearings.append(bearing(entry))
 	write_point(entry.faint_index)
 
 # Le dernier point prend la place libérée : aucun décalage de la liste.
@@ -520,9 +549,11 @@ func drop_point(entry:Dictionary):
 	var tail:=faint_entries.size()-1
 	if index!=tail:
 		faint_entries[index]=last
+		bearings[index]=bearings[tail]
 		last.faint_index=index
 		write_point(index)
 	faint_entries.pop_back()
+	bearings.resize(tail)
 	faint_blocks[tail/POINTS_PER_BLOCK].resize(tail%POINTS_PER_BLOCK)
 	entry.faint_index=-1
 
@@ -580,13 +611,14 @@ var gravity_population:Array=[]
 var gravity_targets:Array=[]
 var gravity_cursor:=0
 var gravity_tick:=0.
+var gravity_selected:=false
 var gravity_updates:=0
 var gravity_field_time:=0.
 var parent_field_cache:Dictionary={}
 var metadata_cursor:=0
 var nearby_collisions:Array=[]
 var collision_tick:=0.
-const INTERACTIONS_PER_FRAME=12
+const INTERACTIONS_PER_FRAME=16
 const MAX_PLANETARY_SYSTEMS=16
 const MAX_STARS_PER_CLASS=4
 const MAX_PLANETS_PER_STAR=4
@@ -624,6 +656,9 @@ func index_entry(entry:Dictionary):
 		sky_cells[cell].append(entry)
 
 func free_direction(direction:Vector3,radius:float,margin:float)->bool:
+	# La case visée d'abord : dans un ciel plein, elle suffit presque toujours à refuser.
+	for obj in sky_cells.get(Vector3i((direction/CELL_SIZE).floor()),[]):
+		if direction.dot(obj.origin_direction)>cos(radius+float(obj.origin_radius)+margin): return false
 	for cell in cells_for(direction,radius+margin):
 		for obj in sky_cells.get(cell,[]):
 			if direction.dot(obj.origin_direction)>cos(radius+float(obj.origin_radius)+margin):
@@ -641,38 +676,78 @@ func safe_deployment(direction:Vector3,distance:float,kind:int,factor:float,port
 # Direction du regard, à bord, pour qu'un envoi manuel arrive sous les yeux du
 # joueur. Vecteur nul : placement tout autour de l'Arche.
 var gaze:=Vector3.ZERO
+var company:Array=[] # Astres du même envoi : [direction à bord, rayon montré à l'arrivée].
+var setbacks:Dictionary={} # Par famille : recul nécessaire dans un ciel plein.
+var shown_angle:=SHOWN_ANGLE # Taille montrée à l'arrivée pour l'envoi en cours.
+
+# Montrés en grand à l'arrivée, les astres d'un même envoi ne se couvrent pas.
+func shown_reach(kind:int,radius:float)->float:
+	return maxf(radius,shown_angle*(.75 if kind==0 else 1.)*.58)
+
+func apart(aboard:Vector3,reach:float)->bool:
+	for other in company:
+		if aboard.dot(other[0])>cos(reach+other[1]): return false
+	return true
+
+# Direction d'un lieu du ciel vue de l'Arche, là où elle est et comme elle est tournée.
+func seen_aboard(direction:Vector3,distance:float)->Vector3:
+	if distance<=100000.: direction=(direction*distance-navigation.position).normalized()
+	return navigation.world_to_ship(direction)
+
 const LOOK_TIME:=16. # Secondes avant le départ d'un astre envoyé devant le joueur.
 func reserve_position(kind:int,slot:int,factor:float,minimum_distance:=0.,port:=Vector3.ZERO)->Dictionary:
 	var distance:=maxf(minimum_distance,Astro.distance(kind)*sqrt(1.+.09*slot)*pow(10.,sky_random.randf_range(0.,.65) if slot>0 else 0.))
 	var margin:=.008 if objects.size()<2500 else .002
 	if gaze!=Vector3.ZERO:
-		var size:=angular_radius(Astro.diameter(kind),distance,factor)
 		var heading:=atan2(gaze.x,-gaze.z)
-		for trial in 90:
-			# L'éventail s'ouvre peu à peu si la place manque.
-			var spread:=lerpf(.34,.86,trial/90.)
+		var ship:=get_parent()
+		var further:=distance
+		var tries:=48 if objects.size()<2500 else 24
+		for trial in 240:
+			# L'éventail s'ouvre peu à peu si la place manque ; une fois plein,
+			# l'astre se pose plus loin plutôt que hors de la vue du joueur.
+			if trial>0 and trial%tries==0: further*=1.45 if tries==48 else 1.6
+			var size:=angular_radius(Astro.diameter(kind),further,factor)
+			var spread:=lerpf(.34,.80,float(trial%tries)/tries)
 			var azimuth:=heading+sky_random.randf_range(-spread,spread)
-			var elevation:=sky_random.randf_range(-.07,.27)
+			var elevation:=sky_random.randf_range(-.07,.27) if trial<tries else sky_random.randf_range(-.20,.33)
 			var aboard:=Vector3(sin(azimuth)*cos(elevation),sin(elevation),-cos(azimuth)*cos(elevation))
+			if ship.has_method("clear_view") and not ship.clear_view(aboard): continue
+			if not apart(aboard,shown_reach(kind,size)): continue
 			var direction:=aboard.rotated(Vector3.UP,navigation.heading())
-			if safe_deployment(direction,distance,kind,factor,port) and free_direction(direction,size,margin):
-				return {"direction":direction,"distance":distance}
+			var from_origin:=further
+			if further<=100000.:
+				# Un petit corps est proche : sa place se mesure depuis l'Arche, qui s'est déplacée.
+				var place:Vector3=navigation.position+direction*further
+				from_origin=place.length()
+				if from_origin<1.: continue
+				direction=place/from_origin
+			if safe_deployment(direction,from_origin,kind,factor,port) and free_direction(direction,angular_radius(Astro.diameter(kind),from_origin,factor),margin):
+				return {"direction":direction,"distance":from_origin}
 	var preferred:=Vector3.ZERO
 	if slot==0 and kind==0: preferred=Vector3(-.25,.04,-1.).normalized()
 	elif slot==0 and kind==1: preferred=Vector3(.29,.08,-1.).normalized()
 	if preferred!=Vector3.ZERO and safe_deployment(preferred,distance,kind,factor,port) and free_direction(preferred,angular_radius(Astro.diameter(kind),distance,factor),margin):
 		return {"direction":preferred,"distance":distance}
-	while true:
+	# Dans un ciel plein, on repart du recul qui a suffi la dernière fois : refaire
+	# tous les essais trop proches figeait l'image à chaque gros envoi.
+	var packed:=objects.size()>=2500
+	var setback:=maxf(1.,float(setbacks.get(kind,1.))/1.32) if packed else 1.
+	distance*=setback
+	for round_of in 1000000:
 		var radius:=angular_radius(Astro.diameter(kind),distance,factor)
-		for trial in 72:
+		for trial in (18 if packed else 72):
 			sky_cursor+=1
 			var longitude:=sky_random.randf_range(0.,TAU)
 			var height:=sky_random.randf_range(-1.,1.)
 			var ring:=sqrt(1.-height*height)
 			var direction:=Vector3(cos(longitude)*ring,height,sin(longitude)*ring)
+			if round_of<2 and not company.is_empty() and not apart(seen_aboard(direction,distance),shown_reach(kind,radius)): continue
 			if safe_deployment(direction,distance,kind,factor,port) and free_direction(direction,radius,margin):
+				if packed: setbacks[kind]=setback
 				return {"direction":direction,"distance":distance}
 		distance*=1.32
+		setback*=1.32
 		margin*=.95
 	return {}
 
@@ -851,13 +926,16 @@ func launch_tint(kind:int)->Color:
 # La charge lévite au fond du rail, puis franchit les bobines jusqu'à la bouche.
 const LOAD_TIME:=.36
 const RAIL_TIME:=.17
+const LOAD_SIZE:=.46 # Diamètre de la charge ; il passe entre les anneaux.
 func update_payload_in_rail(obj:Dictionary,t:float):
-	if obj.direct or not is_instance_valid(obj.payload): return
-	obj.payload.visible=t>=FIRE_TIME-LOAD_TIME
-	if not obj.payload.visible: return
+	# Un débris est sa propre charge : on le voit aussi dans le rail.
+	var charge:Node3D=obj.body if obj.direct else obj.payload
+	if not is_instance_valid(charge): return
+	charge.visible=t>=FIRE_TIME-LOAD_TIME
+	if not charge.visible: return
 	var run:=clampf((t-FIRE_TIME+RAIL_TIME)/RAIL_TIME,0.,1.)
-	obj.payload.position=Launcher.MOUNT+Launcher.AXIS*lerpf(Launcher.LOAD_HEIGHT,Launcher.LENGTH,run*run)
-	obj.payload.scale=Vector3.ONE*.46*smoothstep(0.,.13,t-FIRE_TIME+LOAD_TIME)
+	charge.position=Launcher.MOUNT+Launcher.AXIS*lerpf(Launcher.LOAD_HEIGHT,Launcher.LENGTH,run*run)
+	charge.scale=Vector3.ONE*LOAD_SIZE*maxf(.02,smoothstep(0.,.13,t-FIRE_TIME+LOAD_TIME))
 
 func update_trail(obj:Dictionary,t:float):
 	if not is_instance_valid(obj.trail): return
@@ -903,7 +981,7 @@ func note_arrival(obj:Dictionary):
 func swelling(obj:Dictionary,t:float)->float:
 	if t<=0. or t>=4.3: return 1.
 	var actual:float=maxf(obj.scale*obj.size_factor/obj.render_depth,1.e-7)
-	var shown:=maxf(1.,SHOWN_ANGLE*(.75 if obj.kind==0 else 1.)/actual)
+	var shown:=maxf(1.,float(obj.get("shown",SHOWN_ANGLE))*(.75 if obj.kind==0 else 1.)/actual)
 	var grow:=1.-pow(1.-clampf(t/.55,0.,1.),3.)
 	grow*=1.+.16*sin(clampf(t/.75,0.,1.)*PI)
 	# Le retour suit une échelle logarithmique : le recul paraît régulier.
@@ -915,21 +993,32 @@ func free_effects(obj:Dictionary):
 		obj[key]=null
 
 # Les astres sont rangés par numéro croissant : une recherche dichotomique
-# remplace la comparaison avec chacun d'eux.
+# remplace la comparaison avec chacun d'eux. -1 : absent de cette liste.
+var layout_records:Array=[] # Ce que la sauvegarde retient de chaque astre, dans l'ordre d'`objects`.
+var families:Dictionary={}  # Astres de chaque famille, dans le même ordre.
+func rank_in(list:Array,entry:Dictionary)->int:
+	var at:=list.size()-1
+	if at>=0 and is_same(list[at],entry): return at
+	at=list.bsearch_custom(entry,func(a,b): return a.render_id<b.render_id)
+	return at if at<list.size() and is_same(list[at],entry) else -1
+
 func forget_object(entry:Dictionary):
-	var at:=objects.bsearch_custom(entry,func(a,b): return a.render_id<b.render_id)
-	if at<objects.size() and is_same(objects[at],entry):
+	var at:=rank_in(objects,entry)
+	if at>=0:
 		objects.remove_at(at)
+		layout_records.remove_at(at)
 		if detail_cursor>at: detail_cursor-=1
-	else: objects.erase(entry)
+	for list in [families[entry.kind],collision_entries,stellar_entries]:
+		at=rank_in(list,entry)
+		if at>=0: list.remove_at(at)
 
 func merge_if_full(entry:Dictionary)->bool:
 	if objects.size()<=MAX_POSITIONS or entry.landmark!="" or entry.get("has_orbiters",false): return false
 	if entry.get("orbit",false) or entry.get("gravity_tracked",false): return false
 	var region:Dictionary=factory_regions.get(entry.kind,{})
 	if region.is_empty() or region==entry or not region.settled:
-		for candidate in objects:
-			if candidate!=entry and candidate.kind==entry.kind and candidate.settled and candidate.landmark=="":
+		for candidate in families[entry.kind]:
+			if candidate.render_id!=entry.render_id and candidate.settled and candidate.landmark=="":
 				region=candidate
 				break
 	if region.is_empty() or region==entry or not region.settled: return false
@@ -941,8 +1030,6 @@ func merge_if_full(entry:Dictionary)->bool:
 	entry.merged=true
 	forget_object(entry)
 	detailed_sky.erase(entry)
-	collision_entries.erase(entry)
-	stellar_entries.erase(entry)
 	if gravity_samples.has(entry):
 		gravity_samples.erase(entry)
 		gravity_sample_counts[entry.kind]=maxi(0,int(gravity_sample_counts.get(entry.kind,0))-1)
@@ -973,8 +1060,9 @@ func queue_population(entry:Dictionary):
 	population_queue.append({"entry":entry,"remaining":samples-1,"share":split.quotient,"remainder":split.remainder})
 	population_reserved+=samples-1
 
-func expand_populations(budget:int=128):
-	while budget>0 and not population_queue.is_empty():
+func expand_populations(budget:int=128,time_limit:=INF):
+	var started:=Time.get_ticks_usec()
+	while budget>0 and not population_queue.is_empty() and Time.get_ticks_usec()-started<time_limit:
 		var expansion:Dictionary=population_queue[0]
 		var parent:Dictionary=expansion.entry
 		var automatic:bool=parent.get("automatic",false)
@@ -1013,11 +1101,12 @@ func cache_layout_record(entry:Dictionary):
 		"motion_start":entry.motion_start,"free_model":true,"orbital":orbital,"stellar_age":entry.get("stellar_age",0.),"distance":entry.origin_distance,
 		"direction":[entry.origin_direction.x,entry.origin_direction.y,entry.origin_direction.z]}
 
+	var at:=rank_in(objects,entry)
+	if at>=0: layout_records[at]=entry.layout_record
+
+# Une simple copie : relire 80 000 astres figeait l'image 20 ms à chaque sauvegarde.
 func save_layout()->Array:
-	var layout:Array=[]
-	layout.resize(objects.size())
-	for i in objects.size(): layout[i]=objects[i].layout_record
-	return layout
+	return layout_records.duplicate()
 
 func restore_layout(layout:Array):
 	var saved_orbits:Array=[]
@@ -1190,24 +1279,46 @@ func deploy(obj:Dictionary,destination:Vector3,final_size:float,u:float,dt:float
 	if obj.kind>=16:
 		# Un disque galactique part vu de trois quarts, jamais par la tranche.
 		var gaze_on:=Basis.looking_at(viewer_offset-obj.body.position,Vector3.UP).get_rotation_quaternion()*Quaternion(Vector3.RIGHT,.62)*Quaternion(Vector3.BACK,u*2.4)
-		var settled_pose:Quaternion=obj.get("origin_orientation",gaze_on)
+		var settled_pose:=facing(obj.get("target",obj))
 		var size:Vector3=obj.body.scale
 		obj.body.quaternion=gaze_on.slerp(settled_pose,smoothstep(.45,.95,u))
 		obj.body.scale=size
-	else: obj.body.rotate_y(dt*(1.1 if obj.kind<=2 else .45)*(1.-u))
+	else:
+		obj.body.rotate_y(dt*(1.1 if obj.kind<=2 else .45)*(1.-u))
+		# Il prend peu à peu l'orientation qu'il gardera dans le ciel.
+		if u>.6 and obj.body.scale.x>.01:
+			var size:Vector3=obj.body.scale
+			obj.body.quaternion=obj.body.quaternion.slerp(facing(obj.get("target",obj)),smoothstep(.6,1.,u))
+			obj.body.scale=size
 	floodlight(obj,u)
 
 # Près de la coque, les projecteurs de l'Arche éclairent l'objet ; en
 # s'éloignant, il retrouve la lumière du ciel.
-func floodlight(obj:Dictionary,u:float):
+func skins_of(obj:Dictionary)->Array:
 	if not obj.has("skins"):
 		obj.skins=[]
 		for item in [obj.body]+obj.body.find_children("*","MeshInstance3D",true,false):
 			if item is MeshInstance3D and item.material_override is ShaderMaterial and not item.has_meta("effect"): obj.skins.append(item.material_override)
+	return obj.skins
+
+# Un astre tiré par le canon se présente éclairé de trois quarts, même si son étoile
+# est derrière lui, puis retrouve la lumière du ciel en regagnant sa vraie taille.
+func welcome_light(obj:Dictionary,t:float):
+	if Stellar.is_star(obj.kind) or obj.get("lit",false): return
+	var toward:Vector3=(viewer_offset-obj.body.position).normalized()
+	var key:=(toward+toward.cross(Vector3.UP).normalized()*.60+Vector3.UP*.50).normalized()
+	var sky:Vector3=((navigation.world_to_ship(sun_direction) as Vector3)+toward*.55).normalized()
+	obj.lit=t>=4.3
+	for skin in skins_of(obj):
+		skin.set_shader_parameter("orbital_lighting",not obj.lit)
+		skin.set_shader_parameter("orbital_light",key.slerp(sky,smoothstep(2.2,4.3,minf(t,9.))))
+	if obj.lit: obj.erase("skins")
+
+func floodlight(obj:Dictionary,u:float):
 	var away:=smoothstep(.34,.78,u)
 	var sun:=navigation.world_to_ship(sun_direction) as Vector3
 	var toward:Vector3=(viewer_offset+Vector3.UP*2.6-obj.body.position).normalized()
-	for skin in obj.skins:
+	for skin in skins_of(obj):
 		skin.set_shader_parameter("orbital_lighting",u<.99)
 		skin.set_shader_parameter("orbital_light",toward.lerp(sun,away).normalized())
 
@@ -1260,6 +1371,7 @@ func clear_all():
 	gravity_samples.clear()
 	gravity_sample_counts.clear()
 	gravity_targets.clear()
+	gravity_waiting.clear()
 	gravity_cursor=0
 	metadata_cursor=0
 	nearby_collisions.clear()
@@ -1277,8 +1389,11 @@ func clear_all():
 	motion_epoch=0.
 	for obj in objects: free_entry(obj)
 	objects.clear()
+	layout_records.clear()
+	families.clear()
 	launch_counts.clear()
 	sky_cells.clear()
+	setbacks.clear()
 	sky_cursor=0
 	sky_random.seed=482069
 	factory_regions.clear()
@@ -1294,6 +1409,7 @@ func clear_all():
 	population_queue.clear()
 	population_reserved=0
 	faint_entries.clear()
+	bearings.clear()
 	for block in faint_blocks: block.node.queue_free()
 	faint_blocks.clear()
 	detail_cursor=-1
@@ -1364,8 +1480,9 @@ func update_system_masses():
 		entry.orbit_start=navigation.time-fraction*orbit_period(entry)/orbit_clock(entry)
 		cache_layout_record(entry)
 
+const MOTION_CLOCK:=[1.,30.,120.,1000.,10000.,10000.,10000.]
 func motion_clock(kind:int)->float:
-	return [1.,30.,120.,1000.,10000.,10000.,10000.][clampi(kind,0,6)]
+	return MOTION_CLOCK[clampi(kind,0,6)]
 
 func free_position(entry:Dictionary)->Vector3:
 	var base:Vector3=entry.origin_direction*entry.origin_distance
@@ -1450,7 +1567,19 @@ func representative_mass(entry:Dictionary)->float:
 	if kind==17: return 1e15*1.98847e30
 	return Physics.mass(kind,entry.diameter_m)
 
+# Les sources sont relevées à une image, le champ est bâti à la suivante.
+var gravity_waiting:Array=[]
 func rebuild_gravity_field():
+	gather_gravity_sources()
+	settle_gravity_field()
+
+func settle_gravity_field():
+	gravity_tree.rebuild(gravity_waiting[0])
+	cosmic_tree.rebuild(gravity_waiting[1])
+	gravity_waiting=[]
+	parent_field_cache.clear()
+
+func gather_gravity_sources():
 	var sources:Array=[]
 	var cosmic_sources:Array=[]
 	var cosmic_families:Dictionary={}
@@ -1499,9 +1628,7 @@ func rebuild_gravity_field():
 			for point in points: spread=maxf(spread,GravityTree.distance(center,point))
 			var radius:=maxf(spread,Astro.diameter(cosmic_kind)*pow(count,1./3.)*10.)
 			cosmic_sources.append({"id":-100-cosmic_kind,"position":center,"mass":representative_mass({"kind":cosmic_kind,"diameter_m":Astro.diameter(cosmic_kind)})*count,"softening":radius,"diffuse":true})
-	gravity_tree.rebuild(sources)
-	cosmic_tree.rebuild(cosmic_sources)
-	parent_field_cache.clear()
+	gravity_waiting=[sources,cosmic_sources]
 
 func select_gravity_targets():
 	# The roster prioritises existing tracked bodies, then bound paths and
@@ -1567,14 +1694,23 @@ func advance_gravity(dt:float):
 				attempt_orbit(gravity_targets[capture_cursor])
 				capture_cursor+=1
 	gravity_tick+=dt
+	if not gravity_waiting.is_empty(): settle_gravity_field()
+	# Le choix des astres et le champ se calculent à deux images différentes.
+	if gravity_tick>=FIELD_INTERVAL*.5 and not gravity_selected:
+		gravity_selected=true
+		select_gravity_targets()
 	if gravity_tick>=FIELD_INTERVAL or gravity_tree.source_count==0:
 		gravity_field_time+=gravity_tick
 		gravity_tick=0.
-		select_gravity_targets()
-		rebuild_gravity_field()
+		if not gravity_selected: select_gravity_targets()
+		gravity_selected=false
+		gather_gravity_sources()
+		if gravity_tree.source_count==0: settle_gravity_field()
 	if gravity_targets.is_empty(): return
 	# Spread integration over render frames instead of a single periodic spike.
-	for i in mini(INTERACTIONS_PER_FRAME,gravity_targets.size()):
+	# Chaque astre suivi est repris toutes les 0,4 s, quel que soit le nombre d'images
+	# par seconde : le calcul ne pèse pas plus lourd sur une machine rapide.
+	for i in clampi(ceili(gravity_targets.size()*dt/.4),1,INTERACTIONS_PER_FRAME):
 		gravity_cursor=posmod(gravity_cursor,gravity_targets.size())
 		var entry:Dictionary=gravity_targets[gravity_cursor]
 		gravity_cursor+=1
@@ -1608,7 +1744,24 @@ func render_position(entry:Dictionary)->Vector3:
 	# Correct apparent parallax in logarithmically compressed astronomical space.
 	return entry.direction*entry.render_depth+viewer_offset*(1.-minf(1.,entry.render_depth/maxf(.25,entry.distance_m)))
 
+# Le cap de l'Arche est le même pour tout le ciel : calculé une fois par instant.
+var turn_time:=-1.
+var ship_basis:=Basis.IDENTITY
+var ship_turn:=Quaternion.IDENTITY
+const TUMBLE:=Vector3(.4364358,.8728716,.2182179) # (.4, .8, .2) normalisé.
+func face_heading():
+	turn_time=navigation.time
+	ship_turn=Quaternion(Vector3.UP,-navigation.heading())
+	ship_basis=Basis(Vector3.UP,-navigation.heading())
+
+# Orientation d'un astre posé, vue de l'Arche telle qu'elle est tournée.
+func facing(entry:Dictionary)->Quaternion:
+	var turned:Quaternion=ship_turn*entry.origin_orientation
+	if angular_active and entry.kind<=6: turned*=Quaternion(TUMBLE,navigation.time*(.13 if entry.kind==0 else .035))
+	return turned.normalized()
+
 func update_projection(entry:Dictionary,move_body:bool):
+	if turn_time!=navigation.time: face_heading()
 	var direction:Vector3=entry.origin_direction
 	var distance:float=entry.origin_distance
 	if distance<100000. or entry.get("orbit",false) or entry.get("gravity_tracked",false) or (inertia_active and entry.kind<=6):
@@ -1623,18 +1776,16 @@ func update_projection(entry:Dictionary,move_body:bool):
 		entry.render_depth=Astro.render_distance(distance)
 		entry.scale=entry.diameter_m/distance*entry.render_depth
 		entry.angular_radius=angular_radius(entry.diameter_m,distance,entry.size_factor)
-	entry.direction=navigation.world_to_ship(direction)
+	direction=ship_basis*direction
+	entry.direction=direction
 	if move_body and is_instance_valid(entry.body):
-		entry.body.position=render_position(entry)
 		# Relire l'orientation d'un corps minuscule perdrait sa précision.
-		var facing:Quaternion=Quaternion(Vector3.UP,-navigation.heading())*entry.origin_orientation
-		if angular_active and entry.kind<=6 and entry.settled: facing*=Quaternion(Vector3(.4,.8,.2).normalized(),navigation.time*(.13 if entry.kind==0 else .035))
-		entry.body.quaternion=facing.normalized()
 		var visual_size:float=entry.scale*entry.size_factor*float(entry.get("swell",1.))
 		if entry.get("residual_visual",false):
 			var remnant_diameter:=Astro.diameter(Stellar.remnant_kind(entry.kind,entry.slot))
 			visual_size=maxf(entry.render_depth*.001,remnant_diameter/entry.distance_m*entry.render_depth)
-		entry.body.scale=Vector3.ONE*visual_size
+		# Une seule écriture : chaque changement parcourt tous les enfants du modèle.
+		entry.body.transform=Transform3D(Basis(facing(entry))*visual_size,render_position(entry))
 
 func apply_navigation_offset():
 	point_material.set_shader_parameter("ship_offset",navigation.position)
@@ -1648,18 +1799,23 @@ func restore_navigation(data:Dictionary):
 	apply_navigation_offset()
 
 func refresh_navigation_metadata():
-	for entry in faint_entries:
+	for i in faint_entries.size():
+		var entry:Dictionary=faint_entries[i]
 		if entry.settled: update_projection(entry,false)
+		bearings[i]=bearing(entry)
 
 func advance_metadata():
 	if faint_entries.is_empty(): return
-	# GPU points are exact every frame; CPU positions are needed for map picking
-	# and detail selection. Update a bounded slice each frame.
-	var count:=mini(300 if close_preview_active else (900 if is_visible_in_tree() else 1800),faint_entries.size())
+	# La carte graphique place les points exactement à chaque image. Ces positions ne
+	# servent qu'à préparer un clic, qui les recalcule, et à choisir les modèles :
+	# un tour complet en quatre secondes suffit (le cap tourne de 3 degrés).
+	var cycle:=12. if close_preview_active else (4. if is_visible_in_tree() else 2.)
+	var count:=clampi(ceili(faint_entries.size()*get_process_delta_time()/cycle),mini(60,faint_entries.size()),mini(1800,faint_entries.size()))
 	for i in count:
 		metadata_cursor=posmod(metadata_cursor,faint_entries.size())
 		var entry:Dictionary=faint_entries[metadata_cursor]
 		if entry.settled: update_projection(entry,false)
+		bearings[metadata_cursor]=bearing(entry)
 		metadata_cursor+=1
 
 func refresh_collision_neighborhood():
@@ -1686,7 +1842,14 @@ func advance_navigation(dt:float):
 	point_material.set_shader_parameter("motion_epoch",motion_epoch)
 	var visible:=is_visible_in_tree()
 	if visible:
-		for entry in detailed_sky: update_projection(entry,entry.settled)
+		# Derrière le joueur, un astre posé est replacé une image sur quatre : son
+		# retard reste inférieur à un pixel, même s'il se retourne d'un coup.
+		var forward:=view_forward()
+		var beat:=Engine.get_process_frames()
+		for i in detailed_sky.size():
+			var entry:Dictionary=detailed_sky[i]
+			if entry.settled and (i+beat)%4!=0 and entry.direction.dot(forward)<-.15: continue
+			update_projection(entry,entry.settled)
 	else:
 		for entry in flights: update_projection(entry,false)
 		for entry in auto_flights: update_projection(entry,false)
@@ -1788,6 +1951,7 @@ func _process(dt):
 		var t:float=obj.age
 		if t>obj.duration and obj.body.visible and not is_instance_valid(obj.trail) and not is_instance_valid(obj.payload) and not is_instance_valid(obj.portal):
 			# Settled bodies are permanent, and require no trajectory updates.
+			if obj.has("skins"): welcome_light(obj,INF)
 			if not obj.body.position.is_equal_approx(render_position(obj)):
 				obj.body.position=render_position(obj)
 			obj.settled=true
@@ -1804,10 +1968,13 @@ func _process(dt):
 		if t>=FLIGHT_END and not obj.get("arrived",false):
 			note_arrival(obj)
 		if obj.direct:
-			obj.body.scale=Vector3.ONE*obj.scale*obj.size_factor*swelling(obj,t-FIRE_TIME)
+			# De la bouche à sa place, il passe de la taille d'une charge à celle de l'arrivée.
+			var grown:=lerpf(LOAD_SIZE,obj.scale*obj.size_factor*swelling(obj,t-FIRE_TIME),smoothstep(.04,.95,(t-FIRE_TIME)/(FLIGHT_END-FIRE_TIME)))
+			# La rotation libre s'éteint à la pose : sinon l'astre sursauterait.
+			var spin:=2.5*maxf(0.,FLIGHT_END-t)+.08*maxf(0.,obj.duration-maxf(t,FLIGHT_END))
+			obj.body.transform=Transform3D(Basis(facing(obj)*Quaternion(Vector3.RIGHT,spin))*grown,trajectory(obj,t))
 			obj.body.show()
-			obj.body.position=trajectory(obj,t)
-			obj.body.rotate_x(dt*(2.5 if t<FLIGHT_END else .08))
+			welcome_light(obj,t-FIRE_TIME)
 		elif t<FLIGHT_END:
 			if is_instance_valid(obj.payload):
 				obj.payload.show()
@@ -1817,10 +1984,10 @@ func _process(dt):
 		else:
 			if is_instance_valid(obj.payload): obj.payload.hide()
 			# Physical scale is applied at astronomical distance, never to the compact payload.
-			obj.body.position=render_position(obj)
-			obj.body.scale=Vector3.ONE*obj.scale*obj.size_factor*swelling(obj,t-FLIGHT_END-.10)
+			var spin:float=(.08 if obj.kind<4 else .012)*maxf(0.,obj.duration-t)
+			obj.body.transform=Transform3D(Basis(facing(obj)*Quaternion(Vector3.UP,spin))*(obj.scale*obj.size_factor*swelling(obj,t-FLIGHT_END-.10)),render_position(obj))
 			obj.body.visible=t>=FLIGHT_END+.10
-			obj.body.rotate_y(dt*(.08 if obj.kind<4 else .012))
+			welcome_light(obj,t-FLIGHT_END-.10)
 		update_trail(obj,t)
 		if is_instance_valid(obj.portal):
 			obj.portal.visible=t>=FLIGHT_END-.12 and t<FLIGHT_END+.62
@@ -1832,7 +1999,7 @@ func _process(dt):
 		if t>=FLIGHT_END+.75 and (is_instance_valid(obj.payload) or is_instance_valid(obj.trail) or is_instance_valid(obj.portal)):
 			free_effects(obj)
 	for obj in settled: flights.erase(obj)
-	expand_populations(48)
+	expand_populations(48,3500.) # Au plus 3,5 ms par image.
 	detail_tick+=dt
 	if detail_tick>=.75 and navigation_active and is_visible_in_tree():
 		detail_tick=0.
@@ -1860,9 +2027,14 @@ func inspect_at(point:Vector2,camera:Camera3D,only:=-1,pool:Array=objects) -> Di
 	var focal := 440./tan(deg_to_rad(camera.fov*.5))
 	var view:=camera.global_basis.inverse()
 	var eye:=camera.global_position
-	var ray:Vector3=camera.project_ray_normal(point)
+	var ray:Vector3=Frame.ray(camera,point)
 	# Loin de l'Arche, la direction suffit à écarter presque tout le ciel.
 	var near:=cos(minf(1.5,.16+70./focal))
+	# Les points sont tous minuscules : leur direction suffit, sans les relire un à un.
+	if is_same(pool,objects) or is_same(pool,faint_entries):
+		pool=detailed_sky.duplicate() if is_same(pool,objects) else []
+		for i in bearings.size():
+			if bearings[i].dot(ray)>=near: pool.append(faint_entries[i])
 	for obj in pool:
 		if only>=0 and obj.kind!=only: continue
 		if obj.render_depth>45. and obj.angular_radius<.05 and obj.direction.dot(ray)<near: continue
@@ -1887,7 +2059,10 @@ func inspect_at(point:Vector2,camera:Camera3D,only:=-1,pool:Array=objects) -> Di
 ## nébuleuse du fond représente un astre lancé de la même famille.
 func choose(point:Vector2,camera:Camera3D)->Array:
 	var spot:Dictionary=horizon.pick(point,camera) if spotlight<0 else {}
-	if spot.is_empty(): return [inspect_at(point,camera,spotlight),{}]
+	if spot.is_empty():
+		# Les astres modélisés d'abord : parcourir les points prend plusieurs images.
+		var shown:=inspect_at(point,camera,spotlight,detailed_sky)
+		return [shown if not shown.is_empty() else inspect_at(point,camera,spotlight,faint_entries),{}]
 	# Seul un astre assez grand pour être modélisé peut passer devant.
 	var entry:=inspect_at(point,camera,-1,detailed_sky)
 	if not entry.is_empty():
@@ -1895,10 +2070,15 @@ func choose(point:Vector2,camera:Camera3D)->Array:
 		if angle*440./tan(deg_to_rad(camera.fov*.5))>14. or entry.kind>=spot.kind: return [entry,{}]
 	return [represented(spot),spot]
 
+## Même question, sans parcourir les astres réduits à un point : assez rapide pour
+## être posée plusieurs fois par seconde.
+func glimpse(point:Vector2,camera:Camera3D)->Array:
+	return [inspect_at(point,camera,spotlight,detailed_sky),horizon.pick(point,camera) if spotlight<0 else {}]
+
 func represented(spot:Dictionary)->Dictionary:
 	var family:=[]
-	for entry in objects:
-		if entry.kind==spot.kind and entry.settled and not entry.get("merged",false):
+	for entry in families.get(spot.kind,[]):
+		if entry.settled:
 			family.append(entry)
 			if family.size()>spot.index: break
 	return family[spot.index%family.size()] if not family.is_empty() else {}

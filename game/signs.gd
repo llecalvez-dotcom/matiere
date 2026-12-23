@@ -31,11 +31,11 @@ func build(owner_game):
 	banner_portrait=medallion(banner,0,9,7,48)
 	banner_name=label(banner,"",68,6,300,29,18,WHITE,true)
 	banner_note=label(banner,"",68,33,300,21,14,SAGE)
-	icon_action(banner,"left",364,10,42,func(): step(-1),"Précédent")
-	icon_action(banner,"right",412,10,42,func(): step(1),"Suivant",true)
-	icon_action(banner,"telescope",460,10,42,func(): game.observe_family(),"Observer au télescope   ·   O")
-	icon_action(banner,"search",508,10,42,func(): game.toggle_finder(),"Choisir une autre famille   ·   F")
-	icon_action(banner,"close",552,10,38,func(): game.stop_finding(),"Terminer   ·   Échap")
+	icon_action(banner,"left",360,10,42,func(): step(-1),"Précédent   ·   Maj + Tab")
+	icon_action(banner,"right",408,10,42,func(): step(1),"Suivant   ·   Tab",true)
+	icon_action(banner,"telescope",456,10,42,func(): game.observe_family(),"Observer au télescope   ·   O")
+	icon_action(banner,"search",504,10,42,func(): game.toggle_finder(),"Choisir une autre famille   ·   F")
+	icon_action(banner,"close",552,12,38,func(): game.stop_finding(),"Terminer   ·   Échap")
 	banner.hide()
 	lens=medallion(self,0,0,0,132)
 	lens.hide()
@@ -121,7 +121,7 @@ func survey():
 		if entry.get("faint",false): rocks.update_projection(entry,false)
 		if entry.direction.dot(forward)<.45: continue
 		var spot:=place(entry)
-		if spot.is_empty() or not Rect2(0,0,1440,880).has_point(spot[0]): continue
+		if spot.is_empty() or not Frame.area().has_point(spot[0]): continue
 		candidates.append([spot[1]+(1000. if entry==current else 0.),entry])
 	candidates.sort_custom(func(a,b): return a[0]>b[0])
 	for row in candidates.slice(0,LIMIT): in_view.append(row[1])
@@ -130,7 +130,8 @@ func describe():
 	if family<0: return
 	var total:String=game.state.bodies[family]
 	var here:=in_view.size()
-	banner_note.text="%s dans cet univers   ·   %s" % [amount(total),"%s sous tes yeux" % (str(here) if here<LIMIT else "plus de %d" % LIMIT) if here>0 else "utilise les flèches pour les trouver"]
+	var seen:="%s sous tes yeux" % (str(here) if here<LIMIT else "plus de %d" % LIMIT) if here>0 else ("Tab pour les trouver" if game.gaze.steering else "les flèches les montrent")
+	fit_line(banner_note,"%s dans cet univers   ·   %s" % [amount(total),seen],286.,14)
 
 # Passe au suivant et tourne la tête vers lui.
 func step(direction:int):
@@ -163,7 +164,7 @@ func step(direction:int):
 
 func _process(dt):
 	clock+=dt
-	banner.visible=family>=0 and game.dialog=="" and not game.intro
+	banner.visible=family>=0 and game.dialog=="" and not game.intro and not (game.alert!=null and game.alert.banner.visible)
 	if family>=0:
 		member_wait-=dt
 		view_wait-=dt
@@ -230,14 +231,14 @@ func title_of(entry:Dictionary)->String:
 func _draw():
 	lens.hide()
 	if game==null or game.intro or not (game.dialog in ["","observe"]): return
-	if game.dialog=="observe" and is_instance_valid(game.observatory) and is_instance_valid(game.observatory.close_view): return
+	if game.dialog=="observe" and is_instance_valid(game.observatory) and is_instance_valid(game.observatory.stage): return
 	if not pointed.is_empty() and game.dialog=="observe" and game.observatory.backdrop.get("direction",Vector3.ZERO)!=pointed.direction:
 		var ray:Vector3=game.space.camera.global_basis.inverse()*game.space.rocks.horizon.heading_of(pointed)
 		if ray.z<-.05:
 			var focal:=440./tan(deg_to_rad(game.space.camera.fov*.5))
 			var center:=Vector2(720.+ray.x*focal/-ray.z,440.-ray.y*focal/-ray.z)
 			var reach:float=clampf(pointed.size*focal*.40,13.,300.)
-			if not Rect2(0,60,1440,560).has_point(center): return draw_marks()
+			if not Rect2(-Frame.side,60,1440+2*Frame.side,560).has_point(center): return draw_marks()
 			bracket(center,reach,Color(SAGE,.85),2.2,clock*.25)
 			var width:=heavy.get_string_size(C.NAMES[pointed.kind],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+24.
 			var corner:=Vector2(clampf(center.x-width*.5,12.,1428.-width),clampf(center.y+reach+10.,112.,566.))

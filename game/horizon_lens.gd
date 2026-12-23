@@ -80,6 +80,7 @@ func advance(dt:float,zoom:float,view_basis:Basis,half:Vector2,levels:Dictionary
 			item.material.set_shader_parameter("frame",item.frame)
 			item.material.set_shader_parameter("reach",item.reach)
 			item.material.set_shader_parameter("sharp",smoothstep(1.3,5.,zoom))
+			item.material.set_shader_parameter("deep",smoothstep(3.5,14.,zoom))
 			for key in levels: item.material.set_shader_parameter(key,levels[key])
 			paint_strip()
 	for i in 2:

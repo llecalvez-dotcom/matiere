@@ -21,7 +21,7 @@ func run():
 	var rocks=game.space.rocks
 	for i in 2400: rocks.launch(0,false)
 	game.state.record_launch(0,"2400")
-	var output:=ProjectSettings.globalize_path("res://../../arche12-motion")
+	var output:=OS.get_temp_dir().path_join("arche12-motion")
 	DirAccess.make_dir_recursive_absolute(output)
 	for frame in 44:
 		if frame in [2,16,30]:

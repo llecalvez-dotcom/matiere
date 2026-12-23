@@ -31,7 +31,15 @@ func photograph(kind:int)->SubViewport:
 	return view
 
 func _process(dt):
-	if refresh_in<=0.: return
+	if refresh_in<=0.:
+		# Les portraits manquants se prennent ensuite un par un : les demander tous à la
+		# première ouverture de la Fonderie figeait l'image.
+		for kind in rocks.C.NAMES.size():
+			if not views.has(kind):
+				image(kind)
+				return
+		set_process(false)
+		return
 	refresh_in-=dt
 	if refresh_in>0.: return
 	for kind in views: views[kind].render_target_update_mode=SubViewport.UPDATE_ONCE

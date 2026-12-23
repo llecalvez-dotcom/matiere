@@ -3,7 +3,7 @@ extends RefCounted
 # Representative lifetimes for the simulation, compressed independently of real time.
 # References: https://science.nasa.gov/universe/stars/ and /stars/types/
 const GAME_LIFETIME=[43200.,7200.,5400.,420.]
-const ACTUAL_LIFETIME=["Jusqu’à plusieurs milliers de milliards d’années","Plusieurs dizaines de milliards d’années","Environ 10 milliards d’années","Quelques millions d’années"]
+const ACTUAL_LIFETIME=["Jusqu’à plusieurs milliers de milliards d’années","Plusieurs dizaines de milliards d’années","Environ 10 milliards d’années","Quelques millions à quelques dizaines de millions d’années"]
 const COLORS=[Color("f48d68"),Color("ffb66c"),Color("fff1ba"),Color("b8daff"),Color("f3f5ff"),Color("9dd5ff")]
 
 static func is_star(kind:int)->bool:
@@ -33,7 +33,7 @@ static func discovery(kind:int,phase:int)->String:
 static func explanation(kind:int,phase:int)->String:
 	if phase==0: return "La fusion de l’hydrogène soutient l’étoile pendant la majeure partie de sa vie."
 	if kind==7:
-		return "Les naines rouges de faible masse consomment leur combustible très lentement. Leur fin de vie est une prédiction des modèles, l’Univers actuel étant trop jeune pour l’observer."
+		return ["","Les naines rouges de faible masse consomment leur combustible très lentement. L’Univers est encore trop jeune pour qu’on en ait vu vieillir une seule : leur fin de vie est une prédiction des modèles.","D’après les modèles, une petite naine rouge ne devient pas géante. Elle se réchauffe, brille davantage, et ne rejette pas de nébuleuse.","Il devrait rester une petite naine blanche faite surtout d’hélium, qui se refroidit lentement. Ce sera dans plusieurs milliers de milliards d’années."][phase]
 	if kind==10:
 		return ["","Les couches externes peuvent se dilater en supergéante.","Le cœur de certaines étoiles massives s’effondre, déclenchant une explosion qui disperse des éléments.","Le cœur survivant forme une étoile à neutrons ou un trou noir selon sa masse et son évolution."][phase]
 	return ["","Lorsque l’hydrogène central est épuisé, une étoile de masse comparable au Soleil peut se dilater en géante rouge.","Elle peut expulser ses couches externes et éclairer le gaz environnant.","Le cœur compact restant devient une naine blanche qui se refroidit progressivement."][phase]

@@ -59,6 +59,32 @@ func run():
 	before=state.stock
 	game.study_technology("pole:industry",100.)
 	check(state.studies.size()==2 and state.stock==before,"Chambres pleines : rien n'est dépensé")
+	# Une étude qui se termine redessine le bureau sans déplacer la liste.
+	var laws:Array=["inertia","gravity","angular","kepler","fusion","radiation","relativity"]
+	state.level=18
+	state.known_collector=18
+	for i in 9: state.credited[i]="99"
+	for key in ["pole:industry","inertia","gravity"]: state.researched[key]=true
+	state.built["automates"]=true
+	state.foundry_rank=8
+	state.known_foundry=8
+	game.laboratory()
+	await process_frame
+	await process_frame
+	game.research_list.scroll_vertical=150
+	game.laboratory()
+	await process_frame
+	await process_frame
+	check(game.research_list.scroll_vertical==150,"La liste des feuilles garde sa place : %d" % game.research_list.scroll_vertical)
+	state.level=6
+	state.known_collector=6
+	state.researched.clear()
+	state.built.clear()
+	state.foundry_rank=-1
+	state.known_foundry=-1
+	for i in 9: state.credited[i]="0"
+	# Chaque feuille dit ce qu'elle apporte : le corridor et les lois ne se construisent pas.
+	for key in laws+["pole:industry"]: check(not game.research_description(key).contains("construire"),"Description de "+key)
 	# Retirer une feuille rend son coût.
 	game.withdraw_study("inertia")
 	check(state.studies.size()==1 and state.stock>before and not state.researched.has("inertia"),"Une feuille retirée est remboursée")
@@ -100,7 +126,31 @@ func run():
 	check(state.study_bays()==3 and state.study_time("inertia")<15.,"Les avantages agissent sur le laboratoire")
 	game.laboratory()
 	check(rooms().size()==3,"Trois chambres à l'écran")
+	# Même la plus étroite montre en entier le nom de chaque loi.
+	for key in laws+["pole:industry","auto:14:4"]:
+		var plate:Label=rooms()[0].name
+		plate.text=game.study_title(key)
+		check(plate.get_line_count()<=plate.get_visible_line_count(),"Titre coupé : "+plate.text)
 	game.close_dialog()
+	# Du premier niveau au dernier, tout plan et toute loi finissent par être proposés.
+	state.studies.clear()
+	state.researched.clear()
+	state.level=0
+	state.known_collector=0
+	for list in [state.credited,state.manual_sent]: list.fill("999999")
+	for turn in 200:
+		var sheets:Array=game.laboratory_options()
+		for sheet in sheets: state.learn(sheet[0])
+		state.level=mini(35,maxi(1,state.known_collector))
+		state.foundry_rank=state.known_foundry
+		state.click_rank=state.known_click_rank
+		for key in ["foundry","archives","automates"]:
+			if state.researched.has(key): state.built[key]=true
+		for i in 18:
+			while state.researched.has("auto:%d:%d" % [i,state.factory_ranks[i]]): state.factory_ranks[i]+=1
+		if sheets.is_empty() and turn>0: break
+	check(state.level==35 and state.known_foundry==17 and state.click_rank==10,"Tous les plans : %d, %d, %d" % [state.level,state.known_foundry,state.click_rank])
+	check(laws.all(func(key): return state.researched.has(key)) and state.factory_ranks.min()==5,"Toutes les lois et tous les automates : %s" % [state.factory_ranks])
 	state.bodies[0]="1"+"0".repeat(12)
 	state.cycle_value="1"+"0".repeat(12)
 	check(state.reset_cycle() and state.studies.is_empty() and state.study_bays()==3,"Le Big Bang vide les chambres, pas les avantages")

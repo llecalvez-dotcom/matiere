@@ -79,6 +79,35 @@ func run():
 	var stuck:Vector3=space.player_position
 	for i in 20: space.walk(Vector2(0,-1),1./60.,true)
 	assert(space.player_position.distance_to(stuck)>.3,"Le joueur doit glisser le long de la vitre")
+	# Le pied du Big Bang se contourne ; s'il apparaît sur le joueur, il peut en sortir.
+	game.state.big_bang_discovered=true
+	space.update_unlocks(game.state)
+	space.player_position=Vector3(1.5,0,-.8)
+	space.yaw=-90.
+	for i in 90:
+		space.walk(Vector2(0,-1),1./60.)
+		assert(space.player_position.distance_to(space.BUZZER)>=space.BUZZER_RADIUS)
+	assert(space.player_position.x<-.5,"Le joueur doit glisser autour du Big Bang")
+	space.player_position=space.BUZZER+Vector3(.1,0,.1)
+	space.yaw=180.
+	for i in 40: space.walk(Vector2(0,-1),1./60.)
+	assert(space.player_position.distance_to(space.BUZZER)>.5)
+	# Trajet guidé d'un pôle à l'autre : départ et arrêt doux, jamais à travers une cloison.
+	space.player_position=space.POLE_HOME+Vector3(-1.,0,-1.2)
+	space.travel_to(3)
+	space.walk_to(space.POLE_INDUSTRY+Vector3(.4,0,-1.),space.POLE_INDUSTRY+Vector3(.4,0,-3.))
+	var before:Vector3=space.player_position
+	var speed:=0.
+	var trip:=0
+	while not space.transit.is_empty():
+		space.advance_transit(1./60.)
+		var now:float=space.player_position.distance_to(before)*60.
+		assert(space.can_stand(space.player_position) and now<5.6 and now-speed<.5)
+		before=space.player_position
+		speed=now
+		trip+=1
+		assert(trip<240,"Le trajet doit finir en moins de quatre secondes")
+	assert(speed<1.6 and space.player_position.distance_to(space.POLE_INDUSTRY+Vector3(.4,0,-1.))<.03)
 	# Ni saut derrière un écran, ni caméra décalée dans l'observatoire.
 	game.settings()
 	press(KEY_SPACE)

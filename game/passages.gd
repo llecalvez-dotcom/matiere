@@ -3,6 +3,7 @@ extends Node3D
 ## peut cliquer dessus pour l'étudier. Le manquer ne coûte rien.
 ## Le modèle est celui de l'astre choisi : même forme, mêmes couleurs, même nom.
 const C=preload("campaign.gd")
+const Frame=preload("frame.gd")
 const Keepout=preload("keepout.gd")
 const FIRST_WAIT:=75.
 const WAIT:=[130.,230.]
@@ -12,23 +13,43 @@ const REWARD:=12. # Secondes de production.
 const LOOKS:=[[2.2,8.5],[3.4,10.],[2.6,13.],[4.6,12.],[5.6,13.],[7.,15.],[9.,18.],[5.,15.],[5.6,16.],[6.,17.],[7.5,20.],[3.6,13.],[3.,13.],[5.2,17.],[13.,22.],[15.,20.],[21.,24.],[24.,27.]]
 const FACTS:=[
 	["À 10 km/s, un éclat de 1 g porte autant d’énergie qu’une petite voiture lancée à 36 km/h.","Les débris d’une même collision gardent longtemps des trajectoires voisines."],
-	["Beaucoup d’astéroïdes sont des tas de gravats : leur propre gravité suffit à peine à les tenir.","Un astéroïde sombre réfléchit moins de lumière que le charbon."],
+	["Beaucoup d’astéroïdes sont des tas de gravats : leur propre gravité suffit à peine à les tenir.","Bennu ne renvoie que 4 % de la lumière qu’il reçoit : il est noir comme du charbon."],
 	["Une comète a deux queues : la poussière, courbée, et le gaz ionisé, soufflé à l’opposé de l’étoile.","Le noyau d’une comète mesure quelques kilomètres ; sa queue, des millions."],
 	["La Lune s’éloigne de la Terre de 3,8 cm par an.","Sous la glace d’Europe, une lune de Jupiter, se cache sans doute un océan."],
-	["Le noyau de fer d’une planète rocheuse peut créer un champ magnétique qui protège son atmosphère.","Vue de loin, une atmosphère n’est qu’un liseré : celle de la Terre est plus fine qu’une peau de pomme."],
+	["Le noyau de fer d’une planète rocheuse peut créer un champ magnétique, qui dévie le vent de son étoile.","Si la Terre était une pomme, la couche d’air où naissent les nuages serait aussi fine que sa peau."],
 	["Les sous-Neptunes sont parmi les planètes les plus courantes de la Galaxie, et le Système solaire n’en a aucune.","Leur épaisse enveloppe d’hydrogène peut être soufflée par leur étoile."],
-	["La Grande Tache rouge de Jupiter est une tempête plus large que la Terre.","Les anneaux de Saturne mesurent 280 000 km de large, mais quelques dizaines de mètres d’épaisseur."],
+	["La Grande Tache rouge de Jupiter est une tempête plus large que la Terre.","Les anneaux principaux de Saturne s’étendent sur plus de 270 000 km, pour une dizaine de mètres d’épaisseur le plus souvent."],
 	["Une naine rouge peut briller plus de mille milliards d’années : aucune n’est encore morte de vieillesse.","Les trois quarts des étoiles de la Galaxie sont des naines rouges."],
-	["Une étoile orangée vit deux à trois fois plus longtemps que le Soleil, avec une lumière plus calme.","Les étoiles orangées sont de bonnes cibles pour chercher des planètes habitables."],
-	["Chaque seconde, le Soleil convertit plus de quatre millions de tonnes de matière en lumière.","La lumière met huit minutes du Soleil à la Terre, mais des milliers d’années pour sortir de son cœur."],
-	["Une étoile massive ne vit que quelques millions d’années, puis explose.","L’oxygène que tu respires vient surtout d’étoiles massives disparues."],
+	["Une étoile orangée vit de 15 à 45 milliards d’années, contre 10 pour le Soleil.","Les étoiles orangées sont de bonnes cibles pour chercher des planètes habitables."],
+	["Chaque seconde, le Soleil convertit plus de quatre millions de tonnes de matière en lumière.","La lumière met huit minutes du Soleil à la Terre, mais l’énergie de son cœur met plus de cent mille ans à en sortir."],
+	["Une étoile massive ne vit que quelques millions à quelques dizaines de millions d’années, puis finit souvent en supernova.","L’oxygène que tu respires vient surtout d’étoiles massives disparues."],
 	["Une cuillère à café de naine blanche pèserait plusieurs tonnes.","Une naine blanche ne brûle plus rien : elle refroidit pendant des milliards d’années."],
 	["Certaines étoiles à neutrons tournent plus de 700 fois par seconde.","Une étoile à neutrons concentre plus que la masse du Soleil dans vingt kilomètres."],
 	["Un trou noir n’aspire pas tout : de loin, on peut tourner autour de lui comme autour d’une étoile.","L’anneau clair est la lumière du disque, courbée au-dessus et au-dessous du trou noir."],
-	["Une nébuleuse planétaire n’a rien à voir avec une planète, et disparaît en quelques dizaines de milliers d’années.","Le vert de ces nébuleuses vient de l’oxygène, le rouge de l’hydrogène et de l’azote."],
-	["Dans la plupart des systèmes connus, les planètes proches bouclent leur année en quelques jours.","Les planètes naissent dans un disque de gaz et de poussière qui dure quelques millions d’années."],
+	["Une nébuleuse planétaire n’a rien à voir avec une planète, et se dissipe en dix mille ans environ.","À l’œil, le vert de ces nébuleuses vient de l’oxygène, le rouge de l’hydrogène et de l’azote."],
+	["Beaucoup de planètes connues bouclent leur année en quelques jours ou quelques semaines.","Les planètes naissent dans un disque de gaz et de poussière qui dure quelques millions d’années."],
 	["Quand deux galaxies se croisent, leurs étoiles ne se touchent presque jamais.","La Voie lactée et Andromède se rapprochent d’environ 110 km par seconde."],
 	["Dans un amas, le gaz chaud entre les galaxies pèse plus que toutes les étoiles réunies.","Un amas courbe la lumière des galaxies situées derrière lui : il sert de loupe."]]
+# Troisième fait de chaque famille : en vingt heures, on en croise des centaines.
+const MORE:=[
+	"Une étoile filante n’est pas une étoile : c’est un grain de poussière qui brûle en entrant dans l’atmosphère.",
+	"La plupart des astéroïdes connus tournent entre Mars et Jupiter.",
+	"Loin de son étoile, une comète n’a pas de queue : ses glaces ne s’évaporent qu’en s’en approchant.",
+	"La Lune montre toujours la même face : elle tourne sur elle-même aussi vite qu’autour de la Terre.",
+	"Vénus met plus de temps à tourner sur elle-même qu’à faire le tour du Soleil.",
+	"On repère souvent ces planètes à leur ombre : l’étoile faiblit un peu quand elles passent devant.",
+	"Une géante gazeuse n’a pas de sol : plus on descend, plus le gaz devient dense.",
+	"Proxima du Centaure, l’étoile la plus proche du Soleil, est une naine rouge invisible à l’œil nu.",
+	"La couleur d’une étoile dit sa température : les orangées sont plus froides que le Soleil, les bleues bien plus chaudes.",
+	"Le Soleil contient plus de 99 % de la masse du Système solaire.",
+	"Bételgeuse, à l’épaule d’Orion, est une étoile massive en fin de vie.",
+	"Plus une naine blanche est lourde, plus elle est petite.",
+	"Jocelyn Bell a découvert le premier pulsar en 1967. Son signal était si régulier qu’on a d’abord hésité sur son origine.",
+	"Près d’un trou noir, le temps s’écoule plus lentement que loin de lui.",
+	"Dans plusieurs milliards d’années, le Soleil finira sans doute lui aussi en nébuleuse planétaire.",
+	"On voit rarement une exoplanète directement : c’est son étoile qui faiblit ou qui oscille.",
+	"La plupart des grandes galaxies abritent en leur centre un trou noir géant.",
+	"Les amas sont les plus grands ensembles que la gravité ait réussi à retenir."]
 var game
 var rocks
 var wait:=FIRST_WAIT
@@ -241,13 +262,13 @@ func show_me():
 func step(dt:float):
 	if not current.is_empty():
 		current.node.visible=not game.space.observing
-		# L'astre attend le joueur occupé dans un écran.
-		if game.dialog!="": return
+		# L'astre attend le joueur occupé dans un écran ou dans une autre fenêtre.
+		if game.dialog!="" or not game.gaze.focused: return
 		current.age+=dt
 		if current.age>=current.life: finish()
 		else: place(dt)
 		return
-	if game.dialog!="" or game.state.credited[0]=="0": return
+	if game.dialog!="" or not game.gaze.focused or game.state.credited[0]=="0": return
 	wait-=dt
 	if wait<=0.:
 		wait=random.randf_range(WAIT[0],WAIT[1])*pow(.85,game.state.perk("radar"))
@@ -255,9 +276,15 @@ func step(dt:float):
 
 ## Clic du joueur. Vrai si le passage l'a reçu.
 func catch(point:Vector2)->bool:
+	if not aimed(point): return false
+	study()
+	return true
+
+## L'astre de passage est-il sous ce point de l'écran ?
+func aimed(point:Vector2)->bool:
 	if current.is_empty() or current.done: return false
 	var camera:Camera3D=game.space.camera
-	var ray:=camera.project_ray_normal(point)
+	var ray:=Frame.ray(camera,point)
 	if not game.space.through_glass(ray): return false
 	var body:Node3D=current.node
 	if current.style=="onde":
@@ -267,7 +294,6 @@ func catch(point:Vector2)->bool:
 		var half:float=current.sign.scale*(.5 if current.style=="corps" else 2.6)
 		if current.kind==13: half=7.
 		if ray.angle_to(toward)>maxf(atan(half/toward.length())*1.15,.055): return false
-	study()
 	return true
 
 func study():
@@ -284,8 +310,9 @@ func study():
 		if salvo.entries[0]==current.sign: game.signs.salvos.erase(salvo)
 	game.signs.glint(current.sign)
 	game.space.works.pulse_click()
-	var fact:String=FACTS[kind][(studied(kind)-1)%FACTS[kind].size()]
-	if current.style=="onde": fact="Deux trous noirs ont fusionné. L’onde étire et comprime l’espace de moins que la taille d’un proton : la lueur est imagée."
+	var facts:Array=FACTS[kind]+[MORE[kind]]
+	var fact:String=facts[(studied(kind)-1)%facts.size()]
+	if current.style=="onde": fact="Deux trous noirs ont fusionné. Sur Terre, une telle onde change la longueur d’un détecteur de 4 km de mille fois moins que la taille d’un proton. La lueur est imagée."
 	var gain:="\n+%s matière" % game.number(gift)
 	if first: gain+="\nCollection de rencontres : %d / 18" % book.size()
 	game.announce("Onde gravitationnelle" if current.style=="onde" else current.title,fact+gain,kind)

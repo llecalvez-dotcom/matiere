@@ -22,6 +22,7 @@ var machines := {}
 var station_ghosts:Dictionary={}
 var ghost_originals:Dictionary={}
 var ghost_material:StandardMaterial3D
+var ghost_screen:StandardMaterial3D
 var station_animations:Dictionary={}
 var lab_lamp:OmniLight3D
 var lab_lamp_on:=true
@@ -53,6 +54,7 @@ const LEVER:=71 # Poste de manœuvre.
 const BREACH:=72 # Fissure de la coque.
 var seated:=false
 var seat:=Vector3.ZERO
+var stride:=0. # Allure d'un trajet guidé.
 var seat_blend:=0.
 var target_pitch:=-7.
 var industry_open:=false
@@ -64,6 +66,7 @@ var transit:Array=[]
 var travel_station:=-1
 var observing:=false
 var observation_zoom:=1.
+var loupe:=1. # Grossissement à l'œil nu, dans l'Arche.
 var yaw := 0.
 var pitch := -7.
 var clock := 0.
@@ -121,7 +124,9 @@ func _ready():
 	main_light.light_color = Color("fff3e3")
 	main_light.light_energy = .48
 	add_child(main_light)
-	lamp(self,Vector3(0,1.15,.28),"fffdfa",.9,8.5)
+	# Au milieu du corridor, assez bas pour ne pas brûler son plafond : les rampes
+	# doivent en rester le point le plus clair.
+	lamp(self,Vector3(0,.42,.28),"fffdfa",.74,8.5)
 	lamp(self,Vector3(0,-.55,-2.62),"e4f6f7",.15,3.8)
 	add_child(light)
 	light.position = Vector3(0,.29,-1.47)
@@ -315,7 +320,7 @@ func build_laboratory():
 	# Un plan de travail en chêne sur deux joues blanches, et un panneau mural.
 	box(base,Vector3(0,-.75,.10),Vector3(1.48,.060,.73),"@chene",.028)
 	for x in [-.62,.62]: box(base,Vector3(x,-1.14,.10),Vector3(.10,.72,.58),"@gres",.04)
-	works.slab(base,Vector3(0,-.14,-.10),Vector2(1.42,.96),.05,.075,"@email")
+	works.slab(base,Vector3(0,-.20,-.10),Vector2(1.42,1.08),.05,.075,"@email") # Posé sur le plan de travail.
 	print_on(base,Vector3(0,.250,-.070),"LABORATOIRE",.052,"3f4b44")
 	var caption=print_on(base,Vector3(0,.186,-.070),"PLANS ET RECHERCHES",.030,"7d8a82")
 	blueprint(base,Vector3(0,-.13,-.06),0.,"PLANS",0)
@@ -323,7 +328,9 @@ func build_laboratory():
 	# Microscope: a real articulated optical instrument and its specimen slide.
 	var scope=Node3D.new()
 	base.add_child(scope)
-	scope.position=Vector3(.43,-.68,.22)
+	# Assez petit pour laisser voir la chambre d'étude, juste derrière.
+	scope.position=Vector3(.43,-.702,.24)
+	scope.scale=Vector3.ONE*.80
 	box(scope,Vector3(0,.0,0),Vector3(.28,.045,.30),"@gres",.022)
 	box(scope,Vector3(.07,.20,-.06),Vector3(.08,.33,.11),"@gres",.03)
 	var tube=drum(scope,.35,.044,.23,"@satin")
@@ -333,10 +340,10 @@ func build_laboratory():
 	lab_glass=box(scope,Vector3(0,.14,.035),Vector3(.15,.009,.08),GLOW,.003)
 	build_study_case(base)
 	# Small articulated lamp, switchable independently of the cockpit lights.
-	box(base,Vector3(-.65,-.676,.29),Vector3(.14,.030,.15),"@gres",.014)
-	lab_switch=box(base,Vector3(-.65,-.65,.29),Vector3(.050,.012,.050),GLOW,.005)
-	box(base,Vector3(-.70,-.34,.19),Vector3(.022,.68,.022),"@satin",.009)
-	var light_shape=box(base,Vector3(-.70,.02,.21),Vector3(.20,.034,.10),GLOW,.015)
+	box(base,Vector3(-.65,-.706,.29),Vector3(.14,.030,.15),"@gres",.014)
+	lab_switch=box(base,Vector3(-.65,-.688,.29),Vector3(.050,.012,.050),GLOW,.005)
+	box(base,Vector3(-.70,-.355,.23),Vector3(.022,.73,.022),"@satin",.009)
+	var light_shape=box(base,Vector3(-.70,.02,.23),Vector3(.20,.034,.10),GLOW,.015)
 	lab_lamp=lamp(base,Vector3(-.55,-.03,.20),"fffae5",.34,1.35)
 	var rotor=Node3D.new()
 	base.add_child(rotor)
@@ -451,6 +458,9 @@ func update_unlocks(state):
 		ghost_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		ghost_material.albedo_color=Color(.90,.93,.88,.24)
 		ghost_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		# L'écran d'un plan reste sombre : son nom et son prix se lisent devant tout.
+		ghost_screen=ghost_material.duplicate()
+		ghost_screen.albedo_color=Color(.075,.100,.088,.80)
 	for pair in [[1,"collector"],[2,"automates"],[4,"archives"],[5,"foundry"]]:
 		var id:int=pair[0]
 		var known:bool=state.known_collector>0 if id==1 else state.researched.has(pair[1])
@@ -461,10 +471,11 @@ func update_unlocks(state):
 			station_ghosts[id]=ghost
 			for swarm in base.find_children("*","MultiMeshInstance3D",true,false): swarm.visible=not ghost
 			for child in base.find_children("*","MeshInstance3D",true,false):
+				if child.has_meta("gauge"): continue
 				var node_id:int=child.get_instance_id()
 				if ghost:
 					ghost_originals[node_id]=child.material_override
-					child.material_override=ghost_material
+					child.material_override=ghost_screen if child.has_meta("screen") else ghost_material
 				elif ghost_originals.has(node_id):
 					child.material_override=ghost_originals[node_id]
 					ghost_originals.erase(node_id)
@@ -494,12 +505,19 @@ func launch_body(kind:int,sound_enabled:bool,quantity:String="1")->Dictionary:
 	var interval:=clampf(5.5/maxf(1.,plan.size()-1.),.065,launcher.SHOT_INTERVAL)
 	var entries:Array=[]
 	var middle:Vector3=launcher.MUZZLE.lerp(rocks.transfer_position(),.10)-player_position
+	# Plus l'envoi compte d'astres, plus chacun arrive petit : tous restent lisibles.
+	rocks.company.clear()
+	rocks.shown_angle=rocks.SHOWN_ANGLE*clampf(sqrt(4./plan.size()),.62,1.)
 	for i in plan.size():
 		# Les premiers objets d'un envoi arrivent devant le joueur ; les autres
 		# se répartissent tout autour de l'Arche.
 		rocks.gaze=Vector3(middle.x,0.,middle.z).normalized() if i<IN_SIGHT else Vector3.ZERO
-		entries.append(rocks.launch(kind,true,plan[i],delay+i*interval))
+		var entry:=rocks.launch(kind,true,plan[i],delay+i*interval)
+		entries.append(entry)
+		rocks.company.append([entry.direction,rocks.shown_reach(kind,entry.angular_radius)])
 	rocks.gaze=Vector3.ZERO
+	rocks.company.clear()
+	rocks.shown_angle=rocks.SHOWN_ANGLE
 	salvo=entries
 	launcher.fire_salvo(entries,sound_enabled)
 	return entries[0]
@@ -511,6 +529,7 @@ func update_fabrication(kind:int,remaining:float,total:float,dt:float):
 	if assembly.kind!=kind:
 		assembly.begin(kind,rocks.create_model(kind,true,false,rocks.launch_counts.get(kind,0)),rocks)
 	assembly.step(dt,remaining,total)
+	if assembly.clock>.5 and Engine.get_process_frames()%8==0: rocks.prepare_shape(kind)
 	if observing: cabin_layer(assembly)
 
 func update_camera():
@@ -543,6 +562,7 @@ func slide(next:Vector3)->Vector3:
 	var best:=player_position
 	var choices:=[Vector3(next.x,0,clampf(next.z,-.89,.89)),Vector3(player_position.x,0,next.z)]
 	for center in [POLE_HOME,POLE_INDUSTRY]: choices.append(center+(next-center).limit_length(WALK_RADIUS-.001))
+	choices.append(BUZZER+(next-BUZZER).normalized()*(BUZZER_RADIUS+.001))
 	for point in choices:
 		if can_stand(point) and point.distance_to(next)<best.distance_to(next): best=point
 	return best
@@ -609,11 +629,17 @@ func walk_to(destination:Vector3,look:Vector3):
 	var gaze_on:=look-destination
 	aim(rad_to_deg(atan2(gaze_on.x,-gaze_on.z)),clampf(rad_to_deg(atan2(gaze_on.y,Vector2(gaze_on.x,gaze_on.z).length())),-32.,24.))
 
+# Là où l'on s'arrête pour tirer le levier du pôle.
+func lever_stop(west:bool)->Vector3:
+	var center:=POLE_HOME if west else POLE_INDUSTRY
+	return center+(lever_spot(west)-center).normalized()*.75
+
+func at_lever()->bool:
+	return transit.is_empty() and not seated and player_position.distance_to(lever_stop(player_position.x<0.))<.35
+
 func go_to_lever():
 	var west:=player_position.x<0.
-	var spot:=lever_spot(west)
-	var center:=POLE_HOME if west else POLE_INDUSTRY
-	walk_to(center+(spot-center).normalized()*.75,spot+Vector3(0,-.50,0))
+	walk_to(lever_stop(west),lever_spot(west)+Vector3(0,-.50,0))
 
 func face_breach(point:Vector3):
 	var center:=POLE_HOME if point.x<0. else POLE_INDUSTRY
@@ -685,7 +711,12 @@ func advance_body(dt:float):
 		airborne=false
 		landing=.045
 
+const BUZZER:=Vector3(0.,0.,-.85) # Pied du Big Bang : on le contourne.
+const BUZZER_RADIUS:=.56
+
 func can_stand(point:Vector3)->bool:
+	# S'il apparaît sur le joueur, celui-ci peut toujours s'en éloigner.
+	if machines.has(3) and machines[3].base.visible and point.distance_to(BUZZER)<minf(BUZZER_RADIUS,player_position.distance_to(BUZZER)): return false
 	if point.distance_to(POLE_HOME)<=WALK_RADIUS: return true
 	if industry_open and point.distance_to(POLE_INDUSTRY)<=WALK_RADIUS: return true
 	return absf(point.z)<=.89 and point.x>=-POLE_OFFSET and point.x<=(POLE_OFFSET if industry_open else .34)
@@ -695,6 +726,7 @@ func limit_position(point:Vector3)->Vector3:
 
 func travel_to(id:int):
 	if not machines.has(id) or not machines[id].base.visible: return
+	loupe=1.
 	var center:=station_pole(id)
 	var destination:Vector3=center
 	if id!=3:
@@ -710,26 +742,41 @@ func travel_to(id:int):
 	travel_station=id
 	face_station(id)
 
+func clear_path(from:Vector3,to:Vector3)->bool:
+	var steps:=ceili(from.distance_to(to)/.15)
+	for i in range(1,steps+1): if not can_stand(from.lerp(to,float(i)/steps)): return false
+	return true
+
 func advance_transit(dt:float):
-	if transit.is_empty() or observing: return
+	if transit.is_empty() or observing:
+		stride=0.
+		return
+	# On coupe les angles dès que la voie est libre, on part et on s'arrête en douceur.
+	if transit.size()>1 and clear_path(player_position,transit[1]): transit.pop_front()
 	var goal:Vector3=transit[0]
-	player_position=player_position.move_toward(goal,5.5*dt)
+	var left:=player_position.distance_to(goal)
+	for i in transit.size()-1: left+=transit[i].distance_to(transit[i+1])
+	stride=minf(move_toward(stride,5.5,dt*18.),maxf(.7,left*6.))
+	player_position=player_position.move_toward(goal,stride*dt)
 	if player_position.distance_to(goal)<.03:
 		transit.pop_front()
 		if transit.is_empty() and travel_station>=0: face_station(travel_station)
 func turn(dx:float,dy:float):
 	target = null
 	yaw = wrapf(yaw+dx,-180.,180.)
-	pitch = clampf(pitch+dy,-89.,89.) if observing else clampf(pitch+dy,-35.,31.)
+	pitch = clampf(pitch+dy,-89.,89.) if observing else clampf(pitch+dy,-64.,58.)
 	update_camera()
 
+var cabin_look:=Vector2(0.,-7.) # Où regardait le joueur avant de prendre le télescope.
 func set_observation(active:bool):
+	if active and not observing: cabin_look=Vector2(yaw,pitch)
 	observing=active
 	camera.cull_mask=1 if active else 3
 	observation_zoom=1.
 	target=null
-	yaw=0.
-	pitch=0. if active else -7.
+	# Le télescope s'ouvre sur ce qu'on regardait ; au retour, on retrouve sa place.
+	yaw=cabin_look.x
+	pitch=clampf(cabin_look.y,-10.,50.) if active else cabin_look.y
 	update_camera()
 
 func focus_observation(direction:Vector3):
@@ -737,6 +784,10 @@ func focus_observation(direction:Vector3):
 	yaw=rad_to_deg(atan2(direction.x,-direction.z))
 	pitch=rad_to_deg(asin(direction.y))
 	update_camera()
+
+## Plisser les yeux : la molette rapproche un peu ce qu'on regarde par la vitre.
+func magnify(steps:float):
+	loupe=clampf(loupe*pow(1.16,steps),1.,3.4)
 
 func zoom_observation(multiplier:float):
 	observation_zoom=clampf(observation_zoom*multiplier,1.,64.)
@@ -772,6 +823,10 @@ func through_glass(direction:Vector3)->bool:
 	var at:=from+flat*travel
 	# Côté corridor, la collerette remplace les vitres.
 	return at.x*signf(center.x)>0. or absf(at.y)>1.62
+
+# Place offerte à un envoi : derrière une vitre, ou par les hublots du corridor.
+func clear_view(direction:Vector3)->bool:
+	return through_glass(direction) or Vector2(absf(camera.position.x)-POLE_OFFSET,camera.position.z).length()>2.9
 
 func face_station(id:int):
 	aim(station_heading(id))
@@ -842,6 +897,7 @@ func rebirth():
 	rocks.clear_all()
 	burst = 1.
 	if seated: stand_up()
+	transit.clear()
 	player_position=POLE_HOME
 	face_station(-1)
 
@@ -861,8 +917,8 @@ func _process(dt):
 	var fabrication_in_view := assembly.kind>=0 and absf(wrapf(yaw-station_heading(5),-180.,180.))<20.
 	var field_of_view := 51.5 if fabrication_in_view else 66.
 	if pace>WALK_SPEED+.1 and not fabrication_in_view: field_of_view=66.+5.*(pace-WALK_SPEED)/(SPRINT_SPEED-WALK_SPEED)
-	if observing: field_of_view=rad_to_deg(2.*atan(tan(deg_to_rad(33.))/observation_zoom))
-	camera.fov=lerpf(camera.fov,field_of_view,1.-exp(-dt*5.))
+	if loupe>1.: field_of_view=rad_to_deg(2.*atan(tan(deg_to_rad(field_of_view*.5))/loupe))
+	if not observing: camera.fov=lerpf(camera.fov,field_of_view,1.-exp(-dt*(5. if loupe<=1. else 9.)))
 	if target!=null:
 		var diff := wrapf(float(target)-yaw,-180.,180.)
 		var factor := 1.-exp(-dt*9.)

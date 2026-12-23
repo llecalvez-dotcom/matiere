@@ -4,7 +4,11 @@
 
 - Deux préréglages d'export : `macOS` (universel, signature locale) et `Windows` (x86_64, fichier unique).
 - Crédits et licences consultables dans le jeu.
-- Réglages : volume, plein écran, graphismes, éclairs adoucis.
+- Réglages : volume, plein écran, trois niveaux de graphismes, éclairs adoucis. Le jeu s'allège seul si l'image est saccadée.
+- Écrans 16:9, 16:10 et 21:9 : la scène occupe toute la largeur.
+- Avertissement sur les éclairs dès le menu.
+- Textes scientifiques relus : [sources.md](sources.md).
+- Textes de la page, captures et visuels : [steam-page.md](steam-page.md).
 - Copie de secours de la sauvegarde, reprise automatiquement si le fichier est illisible.
 
 ## À faire par le créateur
@@ -13,14 +17,19 @@
 2. **Signature Apple** : compte Apple Developer, certificat « Developer ID Application », puis notarisation. Sans elle, macOS avertit le joueur au lancement.
 3. **Signature Windows** : facultative sur Steam, utile hors Steam.
 4. **Astronaute du menu** : confirmer l'origine de `game/astronaut.png` ou le remplacer (voir `credits.md`).
-5. **Page du magasin** : textes, captures, bande-annonce, classification par âge et avertissement sur les éclairs lumineux.
+5. **Page du magasin** : relire [les textes proposés](steam-page.md), choisir cinq captures ou plus, monter une bande-annonce, remplir le questionnaire de contenu.
+6. **Déclaration IA** : le [questionnaire de contenu](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) demande de déclarer les contenus créés avec une IA.
+7. **« Vitesse de test ×30 »** : ce réglage est visible par les joueurs. Le retirer de la version vendue.
+
+## Calendrier
+
+D'après la documentation Steamworks : [frais de 100 $ par jeu](https://partner.steamgames.com/steamdirect/), [page « Prochainement » visible au moins deux semaines](https://partner.steamgames.com/doc/store/coming_soon) avant la sortie, [examen de 3 à 5 jours ouvrés](https://partner.steamgames.com/doc/store/releasing). Un délai s'ajoute entre le paiement et la sortie : 21 ou 30 jours selon les versions de la documentation, à vérifier dans Steamworks.
 
 ## À vérifier avant la sortie
 
 - Installer et jouer sur un vrai PC Windows, dont un modèle modeste, et sur un Mac Intel.
 - Une partie complète jouée par une personne : `tests/pacing_full.gd` n'est qu'une simulation.
-- Relire les quantités et les textes scientifiques avec une source pour chacun.
-- Steam Cloud : synchroniser `arche-19.json` dans le dossier `Matiere-Arche-05` du joueur.
+- Steam Cloud ([Auto-Cloud](https://partner.steamgames.com/doc/features/cloud)) : racine `WinAppDataRoaming`, dossier `Matiere-Arche-05`, fichier `arche-19.json` ; pour macOS, remplacer la racine par `MacAppSupport` avec le même dossier. À essayer sur deux ordinateurs.
 
 ## Exporter
 

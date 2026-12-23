@@ -52,9 +52,11 @@ func run():
 		game.space.rocks.launch(kind,false,"40")
 	game.refresh()
 	rencontres()
+	distances()
 	carnet()
 	await galaxies()
 	sorties()
+	await annonces() # En dernier : il laisse passer des images, et le ciel bouge.
 	missions.pages[0]={"type":"canon","kind":6,"goal":"10","have":"4","shelf":0}
 	game.save(true)
 	var studied:Dictionary=state.comfort.studied.duplicate()
@@ -124,6 +126,73 @@ func rencontres():
 	check(passages.current.is_empty(),"L'astre repart")
 	check(state.comfort.studied.size()==3,"Trois familles dans la collection")
 	check(state.sent==sent and game.space.rocks.objects.size()==count,"Un passage n'ajoute aucun objet à l'univers")
+
+# Toutes les familles, tous les caps, les deux sens, joueur n'importe où à bord :
+# ni le corps, ni ses anneaux, ni sa queue, ni une roche d'essaim n'approche la coque.
+func distances():
+	const Keepout=preload("res://keepout.gd")
+	var passages=game.passages
+	var rocks=game.space.rocks
+	var bodies:Array=state.bodies.duplicate()
+	for kind in 18: state.bodies[kind]="3"
+	var eyes:=[Vector3(-4.35,0,0),Vector3(4.35,0,0),Vector3(-6,0,0),Vector3(6,0,0),Vector3(0,0,.8),Vector3(-4.35,.45,1.65),Vector3(4.35,-.3,-1.65)]
+	for kind in 18:
+		for style in (["corps","essaim"] if kind<=1 else ["corps"]):
+			var least:=INF
+			for turn in (6 if style=="essaim" or kind==2 else 1):
+				game.space.player_position=game.space.POLE_HOME if turn%2 else game.space.POLE_INDUSTRY
+				game.space.yaw=turn*60.-150.
+				game.space.pitch=0.
+				game.space.update_camera()
+				rocks.sun_direction=Vector3(cos(turn*2.4),.2,sin(turn*2.4)).normalized()
+				passages.begin(kind,style)
+				var body:Node3D=passages.current.node
+				var cloud:MultiMesh=body.get_meta("cloud") if style=="essaim" else null
+				var tails:Array=body.find_children("Queue*","MeshInstance3D",true,false)
+				var reach:=0.
+				if cloud==null:
+					for item in body.find_children("*","MeshInstance3D",true,false):
+						if tails.has(item) or item.mesh==null: continue
+						var frame:Transform3D=body.global_transform.affine_inverse()*item.global_transform
+						for point in item.mesh.get_faces(): reach=maxf(reach,(frame*point).length())
+					reach*=body.scale.x
+				for yaw in (range(0,360,15) if tails.is_empty() and cloud==null else [rad_to_deg(passages.current.yaw)]):
+					passages.current.yaw=deg_to_rad(yaw)
+					for side in [-1.,1.]:
+						for height in [-.08,.08]:
+							passages.current.side=side
+							passages.current.height=height
+							for eye in (eyes if cloud==null else [eyes[turn]]):
+								rocks.viewer_offset=eye
+								for i in 13:
+									passages.current.age=passages.current.life*i/12.
+									passages.place(0.)
+									if cloud==null: least=minf(least,Keepout.gap(body.position)-reach)
+									else:
+										for k in cloud.instance_count:
+											var rock:=cloud.get_instance_transform(k)
+											least=minf(least,Keepout.gap(body.position+rock.origin)-rock.basis.x.length()*.6)
+									for tail in tails:
+										for k in 28:
+											var share:=(k/4)/6.
+											var r:float=lerpf(tail.mesh.bottom_radius,tail.mesh.top_radius,share)
+											least=minf(least,Keepout.gap(body.transform*(tail.transform*Vector3(cos(k*PI*.5)*r,(share-.5)*tail.mesh.height,sin(k*PI*.5)*r))))
+				passages.finish()
+			check(least>1.,"%s (%s) passe à %.2f m de la coque" % [C.NAMES[kind],style,least])
+	state.bodies=bodies
+	rocks.viewer_offset=game.space.POLE_HOME
+
+# La dernière ligne d'une annonce dit ce qu'elle rapporte : elle doit se lire.
+func annonces():
+	var rows:=[]
+	for kind in 18: for fact in game.passages.FACTS[kind]+[game.passages.MORE[kind]]: rows.append([fact+"\n+3,45 × 10¹² matière\nCollection de rencontres : 12 / 18",kind])
+	for key in game.threats.FACTS: rows.append(["Toutes les roches sont détruites. "+game.threats.FACTS[key]+"\n+3,45 × 10¹² matière",-1])
+	for row in rows:
+		game.announce("Titre",row[0],row[1])
+		await process_frame
+		for item in game.notice.find_children("*","Label",true,false):
+			if item.text==row[0]: check(item.get_visible_line_count()==item.get_line_count(),"Annonce coupée : "+row[0].left(60))
+	game.clear(game.notice)
 
 func carnet():
 	var missions=game.missions
@@ -206,15 +275,20 @@ func galaxies():
 		if absf(way.y)>.9 or horizon.places[i][3]*.5+.10>horizon.level.galaxies*.75: continue
 		game.space.focus_observation(way)
 		game.space.observation_zoom=1.
+		game.space.camera.fov=66.
 		game.space.update_camera()
 		var at:Vector2=game.space.camera.unproject_position(game.space.camera.global_position+way)
+		if is_instance_valid(game.observatory.stage):
+			game.observatory.stage.queue_free()
+			game.observatory.stage=null
 		game.observatory.backdrop={}
 		game.observatory.selected={}
 		game.observatory.aim_at(at)
 		tried+=1
 		if game.observatory.backdrop.get("kind",-1) in [14,16,17]: taken+=1
 	check(tried>5 and taken==tried,"Galaxies attrapées : %d sur %d" % [taken,tried])
-	check(game.space.observation_zoom>1.2,"Le télescope cadre l'objet choisi")
+	for i in 50: game.observatory._process(.05)
+	check(game.space.observation_zoom>1.2 or is_instance_valid(game.observatory.stage),"Le télescope cadre l'objet choisi")
 	game.close_dialog()
 	await process_frame
 

@@ -139,6 +139,13 @@ func delay(seconds:float)->String:
 func wait_for(cost:float)->float:
 	return maxf(0.,cost-game.state.stock)/maxf(.001,game.state.rate()*game.state.speed())
 
+# Attente annoncée après un prix. Sans collecteur, elle ne dépend que des clics.
+func eta(cost:float)->String:
+	return "   ·   "+delay(wait_for(cost)) if game.state.rate()>0. else ""
+
+func points(count:int)->String:
+	return "+%d point%s" % [count,"s" if count>1 else ""]
+
 # [texte, jauge (-1 : aucune), attention requise]
 func status_of(id:int)->Array:
 	var s=game.state
@@ -159,7 +166,7 @@ func status_of(id:int)->Array:
 			if s.known_click_rank>s.click_rank: return ["Amplificateur",-1.,true]
 			if s.known_collector<=s.level: return ["Plan requis",-1.,false]
 			var cost:float=s.collector_build_price()
-			return ["À construire" if s.stock>=cost else delay(wait_for(cost)),s.stock/cost,s.stock>=cost]
+			return ["À construire" if s.stock>=cost else (delay(wait_for(cost)) if s.rate()>0. else game.number(cost)+" matière"),s.stock/cost,s.stock>=cost]
 		5:
 			if s.construction>=0:
 				if s.remaining<=0.: return ["À lancer",1.,true]
@@ -174,9 +181,9 @@ func status_of(id:int)->Array:
 			if not s.built.has("automates"): return ["À construire",-1.,true]
 			return ["%d actif%s" % [running,"s" if running>1 else ""],-1.,false]
 		_:
-			if s.finished(): return ["Terminé",-1.,false]
+			if s.finished() or s.bangs>=8: return ["Terminé",-1.,false]
 			var gain:int=s.gain()
-			return ["+%d points" % gain if gain>0 else "En attente",clampf(float(s.cycle_value)/maxf(1.,float(s.next_point())),0.,1.),s.can_reset()]
+			return [points(gain) if gain>0 else "En attente",clampf(float(s.cycle_value)/maxf(1.,float(s.next_point())),0.,1.),s.can_reset()]
 
 # ---- Tiroirs ----
 
@@ -240,7 +247,7 @@ func matter_drawer(center:float):
 	frame(430,280,center,"atom","Matière")
 	var s=game.state
 	if not s.solved.has(0):
-		paragraph(drawer,"Crée d’abord un atome d’hydrogène neutre. Toute la matière de l’Arche en découle.",20,84,390,70,16)
+		paragraph(drawer,"Crée d’abord un atome d’hydrogène neutre. Toute la matière de l’Arche en découle.",24,84,382,70,16)
 		action(drawer,"Créer le premier atome",14,160,402,52,func(): close(); game.open_puzzle(0),true)
 	else:
 		var gather:=action(drawer,"",14,78,402,66,game.harvest_click,true,20)
@@ -255,11 +262,12 @@ func matter_drawer(center:float):
 
 func collector_drawer(center:float):
 	var s=game.state
-	frame(450,342,center,"collector","Collecteur","Niveau %d sur %d" % [s.level,C.MODULE.size()])
-	var title:=label(drawer,"",20,74,410,26,17,WHITE,true)
+	var full:bool=s.level>=C.MODULE.size()
+	frame(450,288 if full else 342,center,"collector","Collecteur","Niveau %d sur %d" % [s.level,C.MODULE.size()])
+	var title:=label(drawer,"",24,74,402,26,17,WHITE,true)
 	title.clip_text=true
-	var line:=gauge(drawer,20,108,410,4.)
-	var note:=label(drawer,"",20,120,410,24,15,MUTED)
+	var line:=gauge(drawer,24,108,402,4.)
+	var note:=label(drawer,"",24,120,402,24,15,MUTED)
 	live.append(func():
 		if s.level>=C.MODULE.size():
 			title.text="Tous les niveaux sont construits"
@@ -271,13 +279,13 @@ func collector_drawer(center:float):
 		line.set_value(s.stock/cost,SAGE)
 		if s.known_collector<=s.level: note.text="Le plan reste à étudier au laboratoire"
 		elif s.stock>=cost: note.text="Assez de matière : va le construire"
-		else: note.text="%s / %s   ·   prêt dans %s" % [game.number(s.stock),game.number(cost),delay(wait_for(cost))])
+		else: note.text="%s / %s%s" % [game.number(s.stock),game.number(cost),eta(cost)])
 	var purge:=action(drawer,"",14,156,422,60,game.purge_filter,true,18)
 	icon(purge,"filter",18,16,INK)
 	live.append(func():
 		purge.disabled=s.level==0 or s.purge_wait>0.
 		purge.text="Collecteur à construire" if s.level==0 else ("Filtre propre   ·   %d s" % ceili(s.purge_wait) if s.purge_wait>0. else "Vider le filtre   +"+game.number(s.rate()*s.purge_seconds())))
-	toggle_row(228,"M’avertir quand il est finançable","collector")
+	if not full: toggle_row(228,"M’avertir quand je peux construire","collector")
 	on_site("Construire" if s.level<C.MODULE.size() else "Admirer la colonne pleine")
 
 func lab_drawer(center:float):
@@ -289,10 +297,10 @@ func lab_drawer(center:float):
 	frame(500,206+maxi(1,rows)*62+busy*44,center,"lab","Laboratoire")
 	for i in busy:
 		var key:String=s.studies[i].key
-		var name_label:=label(drawer,game.study_title(key),20,72+i*44,330,24,15,WHITE,true)
-		name_label.clip_text=true
-		var left_label:=label(drawer,"",350,72+i*44,130,24,14,SAGE,true,2)
-		var line:=gauge(drawer,20,99+i*44,460,5.)
+		var name_label:=label(drawer,"",24,72+i*44,330,24,15,WHITE,true)
+		fit_line(name_label,game.study_title(key),330.,15)
+		var left_label:=label(drawer,"",346,72+i*44,130,24,14,SAGE,true,2)
+		var line:=gauge(drawer,24,99+i*44,452,5.)
 		live.append(func():
 			if not s.studying(key):
 				if opened==6: reopen.call_deferred()
@@ -302,18 +310,18 @@ func lab_drawer(center:float):
 					left_label.text=delay(item.remaining/s.speed())
 					line.set_value(1.-item.remaining/maxf(.001,item.total),SAGE))
 	if rows==0:
-		paragraph(drawer,"Aucune autre feuille pour l’instant. Lance de nouveaux objets pour en découvrir.",20,84+busy*44,460,52,16)
+		paragraph(drawer,"Tu as tout étudié." if game.studied_all() else "Aucune autre feuille pour l’instant. Lance de nouveaux objets pour en découvrir.",24,80+busy*44,452,52,16)
 	for i in rows:
 		var item:Array=options[i]
 		var chosen:bool=s.comfort.get("goal","")==item[0]
 		var row:=tile(drawer,14,74+busy*44+i*62,472,56,func(): game.follow("" if chosen else item[0]); reopen(),chosen,22)
 		icon(row,"pin",12,13,SAGE if chosen else MUTED,1.)
-		var name_label:=label(row,item[1],50,5,300,26,15,WHITE,true)
-		name_label.clip_text=true
+		var name_label:=label(row,"",50,5,300,26,15,WHITE,true)
+		fit_line(name_label,item[1],300.,15)
 		var cost:float=s.laboratory_cost(item[2])
 		var note:=label(row,"",50,29,300,20,13,MUTED)
 		live.append(func():
-			note.text="Finançable dès maintenant" if s.stock>=cost else "%s matière   ·   %s" % [game.number(ceil(cost)),delay(wait_for(cost))]
+			note.text="Prête à étudier" if s.stock>=cost else "%s matière%s" % [game.number(ceil(cost)),eta(cost)]
 			note.add_theme_color_override("font_color",SAGE if s.stock>=cost else MUTED))
 		label(row,"Suivie" if chosen else "Suivre",366,0,90,56,14,SAGE if chosen else WHITE,true,2)
 	var y:=80.+busy*44.+maxi(1,rows)*62.
@@ -324,10 +332,9 @@ func lab_drawer(center:float):
 
 func foundry_drawer(center:float):
 	var s=game.state
-	frame(500,352,center,"foundry","Fonderie","Petits corps, petits lots")
-	if not s.built.has("foundry"):
-		paragraph(drawer,"La fonderie attend d’être construite à son emplacement.",20,96,460,60,16)
-	elif s.construction>=0:
+	if not s.built.has("foundry"): return site(center,5,20.)
+	frame(500,310 if s.construction>=0 else 352,center,"foundry","Fonderie","Petits corps, petits lots" if s.construction<0 else "")
+	if s.construction>=0:
 		var kind:int=s.construction
 		var round:=medallion(drawer,kind,22,84,136)
 		label(drawer,counted(s.batch,kind),180,86,300,32,21,WHITE,true)
@@ -343,7 +350,6 @@ func foundry_drawer(center:float):
 			note.text="Assemblage terminé" if s.remaining<=0. else "%d %%   ·   encore %s" % [floori(done*100.),delay(s.remaining)]
 			button.disabled=s.remaining>0. or not small
 			button.text="Lancer" if small else "À lancer sur place")
-		label(drawer,"Les petites commandes se lancent d’ici, les autres à la Fonderie." ,20,240,466,24,14,MUTED)
 	else:
 		for i in int(s.POCKET_KINDS):
 			var kind:int=i
@@ -354,7 +360,7 @@ func foundry_drawer(center:float):
 			var name_label:=paragraph(card,C.NAMES[i],4,82,105,36,13,WHITE if known else MUTED)
 			name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-			var note:=label(card,"",3,119,107,20,12,MUTED,false,1)
+			var note:=label(card,"",3,119,107,20,13,MUTED,false,1)
 			var pair:Array=[]
 			var lots:Array=s.pocket_lots()
 			var wide:=(103.-3.*lots.size())/lots.size()
@@ -366,8 +372,14 @@ func foundry_drawer(center:float):
 				for part in pair: part[0].disabled=not s.pocket_can(kind,part[1])
 				note.text=game.number(C.COST[kind]) if known else "Plan requis"
 				if known and not s.category_unlocked(kind): note.text="Prérequis"
-				if s.missing(kind)=="0": note.text="Complet")
-	on_site("Le reste, et les grands lots")
+				if s.missing(kind)=="0": note.text="Terminé"
+				elif s.lot_request(kind,1)=="0": note.text="Réservé")
+	on_site("Assister à l’assemblage" if s.construction>=0 else "Le reste, et les grands lots")
+
+# Machine étudiée mais pas encore bâtie : son prix, et le chemin.
+func site(center:float,id:int,cost:float):
+	frame(430,142,center,GLYPHS[id],TITLES[id])
+	on_site("Construire pour %s matière" % game.number(cost))
 
 func craft_small(kind:int,size:int):
 	if not game.craft_from_bar(kind,size): return
@@ -381,6 +393,7 @@ func launch_small():
 
 func automates_drawer(center:float):
 	var s=game.state
+	if not s.built.has("automates"): return site(center,2,150.)
 	var installed:Array=range(s.factory_ranks.size()).filter(func(i): return s.factory_ranks[i]>0)
 	var rows:=maxi(1,ceili(installed.size()/6.))
 	var running:=0
@@ -388,17 +401,20 @@ func automates_drawer(center:float):
 		if s.factory_enabled[i]: running+=1
 	frame(500,204.+rows*78.,center,"automates","Automates")
 	if installed.is_empty():
-		paragraph(drawer,"Aucun automate installé. Le premier demande un plan du laboratoire et quelques lancements manuels.",20,82,460,60,16)
+		paragraph(drawer,"Aucun automate installé. Le premier demande un plan du laboratoire et quelques lancements manuels.",24,82,452,60,16)
 	for k in installed.size():
 		var i:int=installed[k]
 		var btn:=tile(drawer,14+(k%6)*79,74+floori(k/6.)*78,74,72,func(): game.toggle_factory(i); reopen(),false,22)
-		btn.tooltip_text="%s   ·   niveau %d" % [C.NAMES[i],s.factory_ranks[i]]
+		var over:bool=s.missing(i)=="0"
+		btn.disabled=over
+		btn.tooltip_text="%s   ·   %s" % [C.NAMES[i],"terminé" if over else "niveau %d" % s.factory_ranks[i]]
 		var round:=medallion(btn,i,9,8,56)
 		live.append(func():
 			var order:Dictionary=s.factory_orders[i]
 			var on:bool=s.factory_enabled[i]
-			set_medallion(round,on,1.-float(order.remaining)/maxf(.001,float(order.total)) if on and not order.is_empty() else 0.,SAGE,SAGE if on else Color(1,1,1,.12)))
-		if not s.factory_enabled[i]: icon(btn,"pause",23,21,WHITE,1.)
+			set_medallion(round,on or over,1.-float(order.remaining)/maxf(.001,float(order.total)) if on and not order.is_empty() else 0.,SAGE,SAGE if on else Color(1,1,1,.12)))
+		if over: icon(btn,"check",44,42,SAGE,.8)
+		elif not s.factory_enabled[i]: icon(btn,"pause",23,21,WHITE,1.)
 	var y:=80.+rows*78.
 	var all:=action(drawer,"Tout arrêter" if running>0 else "Tout relancer",14,y,196,44,func(): game.toggle_all_factories(running==0); reopen(),false,15)
 	all.disabled=installed.is_empty()
@@ -408,21 +424,25 @@ func automates_drawer(center:float):
 
 func bang_drawer(center:float):
 	var s=game.state
+	if s.bangs>=8 or s.finished():
+		frame(430,142,center,"bang","Big Bang")
+		on_site("Huit renaissances : c’est le maximum" if s.bangs>=8 else "Ton univers est complet")
+		return
 	frame(450,314,center,"bang","Big Bang")
-	var points:=fact(14,76,206,"Gain si déclenché")
+	var gained:=fact(14,76,206,"Gain si déclenché")
 	var power:=fact(230,76,206,"Production de base")
-	var line:=gauge(drawer,20,150,410,4.)
-	var note:=label(drawer,"",20,164,410,24,14,MUTED)
+	var line:=gauge(drawer,24,150,402,4.)
+	var note:=label(drawer,"",24,164,402,24,14,MUTED)
 	live.append(func():
-		points.text="+%d points" % s.gain()
-		power.text="× %s   →   × %s" % [game.number(s.multiplier()),game.number(s.multiplier()*3.)]
+		gained.text=points(s.gain())
+		power.text="× "+game.number(s.multiplier())+("   →   × "+game.number(s.multiplier()*3.) if s.bangs<8 else "")
 		line.set_value(float(s.cycle_value)/maxf(1.,float(s.next_point())))
-		note.text="Prochain point : %s / %s de valeur" % [C.compact(s.cycle_value),C.compact(s.next_point())])
+		note.text="Prochain point : %s / %s de valeur" % [C.compact(s.cycle_value),C.compact(s.next_point())] if s.bangs<8 else "Huit renaissances : c’est le maximum")
 	toggle_row(200,"M’avertir à chaque nouveau point","bang")
 	on_site("Déclencher")
 
 func finder_drawer():
 	var s=game.state
-	frame(852,362,720.,"search","Chercher dans ton univers")
+	frame(852,362,720.,"search","Chercher dans ton univers","Il est encore vide" if s.cycle_count=="0" else "")
 	family_grid(drawer,14,78,9,92,136,56,s.bodies,game.signs.family,func(kind): game.find_family(kind))
 	if game.signs.family>=0: action(drawer,"Tout réafficher",672,16,164,42,func(): game.stop_finding(); reopen(),false,15)

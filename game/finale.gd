@@ -51,7 +51,7 @@ func build(owner_game):
 	music=AudioStreamPlayer.new()
 	music.stream=MUSIC
 	music.volume_db=-5.
-	add_child(music)
+	game.add_child(music)
 	for i in CHAPTERS.size():
 		var stage:=Node3D.new()
 		view.add_child(stage)
@@ -81,6 +81,7 @@ func stagehand(owner_game):
 	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	picture.mouse_filter=MOUSE_FILTER_IGNORE
 	put(self,picture,0,0,1440,880)
+	Frame.cover(picture)
 	fit()
 	get_window().size_changed.connect(fit)
 	veil=shade(Color("020306"))
@@ -100,6 +101,7 @@ func stagehand(owner_game):
 	floor_shade.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	floor_shade.mouse_filter=MOUSE_FILTER_IGNORE
 	put(caption_box,floor_shade,0,-60,1440,300)
+	Frame.cover(floor_shade)
 	heading=label(caption_box,"",120,20,1200,56,40,WHITE,true,1)
 	body=label(caption_box,"",120,78,1200,30,19,Color("d8dfd9"),false,1)
 	figure=label(caption_box,"",120,114,1200,32,20,SAND,true,1)
@@ -108,10 +110,14 @@ func shade(color:Color)->ColorRect:
 	var sheet:=ColorRect.new()
 	sheet.color=color
 	sheet.mouse_filter=MOUSE_FILTER_IGNORE
-	return put(self,sheet,0,0,1440,880)
+	put(self,sheet,0,0,1440,880)
+	return Frame.cover(sheet)
 
 func fit():
+	# La partie de la fenêtre réellement occupée par l'image.
+	var shown:=get_viewport().get_visible_rect().size
 	var window:=Vector2(get_window().size)
+	window=shown*minf(window.x/shown.x,window.y/shown.y)
 	var ratio:=minf(1.,1920./maxf(1.,window.x))
 	view.size=Vector2i((window*ratio).max(Vector2(320,196)))
 
@@ -336,8 +342,22 @@ func open(index:int):
 		dots[i].add_theme_stylebox_override("panel",box(SAGE if i==index else Color(1,1,1,.5 if i<index else .2),CLEAR,2))
 	if game.state.sound:
 		var at:=starts(index)
-		if not music.playing or absf(music.get_playback_position()-at)>.6: music.play(at)
+		if not music.playing or absf(music.get_playback_position()-at)>.6:
+			music.play(at)
+			ease_music(-5.)
 	play(0.)
+
+# Un saut au milieu de la musique claquerait : elle revient en un sixième de seconde.
+func ease_music(level:float):
+	music.volume_db=-40.
+	create_tween().tween_property(music,"volume_db",level,.16)
+
+# La musique appartient au jeu, pas au film : elle s'éteint en douceur après lui.
+func _exit_tree():
+	if not is_instance_valid(music) or not game.is_inside_tree(): return
+	var fade:Tween=game.create_tween()
+	fade.tween_property(music,"volume_db",-50.,1.2 if music.playing else .01)
+	fade.tween_callback(music.queue_free)
 
 func next():
 	if finished: return

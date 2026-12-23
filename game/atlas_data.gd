@@ -14,15 +14,15 @@ const BODY_TEXT = [
 	"Une géante gazeuse est une planète massive composée surtout de gaz légers. Jupiter et Saturne possèdent principalement de l’hydrogène et de l’hélium. Les différences de température et les vents dessinent leurs bandes atmosphériques.",
 	"Une naine rouge est une étoile de faible masse dont la surface est relativement froide. Elle fusionne lentement l’hydrogène dans son intérieur, ce qui lui permet de rester stable beaucoup plus longtemps que le Soleil.",
 	"Une étoile orangée de la séquence principale appartient généralement au type spectral K. Moins chaude que le Soleil, elle transforme également l’hydrogène en hélium pendant la majeure partie de sa vie.",
-	"Une étoile solaire est une étoile comparable au Soleil, de type spectral G. La fusion de l’hydrogène dans son cœur fournit l’énergie qui se propage jusqu’à sa surface sous forme de rayonnement.",
-	"Une étoile massive possède plusieurs fois la masse du Soleil. Sa pression et sa température internes permettent des réactions de fusion rapides. Selon sa masse et son évolution, elle peut finir en supernova ou s’effondrer.",
-	"Une naine blanche est le noyau très dense laissé par une étoile ayant épuisé ses principaux combustibles. Sa taille peut être comparable à celle de la Terre, malgré une masse proche de celle du Soleil.",
+	"Une étoile solaire est une étoile comparable au Soleil, de type spectral G. La fusion de l’hydrogène dans son cœur fournit l’énergie. Elle remonte d’abord par rayonnement, puis par de grands mouvements de gaz, jusqu’à la surface.",
+	"Une étoile massive brûle son hydrogène bien plus vite que le Soleil. Au-delà d’environ huit masses solaires, elle finit en supernova ou s’effondre en trou noir. Ces géantes sont rares : le quota du jeu regroupe toutes les étoiles plus lourdes que le Soleil.",
+	"Une naine blanche est le cœur très dense laissé par une étoile qui a épuisé son combustible. Elle a la taille de la Terre, mais souvent un peu plus de la moitié de la masse du Soleil.",
 	"Une étoile à neutrons est le résidu compact de l’effondrement de certaines étoiles massives. Une masse comparable à celle du Soleil peut tenir dans un diamètre d’environ 20 kilomètres. Certaines sont des pulsars.",
 	"Un trou noir est défini par un horizon à l’intérieur duquel aucun signal ne peut rejoindre l’extérieur. Un trou noir stellaire peut naître d’un effondrement gravitationnel. Son disque de gaz peut rayonner fortement.",
-	"Une nébuleuse planétaire est une enveloppe de gaz expulsée par une étoile en fin de vie. Le cœur chaud restant ionise le gaz et le rend lumineux. Malgré son nom, ce phénomène ne produit pas nécessairement des planètes.",
+	"Une nébuleuse planétaire est une enveloppe de gaz expulsée par une étoile en fin de vie. Le cœur chaud restant ionise le gaz et le rend lumineux. Elle n’a aucun rapport avec les planètes : son nom vient de son aspect rond dans les premiers télescopes.",
 	"Un système stellaire contient une ou plusieurs étoiles liées par la gravitation. Des planètes, des satellites ou des disques peuvent orbiter dans un tel système. Notre Soleil appartient à un système planétaire.",
-	"Une galaxie rassemble des étoiles, des nuages de gaz, de la poussière et de la matière noire, associés par la gravitation. Les galaxies adoptent des formes spiralées, elliptiques ou irrégulières.",
-	"Un amas de galaxies contient des centaines ou des milliers de galaxies liées gravitationnellement. Il comporte aussi du gaz très chaud et de la matière noire. Les amas constituent des éléments de la structure cosmique."
+	"Une galaxie rassemble des étoiles, des nuages de gaz, de la poussière et de la matière noire, associés par la gravitation. Les galaxies adoptent des formes spiralées, elliptiques ou irrégulières. Les deux mille milliards du quota viennent d’une estimation de 2016, encore discutée.",
+	"Un amas réunit des centaines ou des milliers de galaxies liées par la gravitation, avec du gaz très chaud et beaucoup de matière noire. Ce sont les plus grandes structures liées de l’univers. Le quota du jeu compte aussi les groupes, plus petits."
 ]
 const MODULE_TEXT = [
 	"La collecte de matière consiste à intercepter des grains ou du gaz afin de les stocker. Les missions de retour d’échantillons utilisent des surfaces de capture ou des systèmes d’aspiration.",
@@ -85,6 +85,14 @@ const PHOTOS = {
 	16:["res://ngc1232.jpg","NGC 1232 · observation du Very Large Telescope","ESO · CC BY 4.0"]
 }
 
+# Chapitres de l'Atlas, dans l'ordre des onglets.
+const CHAPTERS:=["Astres","Noms célèbres","Vies d’étoiles","Physique","Collecteurs"]
+const TYPES:={"OBJET CÉLESTE":0,"HISTOIRE DE L’ASTRONOMIE":1,"ÉVOLUTION STELLAIRE":2,"TECHNOLOGIE":4}
+static var filed:={}
+static func chapter(key:String)->int:
+	if not filed.has(key): filed[key]=TYPES.get(entry(key).type,3)
+	return filed[key]
+
 static func entry(key:String)->Dictionary:
 	if key=="Fusion nucléaire stellaire":
 		return {"title":key,"type":"LOI PHYSIQUE","body":"Dans une étoile de la séquence principale, les réactions nucléaires transforment l’hydrogène en hélium. L’écart de masse est converti en énergie selon E = mc². La fusion exige une température et une densité élevées.","art":"celestial","kind":9,"caption":"Énergie interne d’une étoile","source":"NASA · Stars"}
@@ -95,7 +103,7 @@ static func entry(key:String)->Dictionary:
 	if key=="Lois de Kepler":
 		return {"title":key,"type":"LOI PHYSIQUE","body":"Les orbites liées de deux corps peuvent être elliptiques. Le corps central se trouve à un foyer et la vitesse orbitale varie, avec un maximum au périastre. La période dépend de la taille de l’orbite et de la masse du système.","art":"celestial","kind":2,"caption":"Comète et trajectoire elliptique","source":"NASA · Orbits and Kepler’s Laws"}
 	if key=="Conservation du moment cinétique":
-		return {"title":key,"type":"LOI PHYSIQUE","body":"En l’absence de couple extérieur, le moment cinétique d’un système se conserve. Un objet irrégulier peut tourner ou osciller autour de son axe de rotation. Un effondrement concentre le moment cinétique et peut accélérer cette rotation.","art":"celestial","kind":1,"caption":"Rotation d’un petit corps","source":"NASA · Gravity & Mechanics"}
+		return {"title":key,"type":"LOI PHYSIQUE","body":"En l’absence de couple extérieur, le moment cinétique d’un système se conserve. Un objet irrégulier peut tourner ou osciller autour de son axe de rotation. Quand un corps se contracte, il tourne donc plus vite.","art":"celestial","kind":1,"caption":"Rotation d’un petit corps","source":"NASA · Gravity & Mechanics"}
 	if key=="Loi d’inertie":
 		return {"title":key,"type":"LOI PHYSIQUE","body":"La première loi de Newton décrit le mouvement rectiligne uniforme d’un corps lorsque la résultante des forces est nulle. Dans l’espace, un fragment conserve ainsi sa vitesse en l’absence de perturbation.","art":"celestial","kind":0,"caption":"Débris en mouvement libre","source":"NASA · Gravity & Mechanics"}
 	if key=="Gravitation universelle":
@@ -108,7 +116,7 @@ static func entry(key:String)->Dictionary:
 	for k in range(7,11):
 		for phase in range(1,4):
 			if key==Stellar.discovery(k,phase):
-				return {"title":key,"type":"ÉVOLUTION STELLAIRE","body":Stellar.explanation(k,phase),"art":"celestial","kind":k,"caption":"Séquence accélérée · durée réelle "+Stellar.ACTUAL_LIFETIME[k-7],"source":"NASA · Cycle de vie des étoiles"}
+				return {"title":key,"type":"ÉVOLUTION STELLAIRE","body":Stellar.explanation(k,phase),"art":"celestial","kind":k,"phase":phase,"caption":"Durée de vie réelle : "+Stellar.ACTUAL_LIFETIME[k-7].left(1).to_lower()+Stellar.ACTUAL_LIFETIME[k-7].substr(1),"source":"NASA · Cycle de vie des étoiles"}
 	var kind:=C.NAMES.find(key)
 	if kind>=0:
 		var source:="NASA · Système solaire" if kind<=6 else ("NASA · Étoiles" if kind<=15 else "NASA · Univers")

@@ -14,6 +14,6 @@ func run():
 		for j in 4: await process_frame
 		if DisplayServer.get_name()=="headless": continue
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../cab%d.png"%int(i)))
+		root.get_texture().get_image().save_png(OS.get_temp_dir().path_join("cab%d.png"%int(i)))
 	print("CABINE OK")
 	quit()

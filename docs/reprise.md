@@ -2,7 +2,7 @@
 
 ## Point de référence
 
-Version 0.23.0, branche `refonte-visuelle`, poussée sur GitHub le 22 décembre 2026 (un seul commit pour les 0.21, 0.22 et 0.23). Dépôt GitHub : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `527064c`).
+Version 0.25.0, branche `refonte-visuelle`, poussée sur GitHub le 23 décembre 2026 à la demande du créateur. Dépôt GitHub (public) : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `86a4257`).
 
 La 0.20 a été exportée pour macOS (application universelle, signature locale) et lancée sans erreur dans un dossier utilisateur isolé. L'export Windows est configuré, mais aucun fichier `.exe` n'a été produit : le modèle d'export Windows de Godot 4.5.1 n'est pas installé sur le Mac du créateur.
 
@@ -152,6 +152,52 @@ Demande du créateur, avec une image de référence pour les boutons : rendre le
 
 Vérifié : vingt-huit tests sans affichage ; images de tous les écrans, des deux pôles, du corridor et de chaque machine ; 60 images/s en cabine sur la copie de 83 286 astres, verre dépoli compris. Non vérifié : Windows, Mac modeste, coût du flou sur une carte graphique faible.
 
+## Version 0.24 : sciences, anciennes parties, fluidité, écrans larges, Steam (22 décembre 2026)
+
+Demande du créateur : « continue sur la suite du plan ». Rien n'est encore validé par lui.
+
+- **Textes scientifiques.** Relus un par un ; les affirmations fausses ou trop sûres sont corrigées. Source de chaque chiffre dans [sources.md](sources.md). Les quotas n'ont pas changé.
+- **Anciennes sauvegardes.** `old_saves.gd` reconstruit les formats 0.5 à 0.18, les charge, ouvre les écrans, réenregistre et compare. Essayé aussi sur des copies des dix anciennes parties du créateur.
+- **Mouvements des astres.** `gravity_tree.gd` range l'octree dans des tableaux compacts (même résultat à 5 × 10⁻⁷ près). `rocks.gd` répartit la gravité et les distances dans le temps, et replace une image sur quatre les astres situés derrière le joueur. Sur la copie de 83 286 astres, sans limite d'images : 10,3 ms par image avant, 5,2 ms après (Apple M5).
+- **Graphismes « Légers ».** `main.graphics_level()`, clé `comfort.light`. Image 3D à 70 %, 160 astres détaillés, verre uni (`glass_plain.gdshader`). `watch_pace` baisse le réglage d'un cran après deux mesures de six secondes sous 38 images/s, jamais si le joueur a choisi lui-même (`comfort.graphics_chosen`).
+- **Écrans larges.** `window/stretch/aspect` vaut `keep_height`. L'interface reste dans 1440 × 880, centrée ; la scène et les fonds débordent (`frame.gd`). Toute position de souris passe par `make_input_local`.
+- **Ciel au télescope.** Il s'assombrissait dès qu'on zoomait. Le rendu Compatibility ne convertit aucune couleur : `horizon_sky.gdshader` et `horizon_lens.gdshader` travaillent tous deux en valeurs d'écran. Contrôle : `telescope_light.gd`, avec une fenêtre.
+- **Distances.** Milliers groupés, puis « 374 millions d'al ».
+- **Steam.** Textes proposés, captures et visuels : [steam-page.md](steam-page.md), `tools/steam_captures.gd`. Avertissement sur les éclairs au menu.
+
+Vérifié : trente et un tests sans affichage, puis cinq relancés après la correction du télescope, et `telescope_light.gd` ; images 16:9 de tous les écrans principaux ; 60 images/s en cabine ; application macOS exportée et lancée dans un dossier utilisateur isolé. Non vérifié : Windows, vrai ordinateur modeste (l'allègement automatique n'est testé qu'avec des durées simulées), partie complète jouée par une personne.
+
+## Version 0.25 : regard à la souris, télescope, carte et audit complet (23 décembre 2026)
+
+Demande du créateur : la souris dirige la caméra ; carte et vue d'observation presque entièrement refaites ; un mode d'observation sans aucune interface, par défaut ; un meilleur zoom, surtout sur un astre fixé ; puis plusieurs agents pour auditer, tester et améliorer tout le jeu.
+
+- **Regard à la souris.** `gaze.gd`. La souris est capturée à bord et au télescope nu. Alt, un écran, un tiroir ou la perte de focus rendent le curseur. Réglages « Souris » (Regard, Curseur) et « Sensibilité », clés `comfort.free_mouse` et `comfort.gaze_pace`. Pendant la visée, `main._input` place chaque clic au centre de l'image (`gaze.CENTER`). Jamais de capture dans un script de test. Molette à bord : loupe jusqu'à ×3,4 (`space.magnify`). Tangage de −64° à 58°.
+- **Télescope.** `observatory.gd` et `stage.gd`. Rien à l'écran par défaut, sauf un point de visée qui s'efface et une phrase aux trois premières visites (`comfort.scope_visits`). L'astre visé part de sa taille réelle et grandit devant le vrai ciel, sans cadre ni coupure. Éloigner la molette rend la main au ciel. En zoomant sur un gros objet, la vue rapprochée prend le relais seule. Galaxies : détail propre à la vue rapprochée (`close` dans `galactic.gdshader`) et ciel assombri derrière. Trou noir : disque vu presque par la tranche. On arrive toujours du côté éclairé.
+- **Choix d'un astre.** `rocks.glimpse()` ne regarde que les astres modélisés et sert au survol. `rocks.choose()` parcourt tout l'univers et sert au clic, puis une fois par geste de molette. `rocks.bearings` garde la direction de chaque point, ce qui écarte presque tout le ciel sans relire les astres : environ 10 ms sur 83 000 positions, contre 100 avant. Toute écriture dans `faint_entries` doit tenir `bearings` à jour.
+- **Molette.** Dès le deuxième cran, elle rejoint l'astre visé (`CATCH`). Sans astre, le ciel grossit jusqu'à ×32 (`FULL`) et montre des volutes plus fines (`deep`).
+- **Carte.** `universe_map.gd` : disque en relief dans sa propre vue 3D, préparée par tranches de 2,6 ms. Les anneaux sont des nappes de lumière, pas des traits.
+- **Halos.** Les effets additifs (`star_corona`, `stellar_shell`, `pulsar_beam`, `passage_tail`) écrivent une opacité égale à leur éclat : même lumière à bord, et aucun disque noir dans une vue à fond transparent.
+
+### Audit par huit agents
+
+Chaque agent a travaillé sur sa propre copie. Les différences ont été relues, puis réunies une à une ; les tests ont été relancés sur l'ensemble. Principales corrections :
+
+- **Économie.** Les familles complètes étaient comptées une fois de plus à chaque lancement du jeu (+5 % de production à chaque fois) : `load_game` recalcule la liste et répare les parties touchées. Matière récoltée au clic : 0,75 % d'une seconde de production s'y ajoute (`HAND`). Paliers 9 à 12 moins chers à la suite. Stock hors ligne à partir de cinq minutes d'absence (`OFFLINE_FROM`), le meilleur est gardé. Durées simulées : 19 h typique, 15 h assidu, 47 h sans Big Bang.
+- **Sauvegarde.** La taille écrite est vérifiée avant de remplacer le fichier : un disque plein détruisait la partie. Une version plus récente se charge et l'original est gardé en `.recente`. Deux fenêtres ouvertes : la dernière lancée signe `arche-19.json.session`, l'ancienne n'enregistre plus. Une alerte interrompue revient au lancement suivant ; le film de fin interrompu aussi, une seule fois.
+- **Début de partie.** `main.first_step()` donne une seule consigne à la fois jusqu'au premier débris. Les touches affichées suivent le clavier (`walk_keys`).
+- **Laboratoire.** Première énigme réécrite, avec un conseil par erreur (`Research.atom_advice`). Les 82 énigmes ont été jouées par script ; une dizaine de schémas refaits. Une énigme reportée revient une invitation sur deux.
+- **Dangers et rencontres.** Fissures seulement sur des vitres dégagées (`BAYS`). Un danger attend si la fenêtre n'est pas au premier plan. Prime de réparation : 15 s de production, contre 60. R rejoint le levier, puis le tire.
+- **Interface.** `fit_line` évite les textes coupés. Entrée vaut le bouton principal (métadonnée `main`), sauf pour le Big Bang. Les flèches changent de famille, de feuille ou de page. « Quitter » dans les réglages, plein écran mémorisé.
+- **Arche.** Pieds de collerette, plinthes, corridor surexposé, objets du laboratoire posés. Les pupitres disent quoi faire et à quel prix.
+- **Fluidité.** Relevé du ciel pour la sauvegarde : moins de 1,5 ms contre 21. `layout_records` et `families` suivent `objects` : passer par `forget_object` pour retirer un astre. Portraits pris un par un au démarrage.
+- **Télescope et carte.** Une seule courbe d'approche et de retour (`pace`), que l'on peut interrompre. Un lot groupé ne brûle plus la brume de la carte (`add_haze` regroupe les nappes et plafonne leur somme).
+- **Atlas.** Cinq chapitres (`Atlas.CHAPTERS`), images propres à chaque étape de vie d'une étoile, teintes accordées au vert sauge. Une naine rouge s'éteint sans nébuleuse, au télescope comme dans l'Atlas.
+- **Lancements.** Aucun débris ne traverse plus la coque quand l'Arche a tourné. Un envoi place ses premiers astres derrière une vitre, écartés les uns des autres (`company`, `clear_view`), et réduit un peu leur taille montrée pour les gros lots (`shown_angle`). Ni la taille ni l'orientation ne sautent à la pose (`facing`). Le débris se voit dans le rail comme les autres charges. `welcome_light` éclaire l'astre du côté du joueur à son arrivée : il pouvait apparaître comme un disque noir. Reste : quelques recouvrements brefs sur les lots « Max », et 5 des 12 premières géantes gazeuses visibles sur un lot de 50.
+
+Vérifié le 23 décembre 2026 sur l'ensemble réuni : 35 tests sans fenêtre, `telescope_light.gd` avec fenêtre, planches de tous les écrans, de l'Atlas, des machines, de la carte et des lancements. Copie de 83 286 positions, Apple M5 : 60 images/s en marchant, au télescope, sur la carte et pendant les tirs ; 1 % des images les plus lentes à 22 ms au plus. Un tir de 50 et la première ouverture de la carte gardent une image longue (0,1 et 0,2 s). Ciel de fin comparé en images à la 0.24 : identique. Application `dist/Matiere-0.25.app` exportée, lancée neuve et avec une copie de partie, sans erreur. Images Steam refaites, sauf les deux rencontres et les films. **Non vérifié :** vraie souris et pavé tactile, écoute des sons, Windows, Mac moins puissant.
+
+**Laissé en l'état, à décider avec le créateur.** Treize énigmes à choix se trouvent en trois ou quatre essais, sans pénalité. Vingt attentes de 20 à 35 min entre certains paliers du collecteur. « Vitesse de test ×30 » encore visible dans les réglages. Sans interface, le télescope ne permet pas de viser les planètes de l'étoile fixée. Le brouillon d'une énigme ouverte n'est pas sauvegardé.
+
 ## État fonctionnel
 
 | Domaine | Présent dans le prototype | Reste à confirmer ou améliorer |
@@ -162,23 +208,22 @@ Vérifié : vingt-huit tests sans affichage ; images de tous les écrans, des de
 | Économie | 35 technologies, 18 quotas, fabrication par lots, prestige en cinq branches, automatisation | Durée réelle avec des joueurs ; seule la simulation est conforme |
 | Énigmes | 82 expériences en sept façons de jouer, par invitations ; réserve hors ligne chronométrée | Difficulté et clarté réelles, à observer avec des joueurs |
 | Animation | Assemblage GPU, modèle solide, canon manuel, sorties automatiques, mouvements des corps | Cohérence visuelle des gros lots |
-| Univers | Positions sphériques, rendu multi-échelle, carte, télescope, observation 3D, galaxies et trous noirs procéduraux | Occultations, diversité des systèmes spontanés |
+| Univers | Positions sphériques, rendu multi-échelle, carte en relief, télescope sans interface, approche continue, galaxies et trous noirs procéduraux | Occultations, diversité des systèmes spontanés |
 | Gravitation | Inertie, gravité à résolution variable, octree, orbites liées ou libres, perturbations, anciennes orbites restaurées | Captures spontanées observables, validation sur des conditions physiques réalistes et performance à grande population |
-| Évolution stellaire | Géantes, nébuleuses, supernovae, résidus, récompenses et fiches | Relecture scientifique |
-| Atlas et patrimoine | Pages illustrées, découvertes nommées, carte et registre | Relecture scientifique ; origine de `astronaut.png` à confirmer |
+| Évolution stellaire | Géantes, nébuleuses, supernovae, résidus, récompenses et fiches | Avis du créateur |
+| Atlas et patrimoine | Pages illustrées, découvertes nommées, carte et registre | Origine de `astronaut.png` à confirmer |
 | Final | Film de sept tableaux, bilan, retour à l'observatoire | Avis du créateur, musique comprise |
-| Sauvegarde | Reprise versions antérieures, snapshot compact, écriture atomique, copie de secours | Tests de migration exhaustifs |
+| Sauvegarde | Reprise versions antérieures, snapshot compact, écriture atomique, copie de secours, formats 0.5 à 0.18 testés | Formats antérieurs à la 0.5 |
 | Livraison | Application macOS exportée, préréglage Windows, crédits | Fichier Windows, signature Apple, compte Steam, tests matériels |
 
 Il n'existe pas d'audit complet donnant un pourcentage fiable d'achèvement commercial. Le prototype permet une boucle de jeu jusqu'à une victoire fonctionnelle, mais la qualité finale et la durée cible ne sont pas validées.
 
 ## Priorités de reprise
 
-1. **Retours du créateur** sur la 0.23 (simplification de l'Arche et des écrans), la 0.22 (études, carnet, rythme) et la 0.21 : dangers, cinématique et répartition du Big Bang, sons, puis énigmes, supernovae, final et musique.
-2. **Windows.** Installer le modèle d'export, produire le `.exe`, jouer sur un vrai PC, dont un modèle modeste.
+1. **Retours du créateur** sur la 0.25 (regard à la souris, télescope, carte), la 0.24 (graphismes légers, écrans larges, textes et images Steam), la 0.23 (simplification de l'Arche et des écrans), la 0.22 (études, carnet, rythme) et la 0.21 : dangers, cinématique et répartition du Big Bang, sons, puis énigmes, supernovae, final et musique.
+2. **Windows.** Télécharger le modèle d'export de Godot 4.5.1 (archive officielle de 1,3 Go, accord du créateur nécessaire), produire le `.exe`, jouer sur un vrai PC, dont un modèle modeste.
 3. **Partie complète.** Faire jouer une ou plusieurs personnes du début à la fin et comparer aux durées simulées.
-4. **Relecture scientifique** des fiches, des énigmes et des quantités, avec une source pour chacune.
-5. **Sortie Steam.** Suivre [steam.md](steam.md).
+4. **Sortie Steam.** Suivre [steam.md](steam.md) : comptes, signature, astronaute du menu, déclaration IA.
 
 Les priorités s'adaptent à la prochaine consigne du créateur. Ce document décrit le travail restant, sans présumer de nouvelles exigences.
 

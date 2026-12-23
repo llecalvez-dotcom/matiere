@@ -47,5 +47,9 @@ void fragment(){
 	if(compact) color+=mix(base,vec3(.8,.92,1.),.6)*exp(-h*5.)*.34;
 	color*=edge*smoothstep(.86,1.,assembly_reveal)*smoothstep(.45,1.,ignition);
 	ALBEDO=color*attention();
-	ALPHA=1.;
+	// Même lumière ajoutée, mais une opacité égale à son éclat : dans la vue rapprochée,
+	// un halo ne découpe pas de disque noir devant le ciel.
+	float body=clamp(max(ALBEDO.r,max(ALBEDO.g,ALBEDO.b)),.0005,1.);
+	ALBEDO/=body;
+	ALPHA=body;
 }

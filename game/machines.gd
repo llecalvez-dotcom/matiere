@@ -94,6 +94,13 @@ func pipe(parent:Node3D,path:Array,radius:float,color:String,flat:=1.)->MeshInst
 		rows.append(row)
 	return space.shell.skin(rows,true,color,parent)
 
+# Passe par les mêmes points, sans coude visible.
+func supple(path:Array,cuts:=5)->Array:
+	var result:Array=[path[0]]
+	for i in path.size()-1:
+		for k in cuts: result.append(path[i].cubic_interpolate(path[i+1],path[maxi(0,i-1)],path[mini(path.size()-1,i+2)],(k+1.)/cuts))
+	return result
+
 func arch(radius:float,from:float,to:float,center:Vector3,steps:=40)->Array:
 	var path:Array=[]
 	for i in steps+1:
@@ -197,7 +204,7 @@ func console(base:Node3D,id:int,center:Vector3,size:Vector2,tilt:float,support:f
 	desk.position=center
 	desk.rotation.x=tilt
 	slab(desk,Vector3.ZERO,size,.036,.075,"@email")
-	slab(desk,Vector3(0,0,.019),size-Vector2(.034,.034),.012,.060,"@ecran")
+	slab(desk,Vector3(0,0,.019),size-Vector2(.034,.034),.012,.060,"@ecran").set_meta("screen",true)
 	if support>0.: space.box(desk,Vector3(0,0,-support*.5-.01),Vector3(size.x*.16,size.y*.30,support),"@satin",.02)
 	var scale:=size.y/.36
 	space.print_on(desk,Vector3(0,(.082 if id!=3 else .068)*scale,.028),space.NAMES[id],.060*scale,"f7f6f1")
@@ -211,6 +218,7 @@ func console(base:Node3D,id:int,center:Vector3,size:Vector2,tilt:float,support:f
 	gauge.set_shader_parameter("count",GAUGES[id][0])
 	gauge.set_shader_parameter("group",GAUGES[id][1])
 	gauge.set_shader_parameter("aspect",wide/tall)
+	strip.get_child(0).set_meta("gauge",true)
 	gauges[id]=gauge
 	fills[id]=0.
 	return caption
@@ -257,7 +265,7 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 			# Couronne de captage, entraînée par le débit.
 			crown=Node3D.new()
 			base.add_child(crown)
-			crown.position.y=.665
+			crown.position.y=.638 # Les ailettes reposent sur le chapeau.
 			for k in 3:
 				var fin:=Node3D.new()
 				crown.add_child(fin)
@@ -402,7 +410,7 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 				var path:Array=[]
 				for p in [Vector2(.57,-.62),Vector2(.61,-.50),Vector2(.645,-.32),Vector2(.655,-.10),Vector2(.645,.14),Vector2(.61,.36),Vector2(.55,.55),Vector2(.46,.69),Vector2(.36,.755)]:
 					path.append(way*p.x+Vector3.UP*p.y)
-				pipe(base,path,.018,"@satin")
+				pipe(base,supple(path),.018,"@satin")
 				var eye:MeshInstance3D=space.ball(base,way*.632+Vector3.UP*.20,.013,accent)
 				eye.set_meta("emitter",true)
 			var head:=turned(base,[Vector2(0,.70),Vector2(.10,.705),Vector2(.25,.735),Vector2(.36,.755),Vector2(.38,.785),Vector2(.35,.825),Vector2(.20,.855),Vector2(0,.86)],"@gres")

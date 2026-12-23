@@ -12,7 +12,7 @@ godot --editor --path game
 
 Utiliser le nom ou le chemin complet de l'exécutable Godot selon le système. Sur Mac, le chemin dans l'application est généralement `Godot.app/Contents/MacOS/Godot`. Dans le workspace Codex d'origine, il se trouvait dans `../engine/Godot.app/Contents/MacOS/Godot` relativement à la racine du dépôt. Le projet reste autonome sans ce dossier. F5 ou `godot --path game` lance le jeu.
 
-Commandes en jeu : ZQSD/WASD pour marcher, Maj pour courir, Espace pour sauter, souris/flèches pour tourner, Tab pour machine suivante, B pour baie, O pour observatoire, M pour carte, L pour registre, Échap pour les réglages/fermer, E pour exploration 3D. Le mode accéléré ×30 dans les réglages sert aux essais.
+Commandes en jeu : ZQSD/WASD pour marcher, Maj pour courir, Espace pour sauter, souris pour regarder (sans clic ; Alt rend le curseur), molette pour grossir, flèches pour tourner, Tab pour machine suivante, 1 à 6 pour les petites actions (deux fois : rejoindre la machine), R pour le levier ou la réparation, B pour baie, O pour télescope, M pour carte, L pour registre, C pour carnet, Échap pour les réglages/fermer. Au télescope : clic pour s'approcher, molette pour le zoom, clic droit ou Échap pour revenir au ciel, Espace pour les instruments, Tab pour l'astre suivant, V pour la visite guidée. Le mode accéléré ×30 dans les réglages sert aux essais.
 
 ## Batterie de vérification
 
@@ -35,6 +35,7 @@ Vérifier le texte final, les assertions et les erreurs GDScript du journal, pas
 | `finale.gd` | Film de fin, bilan, crédits et réglages (`-- --photos <dossier>`) |
 | `finished_sky.gd` | Fond du ciel : croissance pendant la partie, ciel achevé inchangé après le film, reprise, recherche, aucun objet compté |
 | `encounters.gd` | Rencontres (trajectoires hors de la coque, récompense unique), défis du moment, clic sur les galaxies, buses et vrais modèles |
+| `accounts.gd` | Matière et quotas exacts pendant des milliers de gestes au hasard, reprises comprises ; familles complètes, stock hors ligne, grands nombres, plan de la Fonderie non payé |
 | `studies.gd` | Études : durée, chambres, laboratoire jamais fermé, remboursement, absence du joueur, Big Bang |
 | `challenges.gd` | Carnet : paliers, validation unique, insignes, avantages, sauvegarde et Big Bang |
 | `clearance.gd` | Rien ne traverse la coque : vols, livraisons, astres voisins, rencontres, essaims et queues ; réglage « Buses » |
@@ -43,13 +44,20 @@ Vérifier le texte final, les assertions et les erreurs GDScript du journal, pas
 | `nouveautes.gd` | Déclenche tout de suite un danger (`-- danger`) ou un Big Bang (`-- bigbang`) sur une copie de la partie |
 | `end_universe.gd` | Place le joueur dans l'Arche, univers achevé, à partir d'une copie de sa sauvegarde (`-- --photos <dossier>` pour les images) |
 | `finale_preview.gd` | Joue le film de fin en entier, avec la musique, sur une partie fictive |
+| `old_saves.gd` | Sauvegardes aux formats 0.5 à 0.18 : chargement, écrans principaux, réenregistrement. Accepte des copies réelles (`-- <copie.json>…`) |
+| `graphics_levels.gd` | Trois niveaux de graphismes, reprise au lancement, allègement automatique |
+| `wide_screen.gd` | 16:9, 21:9 et 16:10 : fonds étendus, clics justes jusqu'aux bords |
+| `telescope_light.gd` | Même lumière du ciel à l'œil nu et au télescope. **Demande une fenêtre** (sans `--headless`) |
 | `saved_settings.gd` | Volume doux et éclairs adoucis repris au lancement suivant |
-| `save_recovery.gd` | Sauvegarde abîmée et copie de secours |
+| `save_recovery.gd` | Sauvegarde abîmée ou vide, copie de secours, écriture coupée, version plus récente, relances répétées |
+| `resume_states.gd` | Consignes du début, alerte et film interrompus, deux fenêtres ouvertes, fermeture pendant une écriture |
+| `interface_texts.gd` | Textes jamais coupés sur tous les écrans, nombres, accords, touches Entrée et flèches |
 | `reconstruction.gd` | Plans, ateliers, automation, inertie, prestige et sauvegarde |
 | `playthrough.gd` | Prologue, atome, interactions, énigmes, lancements, renaissance, victoire |
 | `universe.gd` | Population, automates, carte, résidus et reconstruction |
 | `navigation.gd` | Mouvement, parallaxe, flux automatiques, indépendance du canon |
-| `observatory.gd` | Zoom, sélection, échelle apparente, séparation |
+| `observatory.gd` | Télescope nu, approche, orbite, zoom, retour au ciel, échelle apparente, séparation |
+| `look_and_map.gd` | Regard à la souris et retour du curseur, touches du télescope, carte : ordre des distances, choix, plongée, familles |
 | `planetary_systems.gd` | Relations, orbites hiérarchiques, stabilité et restauration ; vérifier la compatibilité avec la décision 0.18 |
 | `pacing_full.gd` | Durée simulée selon le nombre de Big Bang et le profil de joueur ; échoue si l'objectif de 15 à 25 h n'est plus tenu |
 | `celestial_models.gd` | Dimensions, variété et stabilité des 18 familles, assemblage, tir, lumière et reprise |

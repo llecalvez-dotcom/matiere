@@ -5,6 +5,7 @@ extends Node3D
 ## fin, il est complet. Rien ici n'est compté, ni soumis à la gravité.
 ## Les images sont peintes par tools/horizon.gd ; horizon_lens.gd les repeint en
 ## détail pour le télescope.
+const Frame=preload("frame.gd")
 const RADIUS:=190. # Au-delà du dernier astre projeté (environ 116 m).
 const RISE:=9.     # Secondes d'apparition.
 const STARS:=9000
@@ -35,6 +36,7 @@ var places:Array=[]            # Galaxies du fond : direction, taille en degrés
 var sky:ShaderMaterial
 var star_layer:ShaderMaterial
 var galaxy_layer:ShaderMaterial
+var galaxies:MultiMeshInstance3D
 var materials:Array=[]
 var turn:=0.
 var rising:=0.
@@ -104,6 +106,7 @@ func prepare():
 	star_layer=material_for("res://horizon_stars.gdshader",-109)
 	add_layer(stars,star_layer)
 	var field:=MultiMeshInstance3D.new()
+	galaxies=field
 	field.multimesh=galaxy_field(random,pole)
 	galaxy_layer=material_for("res://horizon_galaxies.gdshader",-108)
 	galaxy_layer.set_shader_parameter("sheet",load("res://horizon_galaxies.webp"))
@@ -172,8 +175,13 @@ func galaxy_field(random:RandomNumberGenerator,pole:Vector3)->MultiMesh:
 		# La première galaxie lancée allume la plus grande spirale.
 		if i<GIANTS.size(): delay=pow(float(i)/GIANTS.size(),1.3)
 		field.set_instance_custom_data(i,Color(item[2],item[4],tone,delay))
-		places.append([place,item[1],int(item[2]),delay])
+		places.append([place,item[1],int(item[2]),delay,item[4],tone])
 	return field
+
+## Efface une galaxie peinte pendant que le télescope montre la vraie à sa place.
+func dim(index:int,amount:float):
+	var item:Array=places[index]
+	galaxies.multimesh.set_instance_custom_data(index,Color(item[2],item[4]*(1.-amount),item[5],item[3]))
 
 ## Part du ciel gagnée par chaque sorte d'astre, d'après les lancements du cycle.
 func grow(bodies:Array,quotas:Array,finished:bool):
@@ -260,7 +268,7 @@ func advance(dt:float,heading:float,viewer:Vector3):
 	sky.set_shader_parameter("pixel",pixel)
 	star_layer.set_shader_parameter("zoom",zoom)
 	galaxy_layer.set_shader_parameter("pixel",pixel)
-	lens.advance(dt,zoom,global_basis.inverse()*camera.global_basis,Vector2(tall*1440./880.,tall),mix)
+	lens.advance(dt,zoom,global_basis.inverse()*camera.global_basis,Vector2(tall*Frame.area().size.x/880.,tall),mix)
 	lens.apply(sky)
 
 # Arrondi : le télescope ne repeint pas sa vue à chaque image d'un fondu.
@@ -271,7 +279,7 @@ func blend()->Dictionary:
 ## Grand objet du fond sous le curseur : amas, nébuleuse ou galaxie. Vide sinon.
 func pick(point:Vector2,view:Camera3D)->Dictionary:
 	if not active: return {}
-	var ray:=view.project_ray_normal(point)
+	var ray:=Frame.ray(view,point)
 	var local:=(global_basis.inverse()*ray).normalized()
 	var pixel:=2.*tan(deg_to_rad(view.fov*.5))/880.
 	var best:={}

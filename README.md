@@ -2,7 +2,7 @@
 
 Jeu vidéo incrémental scientifique en 3D dans lequel le joueur recrée les populations de l'univers observable depuis l'Arche, un vaisseau-laboratoire. Objectif commercial : Steam, sur macOS et Windows. Langue actuelle : français.
 
-**Version jouable de référence : 0.23.0 (Godot 4.5.1).** Elle apporte la refonte visuelle complète, la barre du bas, 82 énigmes, les fins de vie des étoiles, le grand final, les rencontres dangereuses et la cinématique du Big Bang, puis une Arche et des écrans simplifiés, en blanc et verre dépoli. Le dépôt contient les sources, les données, les tests et les réglages d'export.
+**Version jouable de référence : 0.25.0 (Godot 4.5.1).** Elle apporte la refonte visuelle complète, la barre du bas, 82 énigmes, les fins de vie des étoiles, le grand final, les rencontres dangereuses et la cinématique du Big Bang, puis une Arche et des écrans simplifiés, en blanc et verre dépoli. Le dépôt contient les sources, les données, les tests et les réglages d'export.
 
 ## Démarrer
 
@@ -27,7 +27,8 @@ Lancer Claude Code dans la racine de ce dépôt. [CLAUDE.md](CLAUDE.md) contient
 | [Données de campagne](docs/donnees-actuelles.md) | Tableau des 18 familles, quotas, coûts et énigmes actuellement codés |
 | [Architecture technique](docs/architecture.md) | Cartographie du code, flux de jeu, simulation, sauvegarde et performances |
 | [État et feuille de route](docs/reprise.md) | Fonctionnalités présentes, preuves, limites, priorités et tâches de reprise |
-| [Préparation Steam](docs/steam.md) et [crédits](docs/credits.md) | Ce qui est prêt, ce que le créateur doit faire, licences des images |
+| [Sources scientifiques](docs/sources.md) | Référence de chaque chiffre écrit dans le jeu |
+| [Préparation Steam](docs/steam.md), [page du magasin](docs/steam-page.md) et [crédits](docs/credits.md) | Ce qui est prêt, ce que le créateur doit faire, licences des images |
 | [Développement](docs/developpement.md) | Installation, tests, profils, export, sauvegardes et diffusion |
 | [Guide du prototype](game/README.md) | Guide joueur et historique technique des versions |
 

@@ -11,7 +11,7 @@ const LIST:={
 	"familles":[0,"orbit","Toute la gamme","%s familles lancées",[3,8,13,18]],
 	"complet":[0,"check","Au complet","%s familles complètes dans un même univers",[1,4,9,18]],
 	"palier":[1,"collector","Toujours plus haut","Collecteur au niveau %s",[5,12,20,30]],
-	"auto":[1,"automates","À la chaîne","%s automates en marche",[1,5,10,18]],
+	"auto":[1,"automates","À la chaîne","%s automates installés dans un même univers",[1,5,10,18]],
 	"cinq":[1,"wrench","Mécanique parfaite","%s automates au niveau 5",[1,5,12]],
 	"etudes":[1,"lab","Esprit curieux","%s études terminées",[5,25,80,150]],
 	"filtre":[1,"filter","Air pur","%s filtres vidés",[5,30,100]],
@@ -20,7 +20,7 @@ const LIST:={
 	"regard":[2,"telescope","L’œil au télescope","%s familles vues de près",[3,9,18]],
 	"lointain":[2,"search","Au-delà","%s galaxies lointaines visées",[1,5,15]],
 	"supernova":[2,"bang","Poussière d’étoiles","%s supernovas",[1,5,20]],
-	"savoir":[2,"atlas","Bibliothèque","%s pages dans l’Atlas",[10,35,65]],
+	"savoir":[2,"atlas","Bibliothèque","%s pages dans l’Atlas",[10,60,120]],
 	"main":[3,"atom","À la main","%s récoltes au clic",[100,1000,4000]],
 	"pause":[3,"seat","Contempler","%s minutes sur la banquette",[1,10,30]],
 	"marche":[3,"walk","Les cent pas","%s mètres dans l’Arche",[200,1000,4000]],
@@ -53,7 +53,8 @@ var fresh:Array=[] # Titres à annoncer.
 var wait:=0.
 var last_position:=Vector3.INF
 var seen_view:=-1
-var seen_far:=""
+var seen_far:="" # Alterner entre deux galaxies ne compte qu'une fois chacune.
+var seen_fars:={}
 
 func _init(owner_game):
 	game=owner_game
@@ -103,7 +104,7 @@ func value(id:String)->float:
 			for kind in c.get("studied",{}): total+=float(c.studied[kind])
 			return total
 		"supernova": return float(c.get("supernovae",0))
-		"savoir": return s.atlas.size()
+		"savoir": return game.archive_entries().size() # Le nombre affiché par l'Atlas.
 		"pause": return floorf(counted("pause")/60.)
 		"moment": return float(game.missions.done) if is_instance_valid(game.missions) else 0.
 		"esquive","tir","repare": return float(c.get("dangers",{}).get(id,0))
@@ -132,7 +133,7 @@ func words(id:String)->String:
 	var shown:String=C.compact(str(int(number))) if number>=1e6 else game.missions.amount(str(int(number)))
 	text=text % shown if text.contains("%s") else text.replace("%%","%")
 	if number<=1.:
-		for pair in [["lancements","lancement"],["familles complètes","famille complète"],["familles","famille"],["galaxies lointaines visées","galaxie lointaine visée"],["automates","automate"],["supernovas","supernova"],["minutes","minute"],["esquives réussies","esquive réussie"],["dangers détruits","danger détruit"],["réparations","réparation"]]: text=text.replace(pair[0],pair[1])
+		for pair in [["lancements","lancement"],["familles complètes","famille complète"],["familles","famille"],["galaxies lointaines visées","galaxie lointaine visée"],["automates installés","automate installé"],["automates","automate"],["supernovas","supernova"],["minutes","minute"],["esquives réussies","esquive réussie"],["dangers détruits","danger détruit"],["réparations","réparation"]]: text=text.replace(pair[0],pair[1])
 	return text
 
 # ---- Suivre ----
@@ -146,12 +147,14 @@ func step(dt:float):
 		if moved>0. and moved<.6: count("marche",moved)
 	last_position=here
 	var telescope=game.observatory if is_instance_valid(game.observatory) else null
-	var view:=int(telescope.selected.get("kind",-1)) if telescope!=null and is_instance_valid(telescope.close_view) else -1
+	var view:=int(telescope.selected.get("kind",-1)) if telescope!=null and is_instance_valid(telescope.stage) and telescope.stage.travel>.6 else -1
 	if view>=0 and view!=seen_view: mark("regard",str(view))
 	seen_view=view
 	var far:=""
 	if telescope!=null and int(telescope.backdrop.get("kind",-1)) in [16,17]: far=str(telescope.backdrop.get("direction",telescope.backdrop.get("name","?")))
-	if far!="" and far!=seen_far: count("lointain")
+	if far!="" and far!=seen_far and not seen_fars.has(far):
+		seen_fars[far]=true
+		count("lointain")
 	seen_far=far
 	wait-=dt
 	if wait>0.: return
@@ -159,10 +162,12 @@ func step(dt:float):
 	var s=game.state
 	best("palier",s.level)
 	best("complet",s.milestones.size())
+	# Une famille complète arrête son automate : en compter 18 « en marche » à la
+	# fois était presque impossible, les premières finissent avant les dernières.
 	var running:=0
 	var top:=0
 	for i in s.factory_ranks.size():
-		if s.factory_ranks[i]>0 and s.factory_enabled[i]: running+=1
+		if s.factory_ranks[i]>0: running+=1
 		if s.factory_ranks[i]>=5: top+=1
 	best("auto",running)
 	best("cinq",top)

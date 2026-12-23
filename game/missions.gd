@@ -217,7 +217,7 @@ func step(dt:float):
 						break
 			"cherche": if game.signs.family==page.kind: add(page,"1")
 			"regard":
-				if is_instance_valid(game.observatory) and is_instance_valid(game.observatory.close_view) and int(game.observatory.selected.get("kind",-1))==page.kind: add(page,"1")
+				if is_instance_valid(game.observatory) and is_instance_valid(game.observatory.stage) and int(game.observatory.selected.get("kind",-1))==page.kind: add(page,"1")
 			"fond":
 				if is_instance_valid(game.observatory) and int(game.observatory.backdrop.get("kind",-1)) in [16,17]: add(page,"1")
 		if pages[page.shelf]==page and not page.get("won",false) and not fits(page): pages[page.shelf]={"rest":3.,"shelf":page.shelf}

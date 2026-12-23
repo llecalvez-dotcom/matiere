@@ -38,10 +38,10 @@ const PRICE = [50.0,
 	24000000.0,
 	390000000.0,
 	4200000000.0,
-	222716439046.4699 * 6.0,
-	1984962352379.7358 * 6.0,
-	17690995587186.027 * 6.0,
-	157671164135995.4 * 6.0,
+	222716439046.4699 * 3.5,
+	1984962352379.7358 * 5.0,
+	17690995587186.027 * 6.5,
+	157671164135995.4 * 7.5,
 	4215737188585363.5 * 9.0,
 	3.757279724252018e+16 * 9.0,
 	3.3486790790705197e+17 * 9.0,
@@ -142,11 +142,11 @@ const NOTES = [
 	"Une sous-Neptune est plus petite que Neptune. Sa taille seule ne suffit pas à en déterminer la composition.",
 	"Jupiter est principalement formée d’hydrogène et d’hélium. Ses bandes dessinent les courants de son atmosphère.",
 	"Peu lumineuses, les naines rouges consomment leur hydrogène très lentement.",
-	"Une étoile orange de la séquence principale est plus froide que le Soleil.",
+	"Une étoile orangée de la séquence principale est plus froide que le Soleil.",
 	"Dans le cœur du Soleil, la fusion transforme des noyaux d’hydrogène en hélium et libère de l’énergie.",
 	"Les étoiles massives consomment leur combustible très vite. Certaines finissent en supernova.",
 	"Une naine blanche est le cœur dense et chaud laissé par une étoile de masse modérée.",
-	"Une étoile à neutrons peut concentrer plus d’une masse solaire dans une sphère de quelques dizaines de kilomètres.",
+	"Une étoile à neutrons concentre plus d’une masse solaire dans une sphère d’une vingtaine de kilomètres.",
 	"Un trou noir stellaire peut naître de l’effondrement d’une étoile massive. Le rayonnement visible provient du gaz environnant.",
 	"Une nébuleuse planétaire est une enveloppe de gaz expulsée par une étoile en fin de vie.",
 	"La gravitation peut maintenir plusieurs étoiles ensemble. Un système binaire en réunit deux.",
@@ -176,6 +176,16 @@ static func compact(digits:String) -> String:
 	if digits.length()<=6: return digits
 	var tail := digits.substr(1,3).rstrip("0")
 	return digits[0]+("" if tail=="" else ","+tail)+" × 10"+exponent(digits.length()-1)
+
+## Mantisse et puissance de dix. log(1000)/log(10) vaut 2,9999… : sans précaution,
+## mille s'écrirait 10,00 × 10².
+static func scientific(value:float,digits:=2) -> String:
+	var power:=floori(log(value)/log(10.)+1e-9)
+	var figure:=value/pow(10.,power)
+	if figure>=10.-.5*pow(10.,-digits):
+		power+=1
+		figure/=10.
+	return ("%.*f" % [digits,figure]).replace(".",",")+" × 10"+exponent(power)
 
 static func exponent(value:int) -> String:
 	var out := "⁻" if value<0 else ""

@@ -22,17 +22,25 @@ func run():
 	game.enter_ship()
 	var entries:Array=game.archive_entries()
 	assert(entries.size()==18+35+82+2+12+3)
-	for i in range(0,entries.size(),2):
-		game.archive_page=i
-		game.atlas()
+	var i:=-2
+	var seen:=0
+	game.archive_chapter=0
+	game.archive_page=0
+	while true: # On tourne les pages jusqu'au bout, d'un chapitre à l'autre.
+		i+=2
+		if i==0: game.atlas()
+		elif game.next_spread(1).is_empty(): break
+		else: game.flip_archive(1)
+		seen+=mini(2,game.chapter_entries(game.archive_chapter).size()-game.archive_page)
 		await process_frame
 		await process_frame
 		await RenderingServer.frame_post_draw
-		if not folder.is_empty() and i in [0,24,58,90,120,148,150]:
+		if not folder.is_empty() and i in [0,18,20,22,24,26,28,30,32,120]:
 			await create_timer(.25).timeout
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(folder[0].path_join("atlas-page-%d.png" % i))
 		assert(game.dialog=="atlas")
+	assert(seen==entries.size())
 	game.close_dialog()
 	DirAccess.remove_absolute(SAVE)
 	print("OK : %d pages, toutes les illustrations et les photos" % entries.size())

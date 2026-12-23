@@ -11,7 +11,7 @@ const WIDTHS:=[220,200,170,150,190]
 
 func build(economy,leave:Callable,find:Callable):
 	state=economy
-	panel(self,0,0,1440,880,Color("0b0f0d"),CLEAR,0)
+	Frame.cover(panel(self,0,0,1440,880,Color("0b0f0d"),CLEAR,0))
 	var sheet:=screen(self,92,26,1256,828,36,.70)
 	label(sheet,"Registre",36,16,400,44,26,WHITE,true)
 	total_label=label(sheet,"",300,16,700,44,15,MUTED)

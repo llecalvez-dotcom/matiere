@@ -86,6 +86,11 @@ func _draw():
 				for i in 5: draw_circle(center+Vector2.from_angle(i*TAU/5.)*40.,7.,fill)
 				arrow(center+Vector2(0.,-103.),center+Vector2(0.,-43.))
 				caption("Chambre d’assemblage",Vector2(24.,size.y-24.))
+			elif key.begins_with("pole"):
+				for i in 4: draw_rect(Rect2(center-Vector2(112.,82.)*(1.-i*.22),Vector2(224.,164.)*(1.-i*.22)),ink,false,1.5)
+				for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]: line(center+corner*Vector2(112.,82.),center+corner*Vector2(112.,82.)*.34,1.)
+				shape(Rect2(center-Vector2(112.,82.)*.34,Vector2(224.,164.)*.34))
+				caption("Corridor",Vector2(24.,size.y-10.))
 			elif key=="archives":
 				shape(Rect2(center-Vector2(108.,66.),Vector2(103.,132.)))
 				shape(Rect2(center+Vector2(5.,-66.),Vector2(103.,132.)))

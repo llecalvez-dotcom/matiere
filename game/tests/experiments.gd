@@ -111,11 +111,25 @@ func run():
 	for i in 3:
 		assert(absf(by_code.E60.reference*(1.+by_code.E60.solution[i])-by_code.E60.seen[i])<.001)
 		assert(by_code.E69.distances[i]*70==by_code.E69.solution[i] and by_code.E54.radii[i]*4==by_code.E54.solution[i])
+	assert(27*27==pow(by_code.E21.solution[0],3))
+	for i in 2: assert(100/pow(by_code.E19.distances[i+1],2)==by_code.E19.solution[i])
+	# Le premier atome : chaque erreur reçoit un conseil qui parle d'elle, jamais le même pour toutes.
+	var advices:={}
+	for p in 4: for n in 4: for e in 4:
+		assert(R.atom_state([p,n,e])!="")
+		if [p,n,e]!=[1,0,1]: advices[R.atom_advice([p,n,e])]=true
+	assert(advices.size()==6 and R.atom_state([1,0,1]).ends_with("neutre") and R.atom_state([0,0,1]).ends_with("−1"))
 	var day:int=by_code.E24.solution[2]
 	for earlier in range(1,day+1):
 		var aligned:=earlier%6==0 and earlier%12==0 and earlier%18==0
 		assert(aligned==(earlier==day))
 	assert(4+3+8-1-2-1+.5==by_code.E71.solution[0])
+	# Une légende de l'Atlas tient sous son image.
+	var page:=preload("res://interface.gd").new()
+	for kind in range(7,11): for phase in range(1,4):
+		var legend:String=Atlas.entry(Atlas.Stellar.discovery(kind,phase)).caption
+		assert(page.regular.get_string_size(legend,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x<=503.)
+	page.free()
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
 	game=load("res://main.tscn").instantiate()
 	game.skip_menu=true
@@ -123,6 +137,10 @@ func run():
 	root.add_child(game)
 	await process_frame
 	game.enter_ship()
+	assert(game.dialog=="lab" and game.puzzle==0 and game.status.text=="Commence par le noyau.")
+	game.adjust(0,1)
+	game.validate_puzzle()
+	assert(not game.state.solved.has(0) and game.status.text==R.atom_advice([1,0,0]))
 	game.state.solved=[0]
 	game.state.sound=false
 	game.close_dialog()
@@ -143,8 +161,14 @@ func run():
 			if node.autowrap_mode!=TextServer.AUTOWRAP_OFF: assert(game.text_height(node.text,node.size.x,19)<=node.size.y+9.)
 		game.validate_puzzle()
 		assert(not game.state.solved.has(i) and game.status.text!="")
+		# Un conseil tient sur sa ligne : l'indice, puis l'avis donné à une réponse vide.
+		for line in [item.hint,game.status.text]: assert(game.regular.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x<=940.)
 		play(item,view,R.solution(i))
 		assert(R.valid(i,game.drafts[i]))
+		# Quitter puis revenir : la réponse posée est toujours là.
+		game.close_dialog()
+		game.open_puzzle(i)
+		assert(not game.state.solved.has(i) and R.valid(i,bench().answer))
 		if photos!="" and (only.is_empty() or only.has(item.code)):
 			game.status.text=""
 			for k in 40: await process_frame
@@ -168,11 +192,25 @@ func run():
 		assert(R.LEVELS[next]<=4)
 		game.state.offered.append(next)
 	assert(offered.size()==9)
+	# Une énigme reportée revient après la suivante, sans attendre la fin de toutes les autres.
+	game.state.offered=[]
+	var first:int=game.next_puzzle()
+	game.offer_puzzle(first)
+	game.close_dialog()
+	var second:int=game.next_puzzle()
+	assert(second!=first)
+	game.offer_puzzle(second)
+	game.close_dialog()
+	assert(game.next_puzzle()==first)
+	game.offer_puzzle(first)
+	game.close_dialog()
+	assert(not [first,second].has(game.next_puzzle()))
 	game.state.solved=[0,18,81]
 	game.save(true)
 	var copy=load("res://economy.gd").new()
 	copy.load_game(SAVE)
 	assert(copy.solved.has(81) and is_equal_approx(copy.bonus(),game.state.bonus()))
+	assert(copy.offered==[second,first] and copy.puzzle_wait>0.)
 	DirAccess.remove_absolute(SAVE)
 	print("OK : 82 expériences, sept façons de jouer ",kinds)
 	quit()

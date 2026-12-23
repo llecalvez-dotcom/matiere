@@ -1,6 +1,6 @@
 extends SceneTree
 
-const SAVE="/private/tmp/test-planetary-systems-17.json"
+const SAVE="user://test-planetary-systems-17.json"
 const Astro=preload("res://astronomy.gd")
 const Physics=preload("res://orbital_dynamics.gd")
 const C=preload("res://campaign.gd")
@@ -11,7 +11,7 @@ func snapshot(name:String):
 	if not OS.get_cmdline_user_args().has("--capture"): return
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../"+name+".png"))
+	root.get_texture().get_image().save_png(OS.get_temp_dir().path_join(""+name+".png"))
 
 func run():
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
@@ -78,21 +78,26 @@ func run():
 	assert(before.distance_to(after)>before.length()*.1)
 	game.toggle_observatory()
 	game.observatory.select(sun)
-	game.observatory.zoom_by(8.)
-	assert(game.observatory.close_mode=="system" and game.observatory.close_view.bodies.size()==3)
+	var scope=game.observatory
+	for i in 50: scope._process(.05)
+	assert(scope.stage.companions.size()==3)
 	await snapshot("arche17-systeme")
 	await process_frame
-	var preview=game.observatory.close_view
-	var target_model:Node3D
-	for item in preview.model_entries:
-		if item.entry.render_id==rocky.render_id: target_model=item.node
-	var point:Vector2=preview.camera.unproject_position(target_model.global_position)*preview.size/Vector2(preview.view.size)+preview.position
-	game.observatory.click_close(point)
-	assert(game.observatory.selected.render_id==rocky.render_id)
-	assert(game.observatory.close_mode=="system" and game.observatory.close_view.bodies[0].render_id==moon.render_id)
-	await snapshot("arche17-satellite")
+	# Un clic sur une planète, à côté de son étoile, mène à elle et à son satellite.
+	var point:=Vector2.INF
+	for mark in scope.stage.marks():
+		if mark[2].render_id==rocky.render_id: point=mark[0]
+	for turn in 40:
+		if point!=Vector2.INF and scope.stage.body_at(point).get("render_id",-1)==rocky.render_id: break
+		scope.turn_by(Vector2(9.,0.))
+		for i in 6: scope._process(.05)
+		for mark in scope.stage.marks():
+			if mark[2].render_id==rocky.render_id: point=mark[0]
+	scope.aim_at(point)
+	assert(scope.selected.render_id==rocky.render_id)
+	assert(scope.stage.companions.size()==1 and scope.stage.companions[0].entry.render_id==moon.render_id)
 	game.observatory.select_parent()
-	assert(game.observatory.selected.render_id==sun.render_id and game.observatory.close_mode=="system")
+	assert(scope.selected.render_id==sun.render_id and scope.stage.companions.size()==3)
 	game.close_dialog()
 	assert(rocks.visible)
 	game.save(true)

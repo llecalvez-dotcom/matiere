@@ -5,6 +5,7 @@ extends Node3D
 ##  - dévier : cliquer sur les roches, les buses les mitraillent (impacteur cinétique) ;
 ##  - encaisser : la vitre se fissure, la production baisse, et on répare sur place.
 const C=preload("campaign.gd")
+const Frame=preload("frame.gd")
 const Keepout=preload("keepout.gd")
 const INTERVAL:=[1800.,5400.]
 const WARNING:=46.      # Secondes entre l'alerte et le premier choc.
@@ -15,11 +16,16 @@ const ZONE:=.105        # Demi-largeur de la zone verte.
 const SHOT_REST:=.16
 const MAX_BREACHES:=3
 const MENDS:=4          # Injections de résine par fissure.
-const REWARDS:={"esquive":45.,"tir":45.,"repare":60.} # Secondes de production.
+## Vitres dégagées du pôle de recherche, en degrés ; l'autre pôle est son reflet.
+## Derrière une machine, une fissure serait cachée et impossible à réparer.
+const BAYS:=[[-160.,-126.],[-84.,-66.],[-24.,45.],[135.,160.]]
+# Secondes de production. Trois fissures réparées ne valent pas plus qu'une esquive :
+# à 60 s chacune, ne rien faire rapportait quatre fois plus que réagir.
+const REWARDS:={"esquive":45.,"tir":45.,"repare":15.}
 const FACTS:={
-	"esquive":"La Station spatiale internationale fait la même chose : elle change d’orbite plusieurs fois par an pour éviter des débris.",
+	"esquive":"La Station spatiale internationale fait la même chose : elle a changé d’orbite une quarantaine de fois depuis 1999 pour éviter des débris.",
 	"tir":"C’est la défense planétaire par impact. En 2022, la sonde DART a percuté l’astéroïde Dimorphos : son orbite a raccourci de 33 minutes.",
-	"repare":"Les vaisseaux portent un bouclier de Whipple : une fine plaque, placée devant la coque, pulvérise les petits débris avant le choc."}
+	"repare":"Beaucoup de vaisseaux portent un bouclier de Whipple : une fine plaque, placée devant la coque, pulvérise les petits débris avant le choc."}
 const SOUNDS:={"alarm":preload("res://sounds/alarm.res"),"impact":preload("res://sounds/impact.res"),"thrust":preload("res://sounds/thrust.res"),
 	"shot":preload("res://sounds/shot.res"),"shatter":preload("res://sounds/shatter.res"),"weld":preload("res://sounds/weld.res"),"sealed":preload("res://sounds/sealed.res")}
 var game
@@ -55,6 +61,10 @@ func build(owner_game):
 	add_child(lamp)
 	lamp.hide()
 	restore()
+	# Quitter en pleine alerte ne la fait pas disparaître : elle revient peu après.
+	if game.state.comfort.has("danger_open"):
+		game.state.comfort.erase("danger_open")
+		game.state.comfort["danger_in"]=minf(15.,float(game.state.comfort.get("danger_in",15.)))
 
 func sound(key:String):
 	if game.state.sound and is_inside_tree(): players[key].play()
@@ -74,7 +84,7 @@ func eligible()->Array:
 	return [0,1,2].filter(func(kind): return game.state.bodies[kind]!="0")
 
 func calm()->bool:
-	return game.dialog=="" and not game.space.observing and not game.dragging and game.in_flight<=0. and game.passages.current.is_empty() and game.space.transit.is_empty()
+	return game.dialog=="" and not game.space.observing and game.gaze.focused and not game.dragging and game.in_flight<=0. and game.passages.current.is_empty() and game.space.transit.is_empty()
 
 func step(dt:float):
 	clock+=dt
@@ -83,8 +93,8 @@ func step(dt:float):
 	for item in breaches: tend(item,dt)
 	if busy():
 		visible=not game.space.observing
-		# Un écran ouvert ou le télescope suspendent la menace.
-		if game.dialog=="" and not game.space.observing: advance(dt)
+		# Un écran ouvert, le télescope ou une fenêtre à l'arrière-plan suspendent la menace.
+		if game.dialog=="" and not game.space.observing and game.gaze.focused: advance(dt)
 		elif players.alarm.playing: players.alarm.stop()
 		return
 	visible=not game.space.observing
@@ -109,6 +119,24 @@ func bearing()->float:
 	if absf(away)<62.: yaw=door+(62. if away>=0. else -62.)
 	return yaw
 
+func clear_bay(yaw:float,west:bool)->bool:
+	var at:=yaw if west else -yaw
+	return BAYS.any(func(bay): return at>=bay[0]-.01 and at<=bay[1]+.01)
+
+## Vitre dégagée la plus proche de ce cap, à l'écart des fissures déjà prises.
+func nearest_bay(yaw:float,west:bool,taken:Array)->float:
+	var best:=yaw
+	var least:=INF
+	for bay in BAYS:
+		for k in 24:
+			var at:=lerpf(bay[0],bay[1],k/23.)*(1. if west else -1.)
+			var cost:=absf(wrapf(at-yaw,-180.,180.))
+			for other in taken: cost+=6.*maxf(0.,13.-absf(wrapf(at-float(other),-180.,180.)))
+			if cost<least:
+				least=cost
+				best=at
+	return best
+
 func begin(kind:=-1):
 	clear()
 	var list:=eligible()
@@ -121,9 +149,11 @@ func begin(kind:=-1):
 	# [taille, résistance] de chaque corps.
 	var plan:Array={0:[[1.9,1],[1.4,1],[1.6,1]],1:[[4.6,4],[1.8,1]],2:[[3.2,3],[1.5,1]]}[kind]
 	var bodies:=[]
+	var taken:=breaches.filter(func(item): return item.record.west==west).map(func(item): return item.record.yaw)
 	for i in plan.size():
-		var side:=0. if i==0 else (15. if i==1 else -15.)
-		var angle:=deg_to_rad(yaw+side)
+		var spot:=nearest_bay(yaw+(0. if i==0 else (15. if i==1 else -15.)),west,taken)
+		taken.append(spot)
+		var angle:=deg_to_rad(spot)
 		var out:=Vector3(sin(angle),0.,-cos(angle))
 		var target:Vector3=home+out*3.36+Vector3.UP*([.12,-.28,.46][i])
 		var way:Vector3=(out.rotated(Vector3.UP,random.randf_range(-.10,.10))+Vector3.UP*random.randf_range(-.02,.16)).normalized()
@@ -133,8 +163,11 @@ func begin(kind:=-1):
 		var model:Node3D=rocks.create_model(kind,false,true,slot)
 		body.add_child(model)
 		model.scale=Vector3.ONE*plan[i][0]
-		if kind==2 and i==0: game.passages.tails(body,deg_to_rad(yaw))
-		if kind==2 and i==0: for tail in body.find_children("Queue*","MeshInstance3D",false,false): tail.scale*=1.7
+		if kind==2 and i==0: game.passages.tails(body,angle)
+		if kind==2 and i==0: for tail in body.find_children("Queue*","MeshInstance3D",false,false):
+			# La queue part du noyau : elle s'allonge vers le large, jamais vers l'Arche.
+			tail.scale*=1.7
+			tail.position*=1.7
 		var skins:=[]
 		for item in model.find_children("*","MeshInstance3D",true,false):
 			if item.material_override is ShaderMaterial: skins.append(item.material_override)
@@ -142,12 +175,14 @@ func begin(kind:=-1):
 		for skin in skins:
 			skin.set_shader_parameter("orbital_lighting",true)
 			skin.set_shader_parameter("orbital_light",sun)
-		bodies.append({"node":body,"model":model,"kind":kind,"slot":slot,"size":plan[i][0],"hits":plan[i][1],"full":plan[i][1],"target":target,"way":way,"yaw":wrapf(yaw+side,-180.,180.),
+		bodies.append({"node":body,"model":model,"kind":kind,"slot":slot,"size":plan[i][0],"hits":plan[i][1],"full":plan[i][1],"target":target,"way":way,"yaw":spot,
 			"west":west,"late":i*1.5,"push":0.,"axis":Vector3(random.randfn(),random.randfn(),random.randfn()).normalized(),"spin":random.randf_range(.25,.7),"state":"vient","glow":0.})
 	current={"kind":kind,"bodies":bodies,"age":0.,"phase":"alerte","hit":0,"shot":0,"yaw":yaw,"west":west}
 	aligning=false
 	cooling=0.
+	if game.signs.family>=0: game.stop_finding() # La recherche assombrit le ciel et cacherait les roches.
 	for body in bodies: place(body)
+	game.state.comfort["danger_open"]=true
 	sound("alarm")
 	game.alert.open()
 	game.space.look_at_sky(bodies[0].way)
@@ -219,10 +254,12 @@ func clear():
 	for body in current.get("bodies",[]): if is_instance_valid(body.node): body.node.queue_free()
 	current={}
 	aligning=false
+	game.state.comfort.erase("danger_open")
 	if lamp!=null: lamp.hide()
 
 func reward(key:String,name_of:String,opening:=""):
 	if key!="repare":
+		game.state.comfort.erase("danger_open")
 		game.feats.count("streak")
 		game.feats.best("intact",game.feats.counted("streak"))
 	var gift:float=maxf(60.,game.state.rate()*REWARDS[key])
@@ -290,7 +327,8 @@ func swing(body:Dictionary,dt:float):
 	var bend:Vector3=home+out*maxf(7.,ahead*.35)-body.across*9.+Vector3.UP*3.2
 	var end:Vector3=home-out*46.-body.across*20.+Vector3.UP*13.
 	var at:Vector3=body.from.lerp(bend,k).lerp(bend.lerp(end,k),k)
-	body.node.position=Keepout.push(at,float(body.size)*.6+.9,(Vector3.UP-body.across*.6).normalized())
+	# Une comète traîne sa queue : elle passe plus loin.
+	body.node.position=Keepout.push(at,float(body.size)*.6+(1.9 if body.kind==2 else .9),(Vector3.UP-body.across*.6).normalized())
 	if u>=1.:
 		body.state="parti"
 		body.node.queue_free()
@@ -299,7 +337,7 @@ func swing(body:Dictionary,dt:float):
 
 func aimed(point:Vector2)->Dictionary:
 	var camera:Camera3D=game.space.camera
-	var ray:=camera.project_ray_normal(point)
+	var ray:=Frame.ray(camera,point)
 	if not game.space.through_glass(ray): return {}
 	var best:={}
 	var least:=INF
@@ -433,6 +471,7 @@ func fade_debris(dt:float):
 
 func strike(body:Dictionary):
 	body.state="heurté"
+	game.state.comfort.erase("danger_open") # Un choc déjà encaissé ne se rejoue pas.
 	current.hit+=1
 	sound("impact")
 	game.space.jolt=.55 if soft() else 1.
@@ -449,7 +488,12 @@ func strike(body:Dictionary):
 func restore():
 	for item in breaches: if is_instance_valid(item.node): item.node.queue_free()
 	breaches.clear()
-	for record in game.state.comfort.get("breaches",[]): open_breach(record,false)
+	var taken:=[]
+	for record in game.state.comfort.get("breaches",[]):
+		# Une ancienne fissure cachée par une machine rejoint la vitre dégagée voisine.
+		if not clear_bay(float(record.yaw),record.west): record.yaw=nearest_bay(float(record.yaw),record.west,taken)
+		taken.append(record.yaw)
+		open_breach(record,false)
 
 func open_breach(record:Dictionary,fresh:bool):
 	var home:Vector3=game.space.POLE_HOME if record.west else game.space.POLE_INDUSTRY
@@ -499,12 +543,17 @@ func reachable(at:int)->bool:
 	var spot:Vector3=breaches[at].node.position
 	return spot.distance_to(game.space.camera.position)<5.2
 
-## Fissure visée, ou -1.
+## Fissure visée, la plus proche du regard, ou -1.
 func breach_hit(eye:Vector3,ray:Vector3)->int:
+	var best:=-1
+	var least:=INF
 	for i in breaches.size():
 		var toward:Vector3=breaches[i].node.position-eye
-		if toward.length()<5.2 and ray.normalized().angle_to(toward)<maxf(.10,atan(.42/toward.length())): return i
-	return -1
+		var angle:=ray.angle_to(toward)
+		if toward.length()<5.2 and angle<maxf(.10,atan(.42/toward.length())) and angle<least:
+			least=angle
+			best=i
+	return best
 
 func mend(at:int):
 	if at<0 or at>=breaches.size(): return

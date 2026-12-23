@@ -9,7 +9,7 @@ func snapshot(name:String):
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../"+name+".png"))
+	root.get_texture().get_image().save_png(OS.get_temp_dir().path_join(""+name+".png"))
 
 func run():
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
@@ -26,23 +26,23 @@ func run():
 	var cluster:Dictionary=game.space.rocks.launch(17,false)
 	game.toggle_observatory()
 	game.observatory.select(hole)
-	game.observatory.zoom_by(4.)
-	for i in 30: game.space._process(.05)
-	await snapshot("arche11-black-hole-sky")
-	game.observatory.enter_close()
-	assert(is_instance_valid(game.observatory.close_view.black_hole_material))
+	var scope=game.observatory
+	for i in 60: scope._process(.05)
+	assert(scope.stage.hole!=null)
 	await snapshot("arche11-black-hole")
-	game.observatory.close_view.pitch=.9
-	game.observatory.close_view.aim()
+	scope.turn_by(Vector2(0.,-50.))
+	for i in 20: scope._process(.05)
 	await snapshot("arche11-black-hole-high")
-	game.observatory.select(galaxy)
-	assert(is_instance_valid(game.observatory.close_view.galaxy_preview))
+	scope.select(galaxy)
+	assert(is_instance_valid(scope.stage.galaxy))
+	for i in 60: scope._process(.05)
 	await snapshot("arche11-galaxy")
-	game.observatory.close_view.pitch=1.35
-	game.observatory.close_view.aim()
+	scope.turn_by(Vector2(0.,60.))
+	for i in 20: scope._process(.05)
 	await snapshot("arche11-galaxy-plan")
-	game.observatory.select(cluster)
-	assert(is_instance_valid(game.observatory.close_view.galaxy_preview))
+	scope.select(cluster)
+	assert(is_instance_valid(scope.stage.galaxy))
+	for i in 60: scope._process(.05)
 	await snapshot("arche11-cluster")
 	game.close_dialog()
 	game.space.rocks.clear_all()

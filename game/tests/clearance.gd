@@ -60,12 +60,26 @@ func run():
 	check(least.get("vols",INF)>.0 and least.has("vols"),"Vols automatiques : marge %.2f m" % least.get("vols",INF))
 	check(least.get("livraisons",INF)>.0 and least.has("livraisons"),"Livraisons : marge %.2f m" % least.get("livraisons",INF))
 	check(least.get("astres",INF)>1.5,"Astres voisins : marge %.2f m" % least.get("astres",INF))
+	envois()
 	await rencontres()
 	buses()
 	for tail in ["",".secours",".tmp"]:
 		if FileAccess.file_exists(SAVE+tail): DirAccess.remove_absolute(SAVE+tail)
 	if failures==0: print("Coque respectée. Marges en mètres : ",least)
 	quit(failures)
+
+# Le cap de l'Arche tourne sans cesse : un débris tiré du canon ne la traverse
+# à aucun moment de la partie.
+func envois():
+	for turn in [0.,100.,209.]:
+		rocks.navigation.time=turn
+		game.space.launch_body(0,false,"50")
+		for i in 560:
+			rocks._process(.025)
+			for obj in rocks.flights:
+				if obj.body.visible and obj.age>rocks.FIRE_TIME: note("envois",K.gap(obj.body.position)-obj.body.scale.x*.5)
+		game.space.launcher.stop_fire()
+	check(least.get("envois",-1.)>.1,"Débris envoyés à la main : marge %.2f m" % least.get("envois",-1.))
 
 func rencontres():
 	var passages=game.passages

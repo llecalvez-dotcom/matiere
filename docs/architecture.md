@@ -1,4 +1,4 @@
-# Architecture technique (0.23)
+# Architecture technique (0.25)
 
 ## Exécution et responsabilités
 
@@ -41,12 +41,17 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `celestial_common.gdshaderinc`, `mineral`, `celestial`, `rings`, `star_surface`, `star_corona`, `pulsar_beam`, `nebula` (`.gdshader`), `orrery.gd` | Matières célestes : bruit, cratères, lumière commune, atmosphères, anneaux, couronnes, gaz |
 | `assembly.gd`, `bead.gdshader`, `assembly_solid.gdshader` | Assemblage par microbilles, transition vers le solide |
 | `launcher.gd`, `launch_glow.gdshader`, `launch_trail.gdshader` | Catapulte à rails, sillage et effets d'arrivée |
-| `observatory.gd`, `close_observation.gd`, `system_observation.gd` | Observation optique, exploration rapprochée, systèmes |
+| `gaze.gd` | Regard à la souris : souris capturée à bord et au télescope nu, point de visée, retour du curseur (Alt, écran, tiroir, perte de focus). Désactivé sans affichage et dans un script de test |
+| `observatory.gd` | Télescope : ciel nu par défaut, instruments sur demande, zoom lissé, visite guidée, catalogue préparé par tranches |
+| `stage.gd`, `stage.gdshader` | Vue rapprochée : l'astre part de sa taille réelle dans le ciel et grandit en plein écran devant le vrai ciel. Sa caméra copie l'orientation du télescope |
+| `close_observation.gd` | Aperçu 3D de la Fonderie. `system_observation.gd` n'est plus utilisé |
 | `galaxy_view.gd`, `galactic.gdshader`, `galaxy_particles.gdshader` | Galaxies et amas, particules instanciées |
 | `black_hole_*.gdshader*`, `accretion_disk.gdshader`, `photon_ring.gdshader` | Modèles et effets des trous noirs |
-| `universe_map.gd`, `launch_ledger.gd` | Carte, recherche historique, registre des quantités |
-| `atlas_data.gd`, `atlas_art.gd`, `landmarks.gd` | Catalogue illustré de découvertes, noms historiques |
-| `interface.gd`, `frost.gdshader` | Palette et composants communs à tous les écrans : verre dépoli, boutons en pilule, icônes rondes |
+| `universe_map.gd`, `map_points`, `map_haze`, `map_disc` (`.gdshader`) | Carte en relief : un point par astre, 150 vrais visages au plus, brume et nappes d'échelle. Rayon = logarithme de la distance, étiré là où il y a foule (`spread`) ; l'ordre des distances est toujours respecté |
+| `launch_ledger.gd` | Registre des quantités |
+| `atlas_data.gd`, `atlas_art.gd`, `landmarks.gd` | Catalogue illustré de découvertes en cinq chapitres (`Atlas.chapter`), noms historiques |
+| `frame.gd` | Zone d'interface de 1440 × 880 centrée dans l'écran. `Frame.side` : marge de chaque côté ; `Frame.cover()` : fond qui couvre tout ; `Frame.ray()` : rayon sous un point de l'interface. Ne jamais appeler `camera.project_ray_normal` avec une position d'interface |
+| `interface.gd`, `frost.gdshader`, `glass_plain.gdshader` | Palette et composants communs à tous les écrans : verre dépoli, boutons en pilule, icônes rondes |
 | `dock.gd` | Barre du bas : une icône par machine (sauf l'Atlas), nom au survol, tiroirs de petites actions, recherche |
 | `tally.gd` | Compteurs du haut, feuille suivie et fil des envois manuels |
 | `signs.gd` | Repères sur la vue : nouveaux astres, famille recherchée, loupe |

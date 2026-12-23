@@ -6,17 +6,34 @@ extends RefCounted
 const G=6.67430e-11
 const THETA=.55
 const LEAF_SIZE=6
-var root:Dictionary={}
 var samples:Dictionary={}
 var source_count:=0
+# Les cellules sont rangées dans l'ordre du parcours. `after` donne la cellule à
+# lire quand on ne descend pas dans celle-ci : ni récursion, ni dictionnaire.
+var centers:=PackedVector3Array()
+var lows:=PackedVector3Array()
+var highs:=PackedVector3Array()
+var masses:=PackedFloat64Array()
+var softenings:=PackedFloat64Array()
+var widths:=PackedFloat64Array()
+var after:=PackedInt32Array()
+var leaf_from:=PackedInt32Array() # -1 : la cellule a des enfants.
+var leaf_to:=PackedInt32Array()
+# Sources, feuille après feuille.
+var source_ids:=PackedInt64Array()
+var source_places:=PackedVector3Array()
+var source_masses:=PackedFloat64Array()
+var source_softenings:=PackedFloat64Array()
+var source_diffuse:=PackedByteArray()
 
 func rebuild(sources:Array):
 	samples.clear()
+	for list in [centers,lows,highs,masses,softenings,widths,after,leaf_from,leaf_to,source_ids,source_places,source_masses,source_softenings,source_diffuse]: list.clear()
 	for source in sources: samples[source.id]=source.position
 	source_count=sources.size()
-	root=make_node(sources,0) if not sources.is_empty() else {}
+	if not sources.is_empty(): add_cell(sources,0)
 
-func make_node(sources:Array,depth:int)->Dictionary:
+func add_cell(sources:Array,depth:int):
 	var minimum:Vector3=sources[0].position
 	var maximum:Vector3=minimum
 	var center:=Vector3.ZERO
@@ -31,10 +48,26 @@ func make_node(sources:Array,depth:int)->Dictionary:
 		softening=maxf(softening,float(source.softening))
 	var extent:Vector3=maximum-minimum
 	var width:=maxf(extent.x,maxf(extent.y,extent.z))
-	var node:Dictionary={"center":center,"mass":mass,"softening":softening,"minimum":minimum,"maximum":maximum,"width":width,"children":[],"sources":[]}
+	var cell:=centers.size()
+	centers.append(center)
+	lows.append(minimum)
+	highs.append(maximum)
+	masses.append(mass)
+	softenings.append(softening)
+	widths.append(width)
+	after.append(cell+1)
+	leaf_from.append(-1)
+	leaf_to.append(-1)
 	if sources.size()<=LEAF_SIZE or depth>=48 or width<=.001:
-		node.sources=sources
-		return node
+		leaf_from[cell]=source_ids.size()
+		for source in sources:
+			source_ids.append(source.id)
+			source_places.append(source.position)
+			source_masses.append(source.mass)
+			source_softenings.append(source.softening)
+			source_diffuse.append(1 if source.get("diffuse",false) else 0)
+		leaf_to[cell]=source_ids.size()
+		return
 	var middle:Vector3=minimum+extent*.5
 	var groups:Array=[[],[],[],[],[],[],[],[]]
 	for source in sources:
@@ -42,13 +75,8 @@ func make_node(sources:Array,depth:int)->Dictionary:
 		var octant:=int(p.x>middle.x)+2*int(p.y>middle.y)+4*int(p.z>middle.z)
 		groups[octant].append(source)
 	for group in groups:
-		if not group.is_empty(): node.children.append(make_node(group,depth+1))
-	return node
-
-func contains(node:Dictionary,position:Vector3)->bool:
-	var a:Vector3=node.minimum
-	var b:Vector3=node.maximum
-	return position.x>=a.x and position.x<=b.x and position.y>=a.y and position.y<=b.y and position.z>=a.z and position.z<=b.z
+		if not group.is_empty(): add_cell(group,depth+1)
+	after[cell]=centers.size()
 
 static func distance(a:Vector3,b:Vector3)->float:
 	var delta:=a-b
@@ -68,20 +96,31 @@ static func sphere_field(position:Vector3,source_position:Vector3,mass:float,rad
 	return delta*(G*mass/denominator) if denominator>0. else Vector3.ZERO
 
 func acceleration(position:Vector3,exclude:int=-1,exclude_parent:int=-1)->Vector3:
-	if root.is_empty(): return Vector3.ZERO
-	return traverse(root,position,exclude,exclude_parent)
-
-func traverse(node:Dictionary,position:Vector3,exclude:int,exclude_parent:int)->Vector3:
-	if node.children.is_empty():
-		var total:=Vector3.ZERO
-		for source in node.sources:
-			if source.id!=exclude and source.id!=exclude_parent:
-				total+=field(position,source.position,source.mass,source.softening) if source.get("diffuse",false) else sphere_field(position,source.position,source.mass,source.softening)
-		return total
-	var separation:float=distance(position,node.center)
-	var excluded:bool=(samples.has(exclude) and contains(node,samples[exclude])) or (samples.has(exclude_parent) and contains(node,samples[exclude_parent]))
-	if not excluded and separation>0. and node.width/separation<THETA and node.softening<separation*.5:
-		return field(position,node.center,node.mass,node.softening)
 	var total:=Vector3.ZERO
-	for child in node.children: total+=traverse(child,position,exclude,exclude_parent)
+	# Une cellule qui contient un corps à ignorer doit être ouverte.
+	var first:bool=samples.has(exclude)
+	var second:bool=samples.has(exclude_parent)
+	var first_at:Vector3=samples[exclude] if first else Vector3.ZERO
+	var second_at:Vector3=samples[exclude_parent] if second else Vector3.ZERO
+	var cell:=0
+	var count:=centers.size()
+	while cell<count:
+		var from:=leaf_from[cell]
+		if from>=0:
+			for i in range(from,leaf_to[cell]):
+				var id:=source_ids[i]
+				if id==exclude or id==exclude_parent: continue
+				total+=field(position,source_places[i],source_masses[i],source_softenings[i]) if source_diffuse[i]==1 else sphere_field(position,source_places[i],source_masses[i],source_softenings[i])
+			cell=after[cell]
+			continue
+		var separation:=distance(position,centers[cell])
+		if separation>0. and widths[cell]/separation<THETA and softenings[cell]<separation*.5 and not (first and inside(cell,first_at)) and not (second and inside(cell,second_at)):
+			total+=field(position,centers[cell],masses[cell],softenings[cell])
+			cell=after[cell]
+		else: cell+=1
 	return total
+
+func inside(cell:int,position:Vector3)->bool:
+	var a:=lows[cell]
+	var b:=highs[cell]
+	return position.x>=a.x and position.x<=b.x and position.y>=a.y and position.y<=b.y and position.z>=a.z and position.z<=b.z

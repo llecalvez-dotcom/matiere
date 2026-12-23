@@ -284,6 +284,7 @@ func make_sound(shot:bool)->AudioStreamWAV:
 		else:
 			phase+=TAU*(48.+t*87.)/wave.mix_rate
 			sample=(.29*sin(phase)+.12*sin(phase*2.)+.07*noise)*smoothstep(0.,.25,t)*smoothstep(0.,.12,seconds-t)
+		sample*=minf(1.,t*600.) # Sans cette attaque, le tir commence par un claquement.
 		bytes.encode_s16(i*2,int(clampf(sample,-1.,1.)*28000.))
 	wave.data=bytes
 	return wave

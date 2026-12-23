@@ -6,7 +6,7 @@ const SOUND=preload("res://sounds/genesis.res")
 # Titre, texte, durée. Le son est écrit sur ces durées (tools/effets_sonores.py).
 const CUTS:=[
 	["Tout se rejoint","Tes astres retombent vers un même point. Cette contraction est imaginée : l’univers réel, lui, s’étend toujours.",7.],
-	["Un seul point","Toute la matière, tout l’espace, dans moins que la taille d’un atome.",3.5],
+	["Un seul point","Tout ce que nous voyons du ciel aurait tenu dans moins que la taille d’un atome.",3.5],
 	["Big Bang","Très chaud et très dense, l’univers se dilate et se refroidit. La matière pourra bientôt s’assembler.",9.]]
 const SIZES:=[.30,.42,.40,.55,.85,.90,1.25,.80,1.0,1.15,1.5,.55,.42,.55,1.7,1.5,2.3,2.6]
 const EFFECTS:=[["Collecte","collector","Production de matière",5],["Clics","atom","Matière par clic",12],["Fabrication","foundry","Vitesse de fabrication",10],["Automates","automates","Vitesse des automates",10],["Recherche","lab","Prix des recherches",-13]]
@@ -29,7 +29,7 @@ func build(owner_game):
 	music=AudioStreamPlayer.new()
 	music.stream=SOUND
 	music.volume_db=-3.
-	add_child(music)
+	game.add_child(music)
 	for i in CUTS.size():
 		var stage:=Node3D.new()
 		view.add_child(stage)
@@ -114,7 +114,9 @@ func finish():
 		open(2)
 		clock=CUTS[2][2]
 		# Le son saute la contraction, mais garde la résonance.
-		if music.playing: music.seek(13.)
+		if music.playing:
+			music.seek(13.)
+			ease_music(-3.)
 	finished=true
 	controls.hide()
 	show_report()
@@ -268,7 +270,7 @@ func why_not(i:int)->String:
 	var rank:int=state.prestige_ranks[i]
 	if rank>=5 or state.can_prestige(i): return ""
 	if state.bangs<rank+1: return "Niveau %d après %d Big Bang" % [rank+1,rank+1]
-	if state.prestige_earned<(rank+1)*5: return "À %d points gagnés" % ((rank+1)*5)
+	if state.prestige_earned<(rank+1)*5: return "Dès %d points gagnés en tout" % ((rank+1)*5)
 	return "Il manque %d point%s" % [state.prestige_price(i)-state.points,"s" if state.prestige_price(i)-state.points>1 else ""]
 
 func spend(i:int):

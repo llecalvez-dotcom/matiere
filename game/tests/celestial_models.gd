@@ -78,7 +78,8 @@ func run():
 		var start:float=rocks.FIRE_TIME
 		entry.age=start-.12
 		rocks._process(.001)
-		assert(not entry.body.visible)
+		# Un débris est sa propre charge : il occupe le rail, pas plus gros qu'elle.
+		assert(entry.body.visible==entry.direct and (not entry.direct or entry.body.scale.x<=rocks.LOAD_SIZE+.01))
 		if not entry.direct: assert(entry.payload.visible and entry.payload.position.distance_to(rocks.MUZZLE)>.5)
 		entry.age=start+.25
 		rocks._process(.001)
@@ -87,9 +88,21 @@ func run():
 		entry.age=rocks.FLIGHT_END+.2
 		rocks._process(.001)
 		assert(entry.body.visible and (entry.direct or entry.portal.visible and not entry.payload.visible))
+		# Un astre arrive éclairé du côté du joueur, jamais en silhouette noire.
+		var skins:Array=[] if kind>=7 and kind<=10 else rocks.skins_of(entry).duplicate()
+		var toward:Vector3=(rocks.viewer_offset-entry.body.position).normalized()
+		for skin in skins: assert(skin.get_shader_parameter("orbital_lighting") and skin.get_shader_parameter("orbital_light").dot(toward)>.5,"Arrivée éclairée, famille %d" % kind)
+		# Ni la taille ni l'orientation ne sautent quand l'astre prend sa place.
+		var pause:float=(entry.duration-.002-entry.age)/40.
+		for i in 40: rocks._process(pause)
+		var pose:Transform3D=entry.body.transform
+		var final:=Basis(rocks.facing(entry))
+		assert(pose.basis.get_rotation_quaternion().angle_to(final.get_rotation_quaternion())<.01,"Rotation à la pose, famille %d" % kind)
+		assert(absf(pose.basis.x.length()/(entry.scale*entry.size_factor)-1.)<.02,"Taille à la pose, famille %d" % kind)
 		entry.age=rocks.FLIGHT_END+20.
 		for i in 3: rocks._process(.001)
 		assert(entry.settled and rocks.flights.is_empty() and not is_instance_valid(entry.trail))
+		for skin in skins: assert(not skin.get_shader_parameter("orbital_lighting"),"Lumière du ciel une fois posé, famille %d" % kind)
 		space.launcher.stop_fire()
 	# Le canon se déploie, recule au tir puis disparaît.
 	var fired:Dictionary=space.launch_body(1,false)

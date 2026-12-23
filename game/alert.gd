@@ -13,6 +13,7 @@ var options:Control
 var dial:Control
 var patch:Button
 var patch_note:Label
+var dodge_note:Label
 var message:=""
 var message_time:=0.
 
@@ -26,7 +27,7 @@ func build(owner_game):
 	options=Control.new()
 	options.mouse_filter=MOUSE_FILTER_IGNORE
 	put(banner,options,0,0,664,150)
-	var rows:=[["dodge","Esquiver","Tire le levier"],["aim","Détruire","Clique les roches"],["wrench","Encaisser","Répare ensuite"]]
+	var rows:=[["dodge","Esquiver","R : aller au levier"],["aim","Détruire","Vise et clique"],["wrench","Encaisser","Répare ensuite"]]
 	for i in 3:
 		var x:=120.+i*178.
 		var box_of:Control
@@ -34,7 +35,8 @@ func build(owner_game):
 		else: box_of=panel(options,x,74,170,62,TILE,CLEAR,13)
 		icon(box_of,rows[i][0],12,17,SAGE if i<2 else SAND,1.)
 		label(box_of,rows[i][1],48,9,120,24,16,WHITE,true)
-		label(box_of,rows[i][2],48,32,120,20,13,MUTED)
+		var line:=label(box_of,rows[i][2],48,32,120,20,13,MUTED)
+		if i==0: dodge_note=line
 		if i==0: box_of.tooltip_text="Aller au poste de manœuvre"
 	dial=Control.new()
 	dial.mouse_filter=MOUSE_FILTER_IGNORE
@@ -63,8 +65,10 @@ func tell(text:String):
 	message=text
 	message_time=2.6
 
+## R, ou la case « Esquiver » : aller au levier, puis le tirer une fois devant.
 func go_to_lever():
-	game.space.go_to_lever()
+	if game.space.at_lever(): game.threats.pull(game.space.player_position.x<0.)
+	else: game.space.go_to_lever()
 
 func show_breach():
 	var list:Array=game.threats.breaches
@@ -83,7 +87,7 @@ func step(dt:float):
 	patch.visible=torn>0 and not threats.busy() and game.dialog=="" and not game.space.observing and not game.signs.banner.visible
 	if patch.visible:
 		patch.position.y=84. if game.hint.visible else 24.
-		patch_note.text="Production −%d %%   ·   clique pour y aller" % roundi((1.-game.state.hull())*100.)
+		patch_note.text="Production −%d %%   ·   R pour y aller" % roundi((1.-game.state.hull())*100.)
 	if not on:
 		queue_redraw()
 		return
@@ -92,11 +96,13 @@ func step(dt:float):
 	seconds.text=str(ceili(left))
 	heading.text=threats.title()
 	options.visible=not threats.aligning
+	dodge_note.text="R : tirer le levier" if game.space.at_lever() else "R : aller au levier"
 	dial.visible=threats.aligning
 	if threats.aligning:
 		note.text="Appuie sur Espace, ou clique, quand l’aiguille est dans la zone claire"
 		dial.queue_redraw()
 	elif message_time>0.: note.text=message
+	elif game.space.at_lever(): note.text="Tire le levier : clique dessus, ou appuie sur R"
 	else: note.text="Choisis ta réponse. Sans rien faire, l’Arche sera percutée."
 	note.add_theme_color_override("font_color",GOLD if message_time>0. and not threats.aligning else MUTED)
 	queue_redraw()
@@ -114,10 +120,12 @@ func draw_dial():
 
 # Viseurs : quatre coins autour de chaque roche, sa distance et sa résistance.
 func _draw():
-	if game==null or not banner.visible: return
+	if game==null or not banner.visible or not game.threats.busy(): return
 	var camera:Camera3D=game.space.camera
 	var focal:=440./tan(deg_to_rad(camera.fov*.5))
 	var outside:=0.
+	# La roche visée s'éclaire : c'est elle que le clic touchera.
+	var locked:Dictionary=game.threats.aimed(game.gaze.CENTER if game.gaze.steering else get_local_mouse_position())
 	for body in game.threats.current.bodies:
 		if body.state!="vient" or not is_instance_valid(body.node): continue
 		var ray:Vector3=body.node.position-camera.global_position
@@ -127,15 +135,16 @@ func _draw():
 			outside=signf(heading_of)
 			continue
 		var at:=Vector2(720.+local.x*focal/-local.z,440.-local.y*focal/-local.z)
-		if not Rect2(20,20,1400,740).has_point(at) or (at.y<330. and (at.x<350. or at.x>1034.)) or (at.y<180. and at.x>350.):
+		if not Rect2(20.-Frame.side,20,1400.+2.*Frame.side,740).has_point(at) or (at.y<330. and (at.x<350. or at.x>1034.)) or (at.y<180. and at.x>350.):
 			outside=signf(heading_of)
 			continue
 		var half:=clampf(body.size*.62*focal/-local.z,17.,230.)
-		var tone:Color=CORAL.lerp(WHITE,body.glow)
+		var hot:bool=locked.get("node")==body.node
+		var tone:Color=CORAL.lerp(WHITE,1. if hot else body.glow)
 		var arm:=clampf(half*.45,8.,34.)
 		for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
 			var tip:Vector2=at+corner*half
-			draw_polyline(PackedVector2Array([tip-Vector2(corner.x*arm,0),tip,tip-Vector2(0,corner.y*arm)]),tone,2.4,true)
+			draw_polyline(PackedVector2Array([tip-Vector2(corner.x*arm,0),tip,tip-Vector2(0,corner.y*arm)]),tone,3.4 if hot else 2.4,true)
 		draw_string(heavy,at+Vector2(-60,half+20.),"%d m" % roundi(ray.length()),HORIZONTAL_ALIGNMENT_CENTER,120,14,tone)
 		if body.full>1:
 			for i in body.full:

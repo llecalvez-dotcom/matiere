@@ -5,6 +5,7 @@ uniform bool orbital_lighting = false;
 uniform vec3 orbital_light = vec3(-.72,.6,.54);
 uniform int quality = 0; // 0 ciel, 1 laboratoire, 2 exploration rapprochée
 uniform float seed = 0.;
+uniform float lift = 0.; // vue rapprochée : la face nuit garde un peu de clarté
 uniform float glow = 0.; // chaleur résiduelle de fabrication
 // Direction de l'étoile dominante vue de l'Arche, commune à tout le ciel.
 global uniform vec3 celestial_sun;
@@ -105,7 +106,7 @@ vec3 key_color(){
 	return (quality==0 && !orbital_lighting)?celestial_sun_color:vec3(1.,.97,.92);
 }
 // Remontée de la face nuit : le relief reste lisible sans aplatir le terminateur.
-float fill_light(){ return quality==1?.16:quality==2?.07:.11; }
+float fill_light(){ return (quality==1?.16:quality==2?.07:.11)+lift; }
 vec3 incandescence(float heat){
 	return mix(vec3(.55,.03,.004),vec3(1.,.42,.06),smoothstep(.2,.75,heat))*heat+vec3(1.,.85,.55)*smoothstep(.7,1.2,heat);
 }

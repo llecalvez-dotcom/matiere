@@ -19,7 +19,7 @@ class Case extends Control:
 	var glow:Control
 	func _init():
 		clip_contents=true
-		for i in 26: motes.append([fposmod(i*.618,1.),fposmod(i*.377,1.),.05+.09*fposmod(i*.271,1.)])
+		for i in 26: motes.append([fposmod(i*.7549,1.),fposmod(i*.5698,1.),.05+.09*fposmod(i*.271,1.)])
 	func show_sheet(key:String):
 		if window!=null: window.queue_free()
 		if glow!=null: glow.queue_free()
@@ -90,9 +90,9 @@ func build(owner_game):
 		put(card,bay.vitrine,12,12,case_w,162 if count<3 else 112)
 		var left:=case_w+(32. if count<3 else 26.)
 		var room:=width-left-14.
-		bay.name=paragraph(card,"",left,13,room-34.,56,16 if count<3 else 14,WHITE)
+		bay.name=paragraph(card,"",left,13,room-34.,56 if count<3 else 72,16 if count<3 else 14,WHITE)
 		bay.name.add_theme_font_override("font",heavy)
-		bay.note=paragraph(card,"",left,70,room,46,15 if count<3 else 13,MUTED)
+		bay.note=paragraph(card,"",left,70 if count<3 else 86,room,46,15 if count<3 else 13,MUTED)
 		bay.gauge=gauge(card,left if count<3 else 14.,128. if count<3 else 156.,room if count<3 else width-28.,4.)
 		bay.leave=icon_action(card,"close",width-42.,12,30,func(): game.withdraw_study(bay.key),"Retirer la feuille   ·   son coût est rendu")
 		bay.leave.get_child(0).scale=Vector2.ONE*.62
@@ -121,6 +121,9 @@ func step(_dt:float):
 			bay.key=key
 			bay.done=done
 			bay.name.text=game.study_title(key) if key!="" else "Chambre libre"
+			var letters:=16 if bays.size()<3 else 14
+			while letters>11 and heavy.get_multiline_string_size(bay.name.text,HORIZONTAL_ALIGNMENT_LEFT,bay.name.size.x,letters).y>(48. if bays.size()<3 else 66.): letters-=1
+			bay.name.add_theme_font_size_override("font_size",letters)
 			bay.name.add_theme_color_override("font_color",WHITE if key!="" else MUTED)
 			bay.leave.visible=key!="" and not done
 			bay.gauge.visible=key!="" and not done

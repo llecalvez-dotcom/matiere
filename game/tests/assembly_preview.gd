@@ -11,7 +11,7 @@ func run():
 	ship.cinema(-1.)
 	ship.turn(-51.-ship.yaw,0.)
 	ship.camera.fov=51.5
-	var output:=ProjectSettings.globalize_path("res://../../assembly-frames")
+	var output:=OS.get_temp_dir().path_join("assembly-frames")
 	DirAccess.make_dir_recursive_absolute(output)
 	for frame in range(int((DURATION+1.)*FRAME_RATE)):
 		var elapsed:=float(frame)/FRAME_RATE

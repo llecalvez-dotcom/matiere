@@ -43,7 +43,7 @@ func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 		blast.custom_aabb=AABB(-Vector3.ONE,Vector3.ONE*2.)
 		blast.material_override=rocks.shaded(preload("stellar_shell.gdshader"),{"style":1,"seed":fmod(slot*1.618,6.2)})
 		view.add_child(blast)
-	elif stellar.is_star(kind) and phase==2:
+	elif stellar.is_star(kind) and phase==2 and kind!=7: # Une naine rouge s'éteint sans nébuleuse.
 		model=rocks.create_model(14,false,true,slot)
 		rotating_cloud=model
 		expansion=true
@@ -68,7 +68,7 @@ func build(rocks:Node3D,kind:int,phase:int=0,slot:int=0):
 	if kind==15:
 		pitch=.52
 		distance=1.32
-	if kind>=7 and kind<=10 and phase<2 and model.get_child_count()>0:
+	if kind>=7 and kind<=10 and phase<3 and model.get_child_count()>0 and not expansion and blast==null:
 		rocks.set_stellar_parameter(model,"phase",float(phase))
 	aim()
 

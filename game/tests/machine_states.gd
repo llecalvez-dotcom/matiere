@@ -34,8 +34,13 @@ func run():
 	for key in ["pole:industry","foundry","archives","automates"]: state.researched[key]=true
 	state.known_collector=1
 	game.refresh()
+	assert(space.machines[2].caption.text=="CONSTRUIRE  ·  150" and space.machines[5].caption.text=="CONSTRUIRE  ·  20")
+	assert(space.machines[1].caption.text.begins_with("CONSTRUIRE  ·  "))
 	for id in [1,2,4,5]:
 		assert(space.station_ghosts[id])
+		# Le nom et le prix d'un plan se lisent sur un écran resté sombre.
+		var screens:Array=space.machines[id].base.find_children("*","MeshInstance3D",true,false).filter(func(piece): return piece.has_meta("screen"))
+		assert(screens.size()==1 and screens[0].material_override==space.ghost_screen)
 		for swarm in space.machines[id].base.find_children("*","MultiMeshInstance3D",true,false): assert(not swarm.visible)
 	for key in ["collector","foundry","archives","automates"]: state.built[key]=true
 	state.big_bang_discovered=true
@@ -67,6 +72,15 @@ func run():
 	var cell:Vector4=works.works.get_shader_parameter("cells")[4]
 	assert(cell.x==2. and cell.y==3. and absf(cell.z-.75)<.01 and cell.w==1.)
 	assert(shown(works,2,"filled")==1. and works.matter.output.fill>.99)
+	# Les pupitres accordent leurs mots et disent ce qui manque.
+	assert(space.machines[2].caption.text=="1 ACTIF" and space.machines[1].caption.text=="MAX")
+	state.level=1
+	game.refresh()
+	assert(space.machines[1].caption.text=="PLAN À ÉTUDIER")
+	state.level=0
+	game.refresh()
+	assert(space.machines[5].caption.text=="COLLECTEUR REQUIS")
+	state.level=35
 	# Archives et Fonderie.
 	state.credited[2]="7"
 	state.foundry_rank=6
@@ -112,6 +126,14 @@ func run():
 	game.refresh()
 	for i in pieces.size():
 		if pieces[i]!=space.machines[4].lit: assert(pieces[i].material_override==before[i])
+	# Au laboratoire, le panneau, la lampe et le microscope touchent le plan de travail.
+	var desk:Node3D=space.machines[6].base
+	for spot in [Vector3(0,0,-.10),Vector3(-.65,0,.29),Vector3(.43,0,.24)]:
+		var lowest:=9.
+		for piece in desk.find_children("*","MeshInstance3D",true,false):
+			var box:AABB=desk.global_transform.affine_inverse()*piece.global_transform*piece.get_aabb()
+			if box.position.y>-.76 and box.grow(.001).has_point(Vector3(spot.x,box.get_center().y,spot.z)): lowest=minf(lowest,box.position.y)
+		assert(lowest<-.715,"Objet flottant au-dessus du plan de travail : %.3f" % lowest)
 	# Un nouveau cycle remet les machines à zéro.
 	state.level=0
 	state.stock=0.
