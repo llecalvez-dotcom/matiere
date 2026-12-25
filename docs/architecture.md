@@ -1,4 +1,4 @@
-# Architecture technique (0.29)
+# Architecture technique (0.32)
 
 ## Exécution et responsabilités
 
@@ -30,10 +30,13 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `keepout.gd` | Enveloppe de la coque : distance (`gap`), écartement (`push`), distance minimale des petits corps (`berth`) |
 | `threats.gd`, `alert.gd`, `breach.gdshader`, `leak.gdshader` | Rencontres dangereuses : approche, esquive, tir, fissures, réparation ; bandeau, viseurs et aiguille |
 | `genesis.gd` | Cinématique du Big Bang (hérite de `finale.gd`) et répartition obligatoire des points |
-| `missions.gd` | Défis du moment : choix, suivi, récompense ; bandeau en haut à droite, qui montre l'action la plus utile (`now`) et y conduit au clic |
+| `missions.gd` | Défis du moment : choix, suivi, récompense ; bandeau en haut à droite, qui montre une seule action, la plus utile (`now`). Un clic ou Entrée y conduit puis l'exécute (`act`, `main.act_now`, `main.go_and_use`) |
+| `choir.gd` | Voix de l'univers : une boucle par famille présente, cloches d'arrivée, fanfare, ronron de la Fonderie. Sons calculés par `tools/voix.py` |
+| `exposants.ttf`, `exposants_gras.ttf` | Chiffres en exposant dessinés pour le jeu (`tools/exposants.py`), placés devant la police du système par `interface.type` |
 | `duties.gd` | Tâches de bord : cinq activités courtes dans l'Arche, leur rythme et leur récompense |
 | `challenges.gd` | Défis au long cours, paliers, insignes, avantages permanents (`comfort.feats`, lus par `economy.perk`) |
-| `logbook.gd` | Écran du carnet de défis |
+| `first_sight.gd`, `window_photo.gdshader` | Fenêtre d'un objet créé pour la première fois, à lire avant de continuer (`main.meet`, `present`, `finish_reading`) |
+| `logbook.gd` | Écran du carnet : défis, échelons, avantages |
 | `paperwork.gd`, `memo.gd`, `paper.gdshader`, `paper_shadow.gdshader` | Bureau du laboratoire, dans l'Arche : une feuille de papier par étude possible (survol, déplacement, prise en main, tas, étalement) et les cadres où elles s'étudient. `memo.gd` compose la feuille, imprimée une à la fois |
 | `desk.gd` | Gestes et boutons quand le joueur est penché. La caméra est dans `space.lean_over` et `space.desk_camera` ; le contenu vient de `main.sync_desk` |
 | `study_room.gd`, `lab_schematic.gd` | Ancien écran du laboratoire, plus utilisé depuis la 0.29 |

@@ -101,8 +101,8 @@ func climb(s,level:int):
 		unlock_available(s)
 		populate(s)
 
-# Entre deux collecteurs, le joueur lance le corps qui rapporte le plus de valeur
-# pour un dixième du prochain prix.
+# Entre deux collecteurs, le joueur lance le corps dont le prochain échelon est le
+# moins cher, pour un dixième du prochain prix.
 func populate(s,parts:=1):
 	if s.level>=C.PRICE.size(): return
 	var budget:float=s.collector_total_price()*.10/parts
@@ -116,7 +116,7 @@ func best_value(s)->int:
 	var ratio:=INF
 	for i in C.NAMES.size():
 		if s.category_unlocked(i) and i<=s.foundry_rank and s.missing(i)!="0":
-			var price:float=C.COST[i]/pow(10.,i)
+			var price:float=C.COST[i]*float(s.to_next_rung(i))
 			if price<ratio:
 				best=i
 				ratio=price
@@ -129,6 +129,7 @@ func dispatch(s,kind:int,qty:float):
 		var income:float=s.rate()*(1.+profile.extra)+profile.clicks*s.click_amount()
 		var lot:=clampf(floorf((s.stock+income*150.)/C.COST[kind]),1.,left)
 		fund(s,lot*C.COST[kind])
+		if s.missing(kind)=="0": return # Des étoiles mortes ont fini la famille entre-temps.
 		act("fabrication",s)
 		assert(s.build(kind,0))
 		lot=float(s.batch)
@@ -166,6 +167,8 @@ func simulate(resets:int,name:String)->float:
 		if profile.invest:
 			for category in [0,2,3,1,4]:
 				while s.can_prestige(category): assert(s.buy_prestige(category))
+		# Dès le deuxième Big Bang, le joueur choisit son univers parmi trois.
+		if cycle>0: s.comfort["law"]=[0,1,4,3][cycle%4]
 		journal.append(snappedf(elapsed/3600.,.01))
 	climb(s,35)
 	unlock_available(s)
@@ -183,6 +186,12 @@ func simulate(resets:int,name:String)->float:
 			advance(s,2.)
 			s.factory_events.clear()
 			steps+=1
+			if steps%60!=0: continue
+			# En regardant finir ses automates, le joueur améliore ceux qu'il peut payer.
+			for kind in C.NAMES.size():
+				if s.missing(kind)=="0" or s.factory_ranks[kind]>=5 or s.stock<s.factory_price(kind): continue
+				if s.buy_factory(kind): act("automate",s)
+				break
 	else:
 		for kind in C.NAMES.size():
 			while s.missing(kind)!="0": dispatch(s,kind,minf(pow(10.,s.level-1),float(s.missing(kind))))

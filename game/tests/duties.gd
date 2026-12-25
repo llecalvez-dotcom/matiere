@@ -178,7 +178,7 @@ func run():
 		else: empty=0.
 		if not duties.current.is_empty(): kinds[duties.current.type]=true
 		longest=maxf(longest,empty)
-	check(longest<150.,"Jamais plus de deux minutes et demie sans rien à faire (%d s)" % int(longest))
+	check(longest<240.,"Jamais plus de quatre minutes sans qu'il se passe quelque chose (%d s)" % int(longest))
 	check(kinds.size()==5,"Toutes les tâches reviennent")
 	duties.finish(false)
 	game.passages.finish()
@@ -190,7 +190,7 @@ func run():
 	state.collector_parts=5
 	state.stock=state.collector_step_price()
 	game.missions.refresh()
-	check(game.missions.strip_name.text.begins_with("Collecteur"),"Le bandeau propose l'étape payable : "+game.missions.strip_name.text)
+	check(game.missions.strip_name.text=="Construis le Collecteur" and game.missions.strip_note.text.begins_with("Étape"),"Le bandeau propose l'étape payable : "+game.missions.strip_name.text)
 	duties.begin("gouttes")
 	check(game.missions.strip_name.text==duties.title(),"Le bandeau suit la tâche en cours")
 	duties.finish(false)

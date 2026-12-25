@@ -22,7 +22,8 @@ Ni la NASA ni l'ESO ne soutiennent le jeu : ne pas utiliser leurs logos, ni le l
 - Astronaute du menu : modelé par `game/drifter.gd` depuis la 0.26. L'ancienne image `game/astronaut.png`, d'origine inconnue, reste dans le dépôt mais ne sert plus et n'entre pas dans les applications exportées.
 - `game/finale_music.res` : musique du grand final, synthétisée par `tools/finale_music.py`, sans échantillon extérieur.
 - Sons du jeu : synthétisés au lancement (`main.gd`).
-- `game/sounds/` : Big Bang, alerte, impact, propulseurs, tir, éclatement et soudure, synthétisés par `tools/effets_sonores.py`, sans échantillon extérieur.
+- `game/sounds/` : Big Bang, alerte, impact, propulseurs, tir, éclatement et soudure, synthétisés par `tools/effets_sonores.py` ; voix des 18 familles, cloche, ronron et éclat, synthétisés par `tools/voix.py`. Aucun échantillon extérieur.
+- `game/exposants.ttf`, `game/exposants_gras.ttf` : chiffres en exposant, tracés par `tools/exposants.py`.
 - `game/icon.svg` : icône du projet.
 
 ## Logiciels

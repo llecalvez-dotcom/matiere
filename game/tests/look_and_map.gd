@@ -165,9 +165,10 @@ func approaches():
 	for i in 80: scope._process(.05)
 	check(not is_instance_valid(scope.stage),"Le retour s'achève")
 	# La molette va jusqu'à l'astre visé, sans qu'on ait à cliquer.
-	scope.gaze_goal=scope.heading_to(planet.direction)
+	# On vise le corps lui-même : le joueur n'est pas au centre exact de l'Arche.
+	scope.gaze_goal=scope.heading_to((planet.body.global_position-space.camera.global_position).normalized())
 	for i in 20: scope._process(.05)
-	for i in 3: scope.zoom_by(1.22,space.camera.unproject_position(planet.direction*100.)-Vector2(load("res://frame.gd").side,0.))
+	for i in 3: scope.zoom_by(1.22,space.camera.unproject_position(planet.body.global_position)-Vector2(load("res://frame.gd").side,0.))
 	check(is_instance_valid(scope.stage) and not scope.selected.is_empty() and scope.selected.kind>=3,"La molette mène à l'astre visé")
 	# Une étoile qui change d'état garde sa taille à l'écran.
 	scope.select(star)

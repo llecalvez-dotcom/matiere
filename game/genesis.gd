@@ -8,6 +8,7 @@ const CUTS:=[
 	["Tout se rejoint","Tes astres retombent vers un même point. Cette contraction est imaginée : l’univers réel, lui, s’étend toujours.",7.],
 	["Un seul point","Tout ce que nous voyons du ciel aurait tenu dans moins que la taille d’un atome.",3.5],
 	["Big Bang","Très chaud et très dense, l’univers se dilate et se refroidit. La matière pourra bientôt s’assembler.",9.]]
+const LAW_WORDS:=["Roches doublées : ta collecte grandit deux fois plus vite","Planètes doublées : elles nourrissent aussi ta collecte","Étoiles doublées, et ta collecte s’en nourrit","Astres compacts doublés, et ta collecte s’en nourrit","Galaxies doublées, et ta collecte s’en nourrit"]
 const SIZES:=[.30,.42,.40,.55,.85,.90,1.25,.80,1.0,1.15,1.5,.55,.42,.55,1.7,1.5,2.3,2.6]
 const EFFECTS:=[["Collecte","collector","Production de matière",5],["Clics","atom","Matière par clic",12],["Fabrication","foundry","Vitesse de fabrication",10],["Automates","automates","Vitesse des automates",10],["Recherche","lab","Prix des recherches",-13]]
 var past:Array=[]        # Quantités de l'univers qui s'achève.
@@ -197,7 +198,7 @@ func show_report():
 	label(report,"Répartis tes points",36,24,360,40,27,WHITE,true)
 	label(report,"Ces bonus sont permanents, d’un univers à l’autre.",36,62,420,24,15,MUTED)
 	label(report,str(state.points),440,18,154,54,44,SAND if state.points>0 else MUTED,true,2)
-	label(report,"point restant" if state.points==1 else "points restants",440,66,154,22,13,MUTED,false,2)
+	label(report,"point restant" if state.points==1 else "points restants",440,66,154,22,14,MUTED,false,2)
 	for i in EFFECTS.size():
 		var y:=104.+i*106.
 		var rank:int=state.prestige_ranks[i]
@@ -211,9 +212,9 @@ func show_report():
 		var buy:=action(report,price,482,y+26,108,44,spend.bind(i),state.can_prestige(i),16)
 		buy.disabled=not state.can_prestige(i)
 		var need:=why_not(i)
-		if need!="": label(report,need,250,y+66,222 if placed[i]==0 else 172,22,13,GOLD,false,2)
-	var ready:bool=not state.affordable()
-	var note:="Place tous tes points pour continuer."
+		if need!="": label(report,need,250,y+66,222 if placed[i]==0 else 172,22,14,GOLD,false,2)
+	var ready:bool=not state.affordable() and not state.choosing_law()
+	var note:="Place tous tes points pour continuer." if state.affordable() else "Choisis la nature de ton univers, à gauche."
 	if ready: note="Tout est prêt." if state.points==0 else "%d point%s en réserve pour le prochain Big Bang : aucun niveau n’est encore à ce prix." % [state.points,"s" if state.points>1 else ""]
 	label(report,note,36,638,560,24,14,SAGE if ready else GOLD,false,1)
 	var go:=action(report,"Commencer ce nouvel univers",26,676,578,62,leave.bind(false),ready,20)
@@ -221,6 +222,7 @@ func show_report():
 	go.name="Go"
 	report.name="Repartition"
 	summary()
+	if state.comfort.has("law_offer"): offer_laws()
 
 func summary():
 	var card:=Control.new()
@@ -242,13 +244,36 @@ func summary():
 	shadow.mouse_filter=MOUSE_FILTER_IGNORE
 	put(card,shadow,-140,-90,940,430)
 	label(card,"Univers n° %d" % (game.state.bangs+1),0,0,620,64,46,WHITE,true)
-	paragraph(card,"Tout repart de zéro : matière, machines, plans, lois et progression.",0,68,560,52,18,Color("d8dfd9"))
+	paragraph(card,"Tout repart de zéro : matière, machines, plans et astres lancés.",0,68,560,52,18,Color("d8dfd9"))
 	label(card,"Production de base   × %s" % game.number(game.state.multiplier()),0,124,600,30,20,SAND,true)
 	paragraph(card,"Tu gardes tes bonus, les pages de l’Atlas, tes expériences résolues et tes rencontres.",0,162,560,50,16,Color("aebab9"))
 	if not story.is_empty(): label(card,"Univers précédent : %s objets, %s" % [C.compact(str(story.sent)),story.progress],0,222,620,26,15,MUTED)
 
+## Trois univers possibles : chacun double les échelons d'un métier.
+func offer_laws():
+	var state=game.state
+	var offer:Array=state.comfort.law_offer
+	var card:=screen(self,46,96,600,102+offer.size()*78,36,.74)
+	card.name="Lois"
+	label(card,"Choisis ton univers",32,18,400,40,25,WHITE,true)
+	for i in offer.size():
+		var law:=int(offer[i])
+		var chosen:bool=state.law()==law
+		var row:=tile(card,22,72+i*78,556,70,choose_law.bind(law),chosen,24)
+		row.name="Loi%d" % law
+		icon(row,["collector","lab","atom","foundry","bang"][law],22,22,SAGE,1.1)
+		label(row,state.LAWS[law],72,9,300,28,19,WHITE,true)
+		label(row,LAW_WORDS[law],72,38,470,22,15,Color("cdd5cf"))
+		if chosen: icon(row,"check",506,24,SAGE)
+
+func choose_law(law:int):
+	game.state.comfort["law"]=law
+	game.play(587)
+	game.save()
+	show_report()
+
 func clear_report():
-	for name_of in ["Repartition","Resume"]:
+	for name_of in ["Repartition","Resume","Lois"]:
 		var old:=get_node_or_null(name_of)
 		if old!=null:
 			remove_child(old)
@@ -271,7 +296,8 @@ func why_not(i:int)->String:
 	if rank>=5 or state.can_prestige(i): return ""
 	if state.bangs<rank+1: return "Niveau %d après %d Big Bang" % [rank+1,rank+1]
 	if state.prestige_earned<(rank+1)*5: return "Dès %d points gagnés en tout" % ((rank+1)*5)
-	return "Il manque %d point%s" % [state.prestige_price(i)-state.points,"s" if state.prestige_price(i)-state.points>1 else ""]
+	var short:int=state.prestige_price(i)-state.points
+	return "Il manque %d point%s" % [short,"s" if short>1 else ""] if short>0 else ""
 
 func spend(i:int):
 	if not game.state.buy_prestige(i): return

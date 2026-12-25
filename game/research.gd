@@ -9,7 +9,7 @@ const FIRST_NAMES = ["L’atome minimal","Deux noyaux, même élément","Les pi�
 const FIRST_LEVELS = [0,1,1,2,2,2,3,3,5,8,11,13,16,18,21,24,28,32]
 const ORDER_PUZZLES=[4,11,14]
 const TASKS = [
-	"Un atome, c’est un noyau entouré d’électrons. Le plus simple est l’hydrogène-1 : son noyau n’a qu’une particule, un proton (+). Ajoute ce qu’il faut d’électrons (−) pour que les charges s’annulent.",
+	"Un proton. Un électron. Rien de plus.",
 	"Tout noyau d’hydrogène a un seul proton. Le chiffre de H-1, H-2 ou H-3 compte toutes les particules du noyau. Combien de neutrons chacun contient-il ?",
 	"Avec 7 atomes H et 4 atomes O, fabrique exactement trois molécules H₂O. Combien d’atomes de chaque élément te reste-t-il ?",
 	"Distribue 5 électrons entre deux noyaux de charges +3 et +2. Les deux atomes doivent être neutres.",

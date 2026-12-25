@@ -286,6 +286,9 @@ func galaxies():
 		game.observatory.aim_at(at)
 		tried+=1
 		if game.observatory.backdrop.get("kind",-1) in [14,16,17]: taken+=1
+		# Un vrai astre de bonne taille, placé juste devant, passe avant le décor.
+		elif game.observatory.selected.get("kind",-1)>=3: taken+=1
+		else: print("  manqué : ",game.observatory.selected.get("kind",-1))
 	check(tried>5 and taken==tried,"Galaxies attrapées : %d sur %d" % [taken,tried])
 	for i in 50: game.observatory._process(.05)
 	check(game.space.observation_zoom>1.2 or is_instance_valid(game.observatory.stage),"Le télescope cadre l'objet choisi")

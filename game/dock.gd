@@ -6,7 +6,7 @@ const C=preload("campaign.gd")
 const ORDER:=[0,6,1,5,2,3]
 const GLYPHS:={0:"atom",6:"lab",1:"collector",5:"foundry",2:"automates",3:"bang"}
 const TITLES:={0:"Matière",6:"Laboratoire",1:"Collecteur",5:"Fonderie",2:"Automates",3:"Big Bang"}
-const TOOLS:=[["search","Chercher","F"],["telescope","Observer","O"],["map","Carte","M"],["ledger","Registre","L"]]
+const TOOLS:=[["search","Chercher","F"],["telescope","Observer","O"],["map","Carte","M"],["ledger","Carnet","C"]]
 const FINDER:=100
 const SLOT_W:=52.
 const TOOL_W:=46.
@@ -23,19 +23,37 @@ var bubble:Panel # Nom et état de l'icône survolée.
 var bubble_name:Label
 var bubble_note:Label
 var hovered:=-1
+var tools:Array=[] # Outils déjà utiles : ils arrivent avec ce qu'ils montrent.
+var badge:Panel    # Défis à valider, sur le Carnet.
+var badge_text:Label
 
 func build(owner_game):
 	game=owner_game
 
 func machines()->Array:
-	return ORDER.filter(func(id): return game.space.machines[id].base.visible)
+	return ORDER.filter(func(id): return game.space.machines[id].base.visible or game.space.station_animations.has(id)) # Une machine qui s'assemble garde sa case.
+
+func useful()->Array:
+	var s=game.state
+	var list:=[]
+	var old:bool=s.bangs>0 or s.finished()
+	if old or not C.less(s.sent,"10"): list.append(0)
+	if old or s.credited[0]!="0": list.append(1)
+	if old or s.credited[1]!="0": list.append(2)
+	if old or s.credited[1]!="0" or waiting()>0: list.append(3)
+	return list
+
+func waiting()->int:
+	return game.missions.ready_count()+game.feats.ready.size() if is_instance_valid(game.missions) else 0
 
 func arrange(ids:Array):
 	shown=ids
+	tools=useful()
 	hovered=-1
 	if is_instance_valid(bar): bar.queue_free()
 	slots.clear()
-	var width:=ids.size()*SLOT_W+TOOLS.size()*TOOL_W+25.
+	digits.clear()
+	var width:=ids.size()*SLOT_W+(tools.size()*TOOL_W+25. if not tools.is_empty() else 10.)
 	bar=screen(self,720.-width*.5,TOP,width,BAR_H,31)
 	for i in ids.size():
 		var id:int=ids[i]
@@ -47,18 +65,35 @@ func arrange(ids:Array):
 		var lamp:=panel(btn,31,5,7,7,SAGE,CLEAR,4)
 		slots[id]={"button":btn,"lamp":lamp,"gauge":gauge(btn,12,35,18,2.)}
 		watch(btn,id)
+		var digit:=panel(btn,24,23,17,17,BG,DIM,9)
+		label(digit,str(i+1),0,0,17,16,12,WHITE,true,1)
+		digit.hide()
+		digits.append(digit)
 	var x:=ids.size()*SLOT_W+15.
-	panel(bar,x-6,13,1,24,DIM,CLEAR,0)
-	for i in TOOLS.size():
-		var btn:=tile(bar,x+i*TOOL_W,4,42,42,use_tool.bind(i),false,21)
+	if not tools.is_empty(): panel(bar,x-6,13,1,24,DIM,CLEAR,0)
+	badge=null
+	for place in tools.size():
+		var i:int=tools[place]
+		var btn:=tile(bar,x+place*TOOL_W,4,42,42,use_tool.bind(i),false,21)
 		dress(btn,CLEAR,TILE_UP,CLEAR,WHITE,21)
 		icon(btn,TOOLS[i][0],9,8,MUTED,.84)
 		watch(btn,200+i)
+		if i==3:
+			badge=panel(btn,25,1,18,18,SAND,CLEAR,9)
+			badge_text=label(badge,"",0,0,18,17,12,INK,true,1)
 	if not is_instance_valid(bubble):
 		bubble=screen(self,0,TOP-42.,100,32,16)
 		bubble_name=label(bubble,"",12,0,80,31,14,WHITE,true)
-		bubble_note=label(bubble,"",12,0,80,31,13,MUTED)
+		bubble_note=label(bubble,"",12,0,80,31,14,MUTED)
 	bubble.hide()
+
+## Alt tenu : la touche de chaque machine s'affiche sur son icône.
+var digits:Array=[]
+func _process(_dt):
+	if digits.is_empty() or not visible: return
+	var held:=Input.is_key_pressed(KEY_ALT)
+	if is_instance_valid(digits[0]) and digits[0].visible!=held:
+		for digit in digits: digit.visible=held
 
 func watch(btn:Button,id:int):
 	btn.mouse_entered.connect(func(): hovered=id; name_it())
@@ -78,7 +113,7 @@ func name_it():
 	bubble_name.text=title
 	bubble_note.text=note
 	var first:=heavy.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-	var second:=regular.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+	var second:=regular.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 	bubble_name.size.x=first+4.
 	bubble_note.position.x=first+24.
 	bubble_note.size.x=second+4.
@@ -86,14 +121,14 @@ func name_it():
 	bubble.position.x=icon_center(hovered).x-bubble.size.x*.5
 
 func tool_center(i:int)->Vector2:
-	return bar.position+Vector2(shown.size()*SLOT_W+15.+i*TOOL_W+(TOOL_W-4.)*.5,BAR_H*.5)
+	return bar.position+Vector2(shown.size()*SLOT_W+15.+maxi(0,tools.find(i))*TOOL_W+(TOOL_W-4.)*.5,BAR_H*.5)
 
 func use_tool(i:int):
 	match i:
 		0: game.toggle_finder()
 		1: game.toggle_observatory()
 		2: game.show_universe_map()
-		3: game.show_ledger()
+		3: game.open_log()
 
 func go(id:int):
 	close()
@@ -118,7 +153,10 @@ func covers(point:Vector2)->bool:
 
 func refresh():
 	var ids:=machines()
-	if ids!=shown: arrange(ids)
+	if ids!=shown or tools!=useful(): arrange(ids)
+	if is_instance_valid(badge):
+		badge.visible=waiting()>0
+		badge_text.text=str(mini(99,waiting()))
 	if opened>=0 and opened<FINDER and not ids.has(opened): close()
 	for id in slots:
 		var status:=status_of(id)
@@ -134,7 +172,7 @@ func delay(seconds:float)->String:
 	if seconds<60.: return "%d s" % ceili(seconds)
 	if seconds<3600.: return "%d min" % ceili(seconds/60.)
 	if seconds<360000.: return "%d h %02d" % [floori(seconds/3600.),floori(fmod(seconds,3600.)/60.)]
-	return "plus tard"
+	return "plusieurs jours"
 
 func wait_for(cost:float)->float:
 	return maxf(0.,cost-game.state.stock)/maxf(.001,game.state.rate()*game.state.speed())
@@ -183,7 +221,7 @@ func status_of(id:int)->Array:
 		_:
 			if s.finished() or s.bangs>=8: return ["Terminé",-1.,false]
 			var gain:int=s.gain()
-			return [points(gain) if gain>0 else "En attente",clampf(float(s.cycle_value)/maxf(1.,float(s.next_point())),0.,1.),s.can_reset()]
+			return [points(gain) if gain>0 else "En attente",clampf(float(s.cycle_value)/maxf(1.,float(s.next_point())),0.,1.),s.can_reset() and gain>int(s.comfort.get("gain_seen",0))]
 
 # ---- Tiroirs ----
 
@@ -212,6 +250,8 @@ func on_site(text:String):
 func open(id:int):
 	if game.dialog!="" or game.intro: return
 	close()
+	game.hush=0. # Le joueur demande un écran : le spectacle s'efface.
+	show()
 	opened=id
 	if slots.has(id): dress(slots[id].button,CHOSEN,CHOSEN_UP,Color(SAGE,.8),WHITE,21)
 	var center:=720.
@@ -231,7 +271,7 @@ func reopen(): open(opened)
 
 func fact(x:float,y:float,w:float,title:String)->Label:
 	var card:=panel(drawer,x,y,w,58,CLEAR,CLEAR,12)
-	label(card,title,10,7,w-20,18,13,MUTED)
+	label(card,title,10,7,w-20,18,14,MUTED)
 	var value:=label(card,"",10,26,w-20,26,18,WHITE,true)
 	value.clip_text=true
 	return value
@@ -263,7 +303,7 @@ func matter_drawer(center:float):
 func collector_drawer(center:float):
 	var s=game.state
 	var full:bool=s.level>=C.MODULE.size()
-	frame(450,288 if full else 342,center,"collector","Collecteur","Niveau %d sur %d" % [s.level,C.MODULE.size()])
+	frame(450,166 if full else 332,center,"collector","Collecteur","Niveau %d sur %d" % [s.level,C.MODULE.size()])
 	var title:=label(drawer,"",24,74,402,26,17,WHITE,true)
 	title.clip_text=true
 	var line:=gauge(drawer,24,108,402,4.)
@@ -280,14 +320,30 @@ func collector_drawer(center:float):
 		line.set_value(s.stock/cost,SAGE)
 		if s.known_collector<=s.level: note.text="Le plan reste à étudier au laboratoire"
 		elif s.stock>=cost: note.text="Assez de matière : va le construire" if step=="" or s.stock>=s.collector_build_price() else "Prêt : "+step
-		else: note.text=(step.capitalize().replace(" Sur "," sur ")+"   ·   " if step!="" else "")+"%s / %s%s" % [game.number(s.stock),game.number(cost),eta(cost)])
-	var purge:=action(drawer,"",14,156,422,60,game.purge_filter,true,18)
-	icon(purge,"filter",18,16,INK)
+		else: note.text=(step.capitalize().replace(" Sur "," sur ")+"   ·   " if step!="" else "")+"%s / %s" % [game.number(s.stock),game.number(cost)])
+	if full: return
+	# Une seule grande action, qui se lit d'un coup : construire, attendre ou étudier.
+	var main:=action(drawer,"",14,152,422,56,func():
+		if s.known_collector<=s.level: game.go_and_use(6)
+		else: game.go_and_use(1),true,19)
+	live.append(func():
+		var cost:float=s.collector_step_price()
+		var amplifier:bool=s.known_click_rank>s.click_rank
+		main.disabled=false
+		if amplifier: main.text="Installer l’amplificateur   ·   "+game.number(ceil(s.click_upgrade_price(s.click_rank)*.5))
+		elif s.known_collector<=s.level:
+			main.disabled=s.studying("collector:"+str(s.level))
+			main.text="Plan à l’étude" if main.disabled else "Étudier le plan"
+		elif s.stock>=cost: main.text="Construire   ·   "+game.number(ceil(s.collector_due()))
+		else:
+			main.disabled=true
+			main.text="Dans "+delay(wait_for(cost)) if s.rate()>0. else "Encore %s matière" % game.number(ceil(cost-s.stock)))
+	var purge:=action(drawer,"",14,218,422,44,game.purge_filter,false,16)
+	icon(purge,"filter",16,8,WHITE,.92)
 	live.append(func():
 		purge.disabled=s.level==0 or s.purge_wait>0.
 		purge.text="Collecteur à construire" if s.level==0 else ("Filtre propre   ·   %d s" % ceili(s.purge_wait) if s.purge_wait>0. else "Vider le filtre   +"+game.number(s.rate()*s.purge_seconds())))
-	if not full: toggle_row(228,"M’avertir quand je peux construire","collector")
-	on_site("Construire" if s.level<C.MODULE.size() else "Admirer la colonne pleine")
+	toggle_row(272,"M’avertir quand je peux construire","collector")
 
 func lab_drawer(center:float):
 	var s=game.state
@@ -320,7 +376,7 @@ func lab_drawer(center:float):
 		var name_label:=label(row,"",50,5,300,26,15,WHITE,true)
 		fit_line(name_label,item[1],300.,15)
 		var cost:float=s.laboratory_cost(item[2])
-		var note:=label(row,"",50,29,300,20,13,MUTED)
+		var note:=label(row,"",50,29,300,20,14,MUTED)
 		live.append(func():
 			note.text="Prête à étudier" if s.stock>=cost else "%s matière%s" % [game.number(ceil(cost)),eta(cost)]
 			note.add_theme_color_override("font_color",SAGE if s.stock>=cost else MUTED))
@@ -358,16 +414,17 @@ func foundry_drawer(center:float):
 			var card:=panel(drawer,x,66,113,216,CLEAR,CLEAR,22)
 			var known:bool=s.foundry_rank>=i
 			medallion(card,i,22,10,69,known)
-			var name_label:=paragraph(card,C.NAMES[i],4,82,105,36,13,WHITE if known else MUTED)
+			var name_label:=paragraph(card,C.NAMES[i],4,82,105,36,14,WHITE if known else MUTED)
 			name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-			var note:=label(card,"",3,119,107,20,13,MUTED,false,1)
+			var note:=label(card,"",3,119,107,20,14,MUTED,false,1)
 			var pair:Array=[]
 			var lots:Array=s.pocket_lots()
 			var wide:=(103.-3.*lots.size())/lots.size()
 			for j in lots.size():
 				var size:int=lots[j]
-				var btn:=action(card,("× %d" if lots.size()<3 else "×%d") % size,6+j*(wide+3.),150,wide,46,craft_small.bind(kind,size),true,16 if lots.size()<3 else 13)
+				var btn:=action(card,("× %d" if lots.size()<3 else "×%d") % size,6+j*(wide+3.),150,wide,46,craft_small.bind(kind,size),false,16 if lots.size()<3 else 13)
+				btn.add_theme_color_override("font_color",SAGE)
 				pair.append([btn,size])
 			live.append(func():
 				for part in pair: part[0].disabled=not s.pocket_can(kind,part[1])
@@ -425,6 +482,7 @@ func automates_drawer(center:float):
 
 func bang_drawer(center:float):
 	var s=game.state
+	s.comfort["gain_seen"]=s.gain()
 	if s.bangs>=8 or s.finished():
 		frame(430,142,center,"bang","Big Bang")
 		on_site("Huit renaissances : c’est le maximum" if s.bangs>=8 else "Ton univers est complet")
@@ -444,6 +502,7 @@ func bang_drawer(center:float):
 
 func finder_drawer():
 	var s=game.state
-	frame(852,362,720.,"search","Chercher dans ton univers","Il est encore vide" if s.cycle_count=="0" else "")
-	family_grid(drawer,14,78,9,92,136,56,s.bodies,game.signs.family,func(kind): game.find_family(kind))
+	var known:int=game.shown_families()
+	frame(852,90.+136.*ceilf(known/9.),720.,"search","Chercher dans ton univers","Il est encore vide" if s.cycle_count=="0" else "")
+	family_grid(drawer,14,78,9,92,136,56,s.bodies.slice(0,known),game.signs.family,func(kind): game.find_family(kind))
 	if game.signs.family>=0: action(drawer,"Tout réafficher",672,16,164,42,func(): game.stop_finding(); reopen(),false,15)

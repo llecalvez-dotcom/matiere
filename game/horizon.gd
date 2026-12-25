@@ -1,13 +1,17 @@
 extends Node3D
 ## Fond du ciel : la lumière des astres trop nombreux et trop lointains pour être
-## dessinés un par un. Il se remplit avec les lancements du cycle en cours : nuages
-## froids, puis étoiles, bande lumineuse, nébuleuses et galaxies. Après le film de
-## fin, il est complet. Rien ici n'est compté, ni soumis à la gravité.
+## dessinés un par un. Rien ne brille sans source : débris, comètes, lunes et planètes
+## ne donnent aucune lumière, le ciel reste donc noir jusqu'à la première étoile.
+## Chaque couleur vient ensuite d'un astre envoyé (voir grow et tints). Après le film
+## de fin, il est complet. Rien ici n'est compté, ni soumis à la gravité.
 ## Les images sont peintes par tools/horizon.gd ; horizon_lens.gd les repeint en
 ## détail pour le télescope.
 const Frame=preload("frame.gd")
 const RADIUS:=190. # Au-delà du dernier astre projeté (environ 116 m).
 const RISE:=9.     # Secondes d'apparition.
+const DAWN:=.012   # Lumière gagnée par seconde : on la sent venir, on ne la voit pas sauter.
+## Les premiers nuages naissent dans ce sens-là : on les amène face aux baies.
+const BIRTHPLACE:=105.
 const STARS:=9000
 const GALAXIES:=430
 ## Azimut, hauteur, taille en degrés, case de la planche, inclinaison à l'écran.
@@ -20,16 +24,18 @@ const CLUSTERS:=[[-6.,19.,3.4,30],[-54.,24.,3.8,26],[46.,9.,2.8,22],[-140.,-4.,4
 ## Nébuleuses du panorama : azimut, hauteur, rayon en radians, nom de famille.
 ## L'ordre est aussi celui de leur apparition.
 const NEBULAE:=[[-46.,13.,.105],[33.,-7.,.080],[-12.,-24.,.085],[-72.,17.,.105],[-104.,8.,.120],[104.,17.,.100],[152.,14.,.105],[-152.,4.,.115],[128.,3.,.115],[-128.,21.,.095]]
-## Teintes des nuages froids : elles changent à chaque Big Bang.
-const PALETTES:=[
-	["2a6f86","a3542f","b9dfe6"],["4a4fa0","a04468","d9d2f4"],["2f7f68","a8772c","d6eccb"],
-	["7a4596","b5602f","f0d6e6"],["2c5fa6","9c3f3a","c3dcf8"],["8a5a2c","2e7c86","f6e3bd"]]
-const LAYERS:=["matter","stars","band","bloom","galaxies"]
-var level:={"matter":0.,"stars":0.,"band":0.,"bloom":0.,"galaxies":0.}
-var goal:={"matter":0.,"stars":0.,"band":0.,"bloom":0.,"galaxies":0.}
+## Lumière de chaque sorte d'étoile, de la plus froide à la plus chaude, et part qu'elle
+## prend dans l'éclat total : une étoile massive éclaire bien plus qu'une naine rouge.
+const LIGHTS:={"red":[Vector3(1.,.27,.10),.5],"orange":[Vector3(1.,.50,.22),1.],"solar":[Vector3(1.,.84,.62),1.6],"blue":[Vector3(.50,.69,1.),3.]}
+const HYDROGEN:=Vector3(.78,.15,.17)  # Raie rouge de l'hydrogène ionisé (656 nm).
+const OXYGEN:=Vector3(.22,.80,.66)    # Raie verte de l'oxygène ionisé (501 nm).
+## matter : poussière et gaz éclairés. red à blue : étoiles de chaque couleur. ion, oxygen :
+## gaz allumés par les ultraviolets. hue : couleurs propres du panorama.
+const LAYERS:=["matter","stars","band","bloom","galaxies","red","orange","solar","blue","ion","oxygen","hue"]
+var level:=nothing()
+var goal:=nothing()
 var complete:=false
 var sparkle:=1.                # Points du ciel : 1 variés, 0 comme dans l'univers achevé.
-var palette:=-1
 var lens:Node
 var camera:Camera3D
 var places:Array=[]            # Galaxies du fond : direction, taille en degrés, case, délai.
@@ -46,6 +52,11 @@ var searching:=false
 var points:ShaderMaterial        # Points des astres trop petits, dessinés par rocks.gd.
 var opaque_points:Shader
 var glowing_points:Shader
+
+static func nothing()->Dictionary:
+	var out:={}
+	for key in LAYERS: out[key]=0.
+	return out
 
 static func toward_sky(yaw:float,height:float)->Vector3:
 	yaw=deg_to_rad(yaw)
@@ -101,6 +112,7 @@ func prepare():
 	var side:=heart.cross(Vector3.UP).normalized()
 	var pole:=heart.cross(side*cos(.56)+side.cross(heart)*sin(.56)).normalized()
 	sky.set_shader_parameter("pole",pole)
+	for view in lens.views: view.material.set_shader_parameter("pole",pole)
 	var stars:=MeshInstance3D.new()
 	stars.mesh=star_field(random,pole)
 	star_layer=material_for("res://horizon_stars.gdshader",-109)
@@ -122,6 +134,7 @@ func star_field(random:RandomNumberGenerator,pole:Vector3)->ArrayMesh:
 	var places:=PackedVector3Array()
 	var colors:=PackedColorArray()
 	var sizes:=PackedVector2Array()
+	var heats:=PackedVector2Array()
 	while places.size()<STARS:
 		var place:=anywhere(random)
 		if random.randf()>.26+.74*exp(-pow(place.dot(pole)/.24,2.)): continue
@@ -132,11 +145,13 @@ func star_field(random:RandomNumberGenerator,pole:Vector3)->ArrayMesh:
 		places.append(place*RADIUS*.985)
 		colors.append(Color(tone,clampf(.24+flux*1.6,0.,1.)))
 		sizes.append(Vector2(random.randf(),1.5+7.5*pow(flux,.72)))
+		heats.append(Vector2(heat,0.))
 	var arrays:=[]
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=places
 	arrays[Mesh.ARRAY_COLOR]=colors
 	arrays[Mesh.ARRAY_TEX_UV]=sizes
+	arrays[Mesh.ARRAY_TEX_UV2]=heats
 	var mesh:=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS,arrays)
 	return mesh
@@ -183,52 +198,90 @@ func dim(index:int,amount:float):
 	var item:Array=places[index]
 	galaxies.multimesh.set_instance_custom_data(index,Color(item[2],item[4]*(1.-amount),item[5],item[3]))
 
-## Part du ciel gagnée par chaque sorte d'astre, d'après les lancements du cycle.
+## Ce que chaque sorte d'astre ajoute vraiment à la lumière du ciel. Les familles 0 à 6
+## et les trous noirs n'en donnent aucune : elles ne comptent pas ici.
 func grow(bodies:Array,quotas:Array,finished:bool):
 	complete=finished
+	goal=nothing()
 	if finished:
-		goal={"matter":0.,"stars":1.,"band":1.,"bloom":1.,"galaxies":1.}
+		for key in LAYERS: goal[key]=1.
+		goal.matter=0.
 		return
 	var share:=[]
 	for i in bodies.size():
-		share.append(0. if bodies[i]=="0" else .12+.88*clampf(log(1.+float(bodies[i]))/log(1.+float(quotas[i])),0.,1.))
-	var dust:=1.
-	for i in 7: dust*=1.-.70*share[i]
-	var stars:=1.
-	for i in range(7,13): stars*=1.-.55*share[i]
-	var band:=1.
-	for i in range(8,16): band*=1.-.46*share[i]
-	goal.stars=(1.-stars)*.95
-	goal.band=(1.-band)*.94
-	goal.bloom=minf(.95,share[14]*.95+share[10]*.22)
-	goal.galaxies=minf(.96,.30+.50*share[16]+.16*share[17]) if share[16]>0. or share[17]>0. else 0.
-	goal.matter=0. if dust>=1. else maxf(.30,1.-dust)
+		share.append(0. if bodies[i]=="0" else .04+.96*clampf(log(1.+float(bodies[i]))/log(1.+float(quotas[i])),0.,1.))
+	# Les étoiles isolées, chacune à la couleur de sa température.
+	goal.red=share[7]
+	goal.orange=share[8]
+	goal.solar=share[9]
+	goal.blue=maxf(share[10],.5*maxf(share[11],share[12]))
+	goal.stars=.95*union([[.30,share[7]],[.40,share[8]],[.55,share[9]],[.65,share[10]],[.15,share[11]],[.10,share[12]]])
+	# La bande : la somme des étoiles trop lointaines pour être séparées.
+	goal.band=.97*union([[.24,share[7]],[.34,share[8]],[.46,share[9]],[.55,share[10]],[.12,share[11]],[.10,share[12]],[.50,share[15]],[.30,share[16]]])
+	# La poussière ne se voit qu'éclairée : presque pas par les naines rouges, beaucoup
+	# par les étoiles massives, puis par le gaz que rendent les étoiles mortes.
+	goal.matter=.92*union([[.14,share[7]],[.34,share[8]],[.62,share[9]],[.95,share[10]],[.20,share[12]],[.60,share[14]],[.20,share[15]]])
+	# Il faut des ultraviolets pour allumer un gaz : étoiles massives, étoiles mortes brûlantes.
+	goal.ion=union([[1.,minf(1.,share[10]*1.7)],[.8,share[14]],[.3,share[12]]])
+	goal.oxygen=union([[1.,minf(1.,share[14]*1.6)],[.5,share[12]],[.25,share[10]]])
+	goal.hue=union([[.9,minf(1.,share[10]*1.5)],[.8,share[14]],[.3,share[16]]])
+	goal.bloom=minf(.95,share[14]*.75+share[10]*.32+share[12]*.10)
+	goal.galaxies=minf(.96,.08+.52*share[16]+.36*share[17]) if share[16]>0. or share[17]>0. else 0.
+
+## Réunion de plusieurs apports : chacun éclaire une part de ce qui restait sombre.
+static func union(parts:Array)->float:
+	var left:=1.
+	for item in parts: left*=1.-item[0]*item[1]
+	return 1.-left
 
 func awakened()->bool:
 	for key in LAYERS:
 		if goal[key]>0.: return true
 	return false
 
-func paint_palette(index:int):
-	index=posmod(index,PALETTES.size())
-	if palette==index: return
-	palette=index
-	var names:=["cool_tint","warm_tint","crest_tint"]
-	for i in 3:
-		var tint:=Color(PALETTES[index][i]).srgb_to_linear()
-		var value:Vector3=Vector3(tint.r,tint.g,tint.b)*[2.6,2.0,1.][i]
-		sky.set_shader_parameter(names[i],value)
-		for view in lens.views: view.material.set_shader_parameter(names[i],value)
-	lens.shown=-1
+## Couleur de l'ensemble des étoiles allumées, la plus forte composante à 1.
+func starlight()->Vector3:
+	var sum:=Vector3.ZERO
+	for key in LIGHTS: sum+=LIGHTS[key][0]*(LIGHTS[key][1]*level[key])
+	var most:=maxf(sum.x,maxf(sum.y,sum.z))
+	return sum/most if most>0. else Vector3.ZERO
+
+## Teintes du gaz et de la poussière : la poussière renvoie la lumière des étoiles, un peu
+## plus le bleu que le rouge ; le gaz ionisé émet la sienne.
+func tints()->Dictionary:
+	var light:=starlight()
+	return {
+		"star_tint":light.snapped(Vector3.ONE*.02),
+		"cool_tint":(light*Vector3(.34,.44,.60)).snapped(Vector3.ONE*.01),
+		"warm_tint":(light*Vector3(.42,.30,.20)).lerp(HYDROGEN,level.ion).snapped(Vector3.ONE*.01),
+		"crest_tint":(light*.7).lerp(OXYGEN,level.oxygen).snapped(Vector3.ONE*.01)}
+
+## Lueur du ciel dans l'Arche : rien sans étoile, puis la couleur des astres allumés,
+## une lumière bleutée et froide une fois l'univers achevé.
+func glow()->Vector3:
+	if not active: return Vector3.ZERO
+	if complete: return Vector3(.12,.15,.22)*rising
+	var hue:=starlight().lerp(HYDROGEN/HYDROGEN.x,.25*level.ion)
+	return hue.lerp(Vector3.ONE*(hue.x+hue.y+hue.z)/3.,.35)*.20*presence()
+
+func presence()->float:
+	if not active: return 0.
+	if complete: return rising
+	return clampf(maxf(level.matter,maxf(level.band,level.stars)),0.,1.)*rising
+
+## Âge du ciel, qui éclaire l'Arche peu à peu pendant toute la partie : étoiles, bande, poussière éclairée.
+func maturity()->float:
+	if not active: return 0.
+	if complete: return rising
+	return clampf(.40*minf(1.,level.matter/.85)+.30*level.stars+.30*level.band,0.,1.)*rising
 
 ## Allume le ciel. `memory` garde son orientation d'une partie à l'autre.
-func wake(memory:Dictionary,heading:float,at_once:bool,cycle:=0):
+func wake(memory:Dictionary,heading:float,at_once:bool):
 	if active: return
 	prepare()
-	paint_palette(cycle)
-	if not memory.has("sky_turn"): memory["sky_turn"]=heading
+	if not memory.has("sky_turn"): memory["sky_turn"]=heading+(0. if complete else deg_to_rad(BIRTHPLACE))
 	turn=float(memory.sky_turn)
-	rising=1. if at_once else 0.
+	rising=1. if at_once else 0. if complete else .30
 	if at_once: level=goal.duplicate()
 	active=true
 	points.shader=glowing_points
@@ -246,8 +299,8 @@ func sleep():
 
 func advance(dt:float,heading:float,viewer:Vector3):
 	if not active: return
-	rising=minf(1.,rising+dt/RISE)
-	for key in LAYERS: level[key]=goal[key] if complete else move_toward(level[key],goal[key],dt*.06)
+	rising=minf(1.,rising+dt/(RISE if complete else 5.))
+	for key in LAYERS: level[key]=goal[key] if complete else move_toward(level[key],goal[key],dt*DAWN)
 	sparkle=0. if complete else 1.
 	points.set_shader_parameter("sparkle",sparkle)
 	position=viewer
@@ -256,11 +309,15 @@ func advance(dt:float,heading:float,viewer:Vector3):
 	var gain:=.16 if searching else 1.
 	for material in materials: material.set_shader_parameter("gain",gain)
 	sky.set_shader_parameter("rising",rising)
-	star_layer.set_shader_parameter("rising",rising if complete else (.12+.58*level.stars if level.stars>0. else 0.))
+	# Une étoile de fond n'apparaît que si sa couleur a été envoyée.
+	var born:=Vector4.ONE if complete else Vector4(level.red,level.orange,level.solar,level.blue)
+	star_layer.set_shader_parameter("born",born*(rising if complete else .70))
+	# Sur un ciel encore noir, les premières étoiles ressortent davantage.
+	star_layer.set_shader_parameter("young",0. if complete else 1.-smoothstep(.15,.85,level.stars))
+	sky.set_shader_parameter("born",born)
 	galaxy_layer.set_shader_parameter("rising",rising if complete else (.25+.75*level.galaxies if level.galaxies>0. else 0.))
 	var mix:=blend()
 	for key in mix: sky.set_shader_parameter(key,mix[key])
-	sky.set_shader_parameter("star_level",level.stars)
 	if camera==null: return
 	var tall:=tan(deg_to_rad(camera.fov*.5))
 	var pixel:=2.*tall/maxf(200.,get_viewport().size.y)
@@ -273,8 +330,11 @@ func advance(dt:float,heading:float,viewer:Vector3):
 
 # Arrondi : le télescope ne repeint pas sa vue à chaque image d'un fondu.
 func blend()->Dictionary:
-	if complete: return {"band":1.,"bloom":1.,"matter":0.,"spread":0.}
-	return {"band":snappedf(level.band,.01),"bloom":snappedf(level.bloom,.01),"matter":snappedf((.45+.75*level.matter)*(1.-.60*level.band) if level.matter>0. else 0.,.01),"spread":snappedf(level.matter,.01)}
+	if complete: return {"band":1.,"bloom":1.,"matter":0.,"spread":0.,"hue":1.}
+	var mix:=tints()
+	mix.merge({"band":snappedf(level.band,.01),"bloom":snappedf(level.bloom,.01),"hue":snappedf(level.hue,.01),
+		"matter":snappedf(1.90*pow(level.matter,.55)*(1.-.74*level.band),.01),"spread":snappedf(.10+.90*pow(level.matter,.70),.01)})
+	return mix
 
 ## Grand objet du fond sous le curseur : amas, nébuleuse ou galaxie. Vide sinon.
 func pick(point:Vector2,view:Camera3D)->Dictionary:

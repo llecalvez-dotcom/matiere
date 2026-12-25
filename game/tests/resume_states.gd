@@ -37,14 +37,17 @@ func run():
 	check(game.first_step().begins_with("Crée ton premier atome"),"D'abord l'atome")
 	state.solved=[0]
 	game.close_dialog()
-	check(game.caption.text.contains("regard"),"On apprend d'abord à regarder")
+	game.refresh()
+	check(game.caption.text.contains("50 unités") and game.hint.visible,"On invite d'abord à collecter : "+game.caption.text)
+	state.earn(49.5)
+	game.harvest_click()
+	state.earn(10.)
+	check(game.caption.text.contains("regard"),"Puis à se retourner : "+game.caption.text)
 	game.helper=3.
 	game.refresh()
 	check(game.caption.text.begins_with("ZQSD"),"Puis à marcher")
 	game.helper=0.
 	game.refresh()
-	check(game.caption.text.contains("50 unités") and game.hint.visible,"Puis à collecter")
-	state.earn(60.)
 	check(game.first_step().contains("laboratoire"),"Le collecteur s'étudie")
 	state.known_collector=1
 	state.stock=5.
@@ -58,10 +61,8 @@ func run():
 	state.researched["foundry"]=true
 	check(game.first_step().begins_with("Construis la Fonderie"),"Puis la machine")
 	state.built["foundry"]=true
-	check(game.first_step().contains("plan des débris au laboratoire"),"Puis le plan des débris")
-	state.known_foundry=0
-	check(game.first_step().begins_with("Installe"),"À installer sur place")
-	state.foundry_rank=0
+	state.first_plan() # La Fonderie arrive avec le plan des débris.
+	check(state.known_foundry==0 and state.foundry_rank==0,"Le premier plan est offert avec la machine")
 	check(game.first_step().begins_with("Fabrique"),"Puis le premier débris")
 	state.construction=0
 	state.remaining=0.

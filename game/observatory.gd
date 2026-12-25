@@ -85,7 +85,7 @@ func build(view:Node3D,leave:Callable):
 	card_name=label(card,"",96,16,262,34,22,WHITE,true)
 	card_kind=label(card,"",96,48,262,24,15,SAGE)
 	for i in 2:
-		var title:=label(card,"",20+i*170,92,160,18,13,MUTED)
+		var title:=label(card,"",20+i*170,92,160,18,14,MUTED)
 		var value:=label(card,"",20+i*170,110,164,26,17,WHITE,true)
 		card_facts.append([title,value])
 	card_text=paragraph(card,"",20,142,332,62,14,MUTED)
@@ -100,7 +100,7 @@ func build(view:Node3D,leave:Callable):
 	var column:=screen(desk,1362,238,52,404,26)
 	icon_action(column,"plus",4,4,44,func(): zoom_by(1.6),"S’approcher   ·   +")
 	icon_action(column,"minus",4,324,44,func(): zoom_by(1./1.6),"S’éloigner   ·   −")
-	zoom_label=label(column,"",0,368,52,30,13,MUTED,true,1)
+	zoom_label=label(column,"",0,368,52,30,14,MUTED,true,1)
 	slider=Control.new()
 	put(column,slider,6,54,40,264)
 	slider.mouse_filter=MOUSE_FILTER_STOP

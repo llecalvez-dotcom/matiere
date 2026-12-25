@@ -1,4 +1,4 @@
-# Direction du jeu — décisions de référence (0.29)
+# Direction du jeu — décisions de référence (0.32)
 
 ## Vision et expérience
 
@@ -29,13 +29,15 @@ L'univers doit être tridimensionnel et immersif, avec des objets visibles dans 
 
 La gravitation est progressivement débloquée. Les corps libres suivent l'inertie, ceux dont les conditions le permettent peuvent former de véritables trajectoires liées. Une masse centrale plus importante peut attirer d'autres corps quelles que soient leurs familles ; une hiérarchie visuelle arbitraire ne suffit pas à justifier une orbite. Autoriser les passages libres et échappements. Le temps est volontairement accéléré ; l'échelle et les approximations doivent être documentées. Les comètes bougent et les anciens cônes lumineux statiques ont été supprimés.
 
-Le ciel de l'univers achevé est validé par le créateur : ne pas changer son aspect. Le ciel se remplit pendant la partie, à mesure des envois. Au télescope, le zoom reste net et un clic prend en priorité les galaxies et les grands objets. Les automates n'envoient que de vrais objets, jamais des points.
+Le ciel de l'univers achevé est validé par le créateur : ne pas changer son aspect. Pendant la partie, il part du noir : aucune lumière ni couleur n'apparaît sans un astre envoyé qui la produit vraiment, et elle arrive très progressivement (demande du créateur du 25 décembre 2026). Au télescope, le zoom reste net et un clic prend en priorité les galaxies et les grands objets. Les automates n'envoient que de vrais objets, jamais des points.
 
 Le joueur ne doit jamais s'ennuyer, visuellement comme dans ses actions : rencontres régulières, carnet de défis et tâches de bord y répondent, sans rien rendre obligatoire. Consigne du créateur : jamais plus de cinq minutes sans rien à faire. Les défis se valident à la main et donnent des insignes, échangés contre des avantages permanents. L'écran reste dégagé : la barre du bas est petite, en icônes seules, et les automates n'affichent aucun message.
 
 La simplicité visuelle prime. Le créateur a jugé l'Arche et les écrans trop chargés en 0.22. Avant d'ajouter un ornement, un cadre, une ligne de texte ou une couleur, se demander si le joueur en a besoin pour agir. Référence donnée pour les boutons et panneaux : verre dépoli sombre, fin liseré clair, grands arrondis, icônes rondes, un seul bouton plein par écran. Couleur secondaire : vert sauge pâle. Le bleu électrique est refusé.
 
 Les machines sont en pierre blanche à éclats minéraux (demande du créateur du 24 décembre 2026) : ne pas revenir au blanc lisse. L'Arche ne doit pas être « juste blanc et blanc » : la couleur passe par de grandes surfaces calmes (allège vert-gris, contours sombres des baies, sol et plafond teintés), pas par des ornements.
+
+Un objet créé pour la toute première fois ouvre une fenêtre au centre de l'écran, que le joueur doit lire avant de continuer (demande du créateur du 25 décembre 2026). Elle ne revient jamais ensuite.
 
 Tout élément visible doit s'expliquer : le viser affiche ce que c'est, un clic en dit plus.
 

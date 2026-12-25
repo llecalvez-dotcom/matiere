@@ -462,7 +462,8 @@ func update(state,pages:int):
 	const C=preload("campaign.gd")
 	var hue:=stage_color(state.level)
 	var income:=log(1.+maxf(0.,state.rate()))/log(10.)
-	pour(matter.source,1.,.75,.55,SOURCE)
+	pour(matter.source,1. if state.solved.has(0) else .16,.75 if state.solved.has(0) else .06,.55 if state.solved.has(0) else .12,SOURCE)
+	space.core.visible=state.solved.has(0) # L'atome n'existe pas avant d'avoir été créé.
 	read(0,minf(8.,state.research_rank(true)+state.click_rank),minf(1.,state.clicks.size()/20.),false)
 	# Collecteur : hauteur = part du prochain palier déjà en stock, étapes payées comprises.
 	var full:bool=state.level>=C.PRICE.size()
@@ -490,6 +491,11 @@ func update(state,pages:int):
 			best=maxf(best,done)
 		cells.append(Vector4(2. if rank>0 else 1. if state.automation_eligible(i) and state.category_unlocked(i) else 0.,rank,done,1. if on else 0.))
 	works.set_shader_parameter("cells",cells)
+	space.set_glow(0,.38 if state.solved.has(0) else 0.,Color("e9fff2"))
+	space.set_glow(1,.7 if running else 0.,hue)
+	space.set_glow(2,.35 if active>0 else 0.,Color("ffa24e"))
+	space.set_glow(4,.4 if state.built.has("archives") else 0.,Color("ffd9a0"))
+	space.set_glow(5,(1. if state.construction>=0 else .6) if state.built.has("foundry") else 0.,pool_color.lerp(Color("ff9a4a"),.35))
 	pour(matter.output,1. if active>0 else .0,.5+.12*active,.8,Color("ffa24e"))
 	read(2,installed,best,false)
 	# Big Bang : la chambre s'embrase à mesure que le cycle prend de la valeur.
@@ -523,13 +529,18 @@ func show_pages(prints:Array,moving:bool):
 
 # ---- Animation ----
 
+## Premier atome : la sphère se remplit et rayonne.
+func ignite():
+	click_glow=1.
+	surge=1.
+
 func pulse_click():
 	click_glow=1.
 
 func step(dt:float):
 	clock+=dt
 	if space.observing: return # La cabine est masquée dans l'observatoire.
-	click_glow=maxf(0.,click_glow-dt*2.4)
+	click_glow=maxf(0.,click_glow-dt*7.)
 	surge=maxf(0.,surge-dt*.7)
 	var blend:=1.-exp(-dt*3.)
 	for fluid in fluids:

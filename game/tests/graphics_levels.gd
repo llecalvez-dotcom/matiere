@@ -75,7 +75,7 @@ func run():
 	check(game.graphics_level()==0,"Le réglage léger est repris au lancement")
 	# Le choix du joueur l'emporte ensuite.
 	game.choose_graphics(2)
-	check(game.graphics_level()==2 and root.scaling_3d_scale==1. and root.msaa_3d==Viewport.MSAA_2X,"Détaillés")
+	check(game.graphics_level()==2 and root.scaling_3d_scale==1. and root.msaa_3d==Viewport.MSAA_4X,"Détaillés")
 	await process_frame
 	glasses(game,"frost.gdshader")
 	game.close_dialog()

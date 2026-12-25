@@ -18,8 +18,7 @@ uniform float gain = 1.;
 uniform float rising = 1.;
 uniform float zoom = 1.;
 uniform float pixel = .001;       // Angle d'un pixel, en radians.
-uniform float star_level = 1.;
-uniform vec3 pole = vec3(0.,1.,0.);
+uniform vec4 born = vec4(1.); // Part allumée de chaque couleur d'étoile.
 varying vec3 ray;
 void vertex(){ ray=VERTEX; }
 
@@ -55,8 +54,9 @@ vec3 resolved_stars(vec3 d){
 		vec3 c=normalize(side<2.5?vec3(1.,m):side<4.5?vec3(m.x,1.,m.y):vec3(m,1.));
 		if(side==2.) c.x=-c.x; else if(side==4.) c.y=-c.y; else if(side==6.) c.z=-c.z;
 		float crowd=.13+.62*exp(-pow(dot(c,pole)/.20,2.));
-		if(h.z>crowd*star_level) continue;
+		if(h.z>crowd) continue;
 		vec3 g=scatter(vec3(cell.yx+float(k)*11.,side*5.+3.));
+		if(h.z>crowd*(g.y<.20?born.x:g.y<.45?born.y:g.y<.66?born.z:born.w)) continue;
 		float flux=pow(g.x,5.);
 		vec2 offset=(q-(.14+.72*h.xy))/n;
 		float away=length(offset)/(pixel*sqrt(1.+dot(uv,uv)));

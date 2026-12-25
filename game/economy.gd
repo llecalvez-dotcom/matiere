@@ -127,7 +127,7 @@ func click_amount()->float:
 	# La main suit la production : sans cela, clics, branche « Clics » et avantage
 	# « Main sûre » ne vaudraient plus rien dès le premier collecteur.
 	var follows:=rate()*HAND*(1.+(base-1)/100.)
-	return (float(base)*multiplier()*pow(1.04,click_rank)+follows)*pow(1.12,prestige_ranks[1])*(1.+.20*perk("main"))
+	return (float(base)*multiplier()*pow(1.04,click_rank)+follows)*craft(2)*(10. if boon("clics")>0. else 1.)*pow(1.12,prestige_ranks[1])*(1.+.20*perk("main"))
 
 ## Avantage permanent acheté dans le carnet de défis (challenges.gd).
 func perk(id:String)->int:
@@ -152,13 +152,10 @@ func speed() -> int:
 func multiplier() -> float:
 	return pow(3, bangs)
 
-func power() -> float:
-	return 1.0 + 0.05 * refining
-
 # Maturité : un univers qu'on laisse grandir sans Big Bang concentre de plus en
 # plus de matière. C'est ce qui rend la victoire possible sans renaissance ; un
 # joueur qui déclenche ses Big Bang tôt n'en profite presque pas.
-const MATURITY:=1.08   # par point de Big Bang laissé en attente
+const MATURITY:=1.09   # par point de Big Bang laissé en attente
 const MATURE_FROM:=20 # au-delà de ce nombre de points
 var maturity_key:=""
 var maturity_now:=1.
@@ -170,10 +167,71 @@ func maturity()->float:
 
 func rate() -> float:
 	var base: float = RATES[level] * multiplier() * maturity() * bonus() * YIELD * pow(1.04,click_rank) * pow(1.05,prestige_ranks[0]) * (1.+.05*milestones.size()) * (1.+step_gain()*collector_step)
-	var income := 0.0
-	var yields := [2.,250.,1500.,1e5,2e7,1e8,2e8,0.,0.,0.,0.,0.,0.,0.,1e11,0.,0.,0.]
-	for i in bodies.size(): income += float(bodies[i])*yields[i]*power()
-	return (base + minf(income, base*0.25*power()))*hull()
+	return base*craft(0)*hull()*(2. if boon("production")>0. else 1.)
+
+## Effets passagers offerts par les rencontres : {nom: secondes restantes}. Ils se cumulent.
+var boons:={}
+var harvesting:=false
+func boon(key:String)->float: return float(boons.get(key,0.))
+
+func grant(key:String,seconds:float): boons[key]=maxf(boon(key),0.)+seconds
+
+func advance_boons(dt:float):
+	for key in boons.keys():
+		if key=="clics" and not harvesting: continue # Il attend la première récolte.
+		boons[key]-=dt
+		if boons[key]<=0.:
+			boons.erase(key)
+			if key=="clics": harvesting=false
+
+# ---- Échelons ----
+## Un échelon par zéro de plus dans une famille : 1, 10, 100… Chaque échelon donne
+## +1 % à un métier. C'est ainsi que l'univers lancé change la façon de jouer ; tout
+## se relit dans `bodies`, rien n'est enregistré.
+const CRAFTS:=[0,0,0,0,1,1,1,2,2,2,2,3,3,3,4,4,4,4]
+const CRAFT_NAMES:=["Collecte","Plans moins chers","Clics","Fabrication","Tous les échelons"]
+const CRAFT_EFFECTS:=["collecte","plans moins chers","clics","fabrication et automates","effet de tous les échelons"]
+const RUNG:=.01
+## Univers proposés après un Big Bang : chacun double les échelons d'un métier.
+const LAW_FEEDS:=[0,2,2,3,4] # Ce que chaque échelon du métier doublé ajoute à la collecte.
+const LAWS:=["Poussiéreux","Fertile","Lumineux","Dense","Structuré"]
+var rung_count:=PackedInt32Array([0,0,0,0,0])
+var rung_key:=[]
+
+func rungs(i:int)->int:
+	return 0 if bodies[i]=="0" else mini(bodies[i].length(),rungs_of(i))
+
+func rungs_of(i:int)->int: return C.TARGETS[i].length()
+
+func rung_sum(goal:=false)->int:
+	var total_rungs:=0
+	for i in bodies.size(): total_rungs+=rungs_of(i) if goal else rungs(i)
+	return total_rungs
+
+## Objets encore nécessaires pour l'échelon suivant de cette famille.
+func to_next_rung(i:int)->String:
+	if bodies[i]=="0": return "1"
+	var next:="1"+"0".repeat(bodies[i].length())
+	if not C.less(next,C.TARGETS[i]): next=C.TARGETS[i]
+	return C.plus(next,bodies[i],-1) if C.less(bodies[i],next) else "0"
+
+## Ce que rapporte un échelon de cette famille dans cet univers, en pour cent.
+func rung_worth(index:int)->float:
+	var kind:int=CRAFTS[index]
+	return 100.*RUNG*(2. if law()==kind else 1.)*(1. if kind==4 else craft(4))
+
+func law()->int: return int(comfort.get("law",-1))
+
+func craft(kind:int)->float:
+	if rung_key!=bodies:
+		rung_key=bodies.duplicate()
+		rung_count.fill(0)
+		for i in bodies.size(): rung_count[CRAFTS[i]]+=rungs(i)
+	var tie:=1.+RUNG*rung_count[4]*(2. if law()==4 else 1.)
+	if kind==4: return tie
+	# Tous les univers se valent : celui qui double un autre métier nourrit aussi la collecte.
+	if kind==0 and law()>0: return 1.+RUNG*(rung_count[0]+10+LAW_FEEDS[law()]*rung_count[law()])*tie
+	return 1.+RUNG*rung_count[kind]*tie*(2. if law()==kind else 1.)
 
 func threshold() -> String:
 	return "25"+"0".repeat(4*bangs)
@@ -217,6 +275,7 @@ func earn(amount:float):
 
 func click():
 	if not solved.has(0): return
+	harvesting=boon("clics")>0.
 	var amount:=click_amount()
 	earn(amount)
 	clicks.append([Time.get_ticks_msec(),amount])
@@ -226,9 +285,10 @@ func click():
 ## tout de suite la production ; avec assez de matière, tout ce qui reste se construit
 ## d'un coup.
 const STEPS_FROM:=8     # Dès ce niveau, au moins trois étapes et un prix doublé.
+const HIGH_PRICE:=[3.4,9.0] # Du niveau 8 au niveau 30 : compense les échelons.
 const PARTS_FROM:=4     # Avant, les collecteurs se construisent d'un seul coup.
 const STEP_TIME:=150.   # Secondes de production visées par étape.
-const STEPS_MAX:=30
+const STEPS_MAX:=60
 const LEVEL_GAIN:=.45   # Production gagnée par l'ensemble des étapes d'un niveau.
 
 func plan_collector():
@@ -240,7 +300,8 @@ func step_gain()->float:
 	return LEVEL_GAIN/maxi(3,collector_parts)
 
 func collector_total_price()->float:
-	return PRICES[level]*(2. if level>=STEPS_FROM else 1.)
+	# Un niveau déjà commencé avant la version 0.30 garde son ancien prix.
+	return PRICES[level]*(1. if level<STEPS_FROM else 2. if int(comfort.get("old_price",-1))==level else lerpf(HIGH_PRICE[0],HIGH_PRICE[1],clampf((level-STEPS_FROM)/22.,0.,1.)))
 
 ## Le plan du prochain niveau ne coûte jamais plus qu'une étape.
 func collector_plan_price()->float:
@@ -286,7 +347,7 @@ func construction_duration(i:int,quantity:String="1") -> float:
 	var extra_levels := maxi(0,level-C.UNLOCK[i])
 	var individual:float = DURATIONS[i]*maxf(.25,pow(1.25,-extra_levels))
 	var parallel_delay:=minf(4.0,1.+.45*log(maxf(1.,float(quantity)))/log(10.))
-	return individual*parallel_delay*WORK/pow(1.10,prestige_ranks[2])/pow(1.08,perk("atelier"))
+	return individual*parallel_delay*WORK/pow(1.10,prestige_ranks[2])/pow(1.08,perk("atelier"))/craft(3)
 
 ## À la main, l'assemblage dure toujours assez pour être regardé, jamais plus de trois
 ## minutes : le canon ne reste pas longtemps occupé.
@@ -312,6 +373,9 @@ func available(i:int,budget_override:float=-1.) -> String:
 	# Hand-made orders always allow 50 objects; larger ones follow the collector.
 	var capacity := "1"+"0".repeat(level-1)
 	if budget_override<0. and C.less(capacity,str(LOTS[-2])): capacity=str(LOTS[-2])
+	# Un lot ne dépasse jamais un dixième de l'objectif : une famille ne se finit pas d'un coup.
+	var share:=C.plus(C.divide_small(C.TARGETS[i],10).quotient,"1")
+	if C.less(share,capacity): capacity=share
 	var limit := left if C.less(left,capacity) else capacity
 	if funds>=float(limit)*COSTS[i]: return limit
 	var budget:float = floor(funds/COSTS[i])
@@ -436,6 +500,8 @@ func advance(dt: float):
 	if construction >= 0:
 		remaining = maxf(0, remaining-dt)
 	advance_factories(dt)
+	advance_births(dt*speed())
+	advance_boons(dt)
 	var cutoff := Time.get_ticks_msec()-60000
 	while not launches.is_empty() and launches[0] <= cutoff:
 		launches.pop_front()
@@ -448,7 +514,53 @@ func per_minute() -> float:
 		value += event[1]
 	return value
 
+## Une étoile lancée finit par mourir et laisse un astre de plus, sans rien coûter :
+## une étoile massive devient étoile à neutrons ou trou noir, une étoile solaire
+## naine blanche. Les envois proches sont regroupés.
+const LIVES:={9:[5400.,120.],10:[420.,20.]} # Durée de vie, regroupement en secondes.
+var birth_events:Array=[]
+
+func expect_birth(index:int,quantity:String):
+	if not LIVES.has(index): return
+	var births:Array=comfort.get("births",[])
+	for item in births:
+		if int(item[1])==index and float(item[0])>LIVES[index][0]-LIVES[index][1]:
+			item[2]=C.plus(str(item[2]),quantity)
+			return
+	births.append([LIVES[index][0],index,quantity])
+	comfort["births"]=births
+
+func advance_births(dt:float):
+	var births:Array=comfort.get("births",[])
+	for item in births.duplicate():
+		item[0]=float(item[0])-dt
+		if item[0]>0.: continue
+		var star:=int(item[1])
+		var remnants:Array=[[11,str(item[2])]] if star==9 else []
+		if star==10:
+			# Un tiers de trous noirs, deux tiers d'étoiles à neutrons.
+			var parts:Dictionary=C.divide_small(str(item[2]),3)
+			var holes:String=parts.quotient
+			if parts.remainder>0 and randi()%3<parts.remainder: holes=C.plus(holes,"1")
+			remnants=[[12,C.plus(str(item[2]),holes,-1)],[13,holes]]
+		births.erase(item)
+		for part in remnants:
+			var born:String=part[1]
+			var left:=C.plus(missing(part[0]),reserved(part[0]),-1) if C.less(reserved(part[0]),missing(part[0])) else "0"
+			# Une chaîne nourrit l'autre sans la remplacer : la moitié de l'objectif au plus.
+			var half:String=C.divide_small(C.TARGETS[part[0]],2).quotient
+			var room:=C.plus(half,credited[part[0]],-1) if C.less(credited[part[0]],half) else "0"
+			if C.less(room,left): left=room
+			if C.less(left,born): born=left
+			if born=="0": continue
+			record_launch(part[0],born,true)
+			birth_events.append({"kind":part[0],"quantity":born,"star":star})
+
+## Le joueur a-t-il déjà lancé lui-même un astre de cette famille ? Les naissances ne comptent pas.
+func handmade(index:int)->bool: return manual_sent[index]!="0" or legacy_sent[index]!="0"
+
 func record_launch(index:int,quantity:String,automatic:=false):
+	expect_birth(index,quantity)
 	if automatic: automatic_sent[index]=C.plus(automatic_sent[index],quantity)
 	else: manual_sent[index]=C.plus(manual_sent[index],quantity)
 	bodies[index] = C.plus(bodies[index],quantity)
@@ -481,14 +593,20 @@ func click_upgrade_price(rank:int)->float:
 	return maxf(100.,C.PRICE[mini(1+rank*3,C.PRICE.size()-1)]*.10)
 
 func laboratory_cost(amount:float)->float:
-	return amount/pow(1.15,prestige_ranks[4])
+	return amount/pow(1.15,prestige_ranks[4])/craft(1)
 
 func build_technology(key:String,cost:float)->bool:
 	if not researched.has(key) or built.has(key) or stock<cost: return false
 	stock-=cost
 	factory_wallet=minf(factory_wallet,stock)
 	built[key]=true
+	if key=="foundry": first_plan()
 	return true
+
+## La Fonderie est livrée avec le plan des débris : rien à étudier avant de fabriquer.
+func first_plan():
+	known_foundry=maxi(0,known_foundry)
+	foundry_rank=maxi(0,foundry_rank)
 
 func prestige_price(index:int)->int:
 	return 2+2*int(prestige_ranks[index])
@@ -529,6 +647,7 @@ func toggle_factory(index:int):
 		factory_enabled[index]=not factory_enabled[index]
 
 func advance_factories(dt:float):
+	if boon("automates")>0.: dt*=5.
 	var waiting:Array=[]
 	for i in factory_ranks.size():
 		if not factory_enabled[i]: continue
@@ -558,7 +677,7 @@ func advance_factories(dt:float):
 		factory_orders[i]={"quantity":qty,"remaining":duration,"total":duration}
 
 func can_reset() -> bool:
-	return bangs<8 and gain()>=5 and sealed==0 and construction==-1 and not finished()
+	return bangs<8 and gain()>=5 and challenge.is_empty() and construction==-1 and not finished()
 
 ## Big Bang : tout repart de zéro, plans et progression compris. Restent les points,
 ## les bonus permanents, les expériences résolues et les pages de l'Atlas.
@@ -575,8 +694,15 @@ func reset_cycle() -> bool:
 	built.clear()
 	foundry_rank=-1
 	stock = 0
+	sealed = 0 # Le stock hors ligne est de la matière : il disparaît avec le reste.
 	produced = 0
 	bodies.fill("0")
+	comfort.erase("births")
+	comfort.erase("gain_seen")
+	comfort.erase("old_price")
+	comfort.erase("law")
+	boons.clear()
+	harvesting=false
 	factory_ranks.fill(0)
 	factory_enabled.fill(false)
 	for i in factory_orders.size(): factory_orders[i]={}
@@ -604,8 +730,12 @@ func reset_cycle() -> bool:
 	milestones.clear()
 	milestone_events.clear()
 	update_progress()
-	# Le nouvel univers attend que les points soient répartis.
+	# Le nouvel univers attend que les points soient répartis, et sa nature choisie.
 	comfort["allocate"]=true
+	if bangs>=2:
+		var offer:=range(LAWS.size())
+		offer.shuffle()
+		comfort["law_offer"]=offer.slice(0,3)
 	return true
 
 ## Vrai entre un Big Bang et la validation des bonus : rien d'autre n'est permis.
@@ -616,9 +746,13 @@ func affordable()->bool:
 	for i in PRESTIGE_NAMES.size(): if can_prestige(i): return true
 	return false
 
+## Dès le deuxième Big Bang, le joueur choisit son univers parmi trois.
+func choosing_law()->bool: return comfort.has("law_offer") and law()<0
+
 func finish_allocation()->bool:
-	if affordable(): return false
+	if affordable() or choosing_law(): return false
 	comfort.erase("allocate")
+	comfort.erase("law_offer")
 	return true
 
 func snapshot_save()->Dictionary:
@@ -627,6 +761,7 @@ func snapshot_save()->Dictionary:
 		var value=get(key)
 		if key!="visual_layout" and (value is Array or value is Dictionary): value=value.duplicate(true)
 		state[key]=value
+	state.comfort["tarif"]=30
 	state["last_save"]=int(Time.get_unix_time_from_system())
 	return state
 
@@ -733,6 +868,7 @@ func load_game(path := PATH):
 	if state.get("layout_format",0)==2 and visual_layout is Array: visual_layout=decode_layout(visual_layout)
 	navigation_state=state.get("navigation_state",{})
 	if state.get("comfort") is Dictionary: comfort=state.comfort
+	var older:bool=not comfort.has("tarif") # Écrite avant la version 0.30.
 	if state.get("studies") is Array: studies=state.studies.filter(func(item): return item is Dictionary and item.has_all(["key","cost","remaining","total"]))
 	factory_ranks=state.get("factory_ranks",factory_ranks)
 	factory_enabled=state.get("factory_enabled",factory_enabled)
@@ -754,6 +890,8 @@ func load_game(path := PATH):
 		known_foundry=foundry_rank
 		big_bang_discovered=level>=6 or bangs>0
 		prestige_earned=points+bangs*5
+	if built.has("foundry"): first_plan()
+	if older and level>=STEPS_FROM: comfort["old_price"]=level
 	# Écrite par une version plus récente : l'original est mis de côté, et on garde ce
 	# que cette version sait montrer.
 	if state.bodies.size()>bodies.size() or level>C.PRICE.size() or state.get("layout_format",0)>2 or solved.any(func(i): return i>=KNOWLEDGE.size()):

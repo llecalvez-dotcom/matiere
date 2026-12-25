@@ -75,7 +75,7 @@ var pulse := 0.
 var burst := 0.
 var focus := -1
 var target: Variant = null
-var font := SystemFont.new()
+var font:Font = preload("interface.gd").type(true)
 var atom: MeshInstance3D
 var core: Node3D
 var click_icons:Array[Node3D]=[]
@@ -91,14 +91,12 @@ var main_light: DirectionalLight3D
 var event_light:DirectionalLight3D # Éclair d’une supernova, à travers les vitres.
 
 func _ready():
-	font.font_names = PackedStringArray(["Avenir Next","Segoe UI","Helvetica Neue","Arial"])
-	font.font_weight = 650
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("fffdf7")
-	env.ambient_light_energy = .49
+	env.ambient_light_color = Color(MOODS[0][0])
+	env.ambient_light_energy = MOODS[0][1]
 	camera.environment = env
 	camera.fov = 66
 	camera.near = .06
@@ -123,7 +121,7 @@ func _ready():
 	main_light = DirectionalLight3D.new()
 	main_light.rotation_degrees = Vector3(-53,-32,0)
 	main_light.light_color = Color("fff3e3")
-	main_light.light_energy = .48
+	main_light.light_energy = MOODS[0][2]
 	add_child(main_light)
 	# Au milieu du corridor, assez bas pour ne pas brûler son plafond : les rampes
 	# doivent en rester le point le plus clair.
@@ -140,6 +138,7 @@ func _ready():
 	build_auto_ports()
 	add_child(launcher)
 	for i in STATION_IDS: station(i)
+	build_glows()
 	for child in get_children():
 		if child!=rocks and child!=prologue and child!=camera:
 			cabin_layer(child)
@@ -492,7 +491,8 @@ func update_factories(ranks:Array,_enabled:Array):
 
 const IN_SIGHT:=12
 var salvo:Array=[] # Dernier envoi manuel, à montrer au joueur.
-func launch_body(kind:int,sound_enabled:bool,quantity:String="1")->Dictionary:
+var shots_of:={}
+func launch_body(kind:int,sound_enabled:bool,quantity:String="1",premiere:=false)->Dictionary:
 	var plan:=rocks.named_salvo(kind,quantity)
 	var delay:=launcher.delay_for_next_batch()
 	var interval:=clampf(5.5/maxf(1.,plan.size()-1.),.065,launcher.SHOT_INTERVAL)
@@ -500,15 +500,29 @@ func launch_body(kind:int,sound_enabled:bool,quantity:String="1")->Dictionary:
 	var middle:Vector3=launcher.MUZZLE.lerp(rocks.transfer_position(),.10)-player_position
 	# Plus l'envoi compte d'astres, plus chacun arrive petit : tous restent lisibles.
 	rocks.company.clear()
-	rocks.shown_angle=rocks.SHOWN_ANGLE*clampf(sqrt(4./plan.size()),.62,1.)
+	rocks.shown_angle=lerpf(.10,.36,kind/17.)*clampf(pow(1./plan.size(),.42),.30,1.)
+	# Déjà vu trois fois, il se montre moins longtemps.
+	shots_of[kind]=int(shots_of.get(kind,0))+1
+	var heft:=kind/17.*(.5 if shots_of[kind]>3 else 1.)
+	if premiere:
+		# Le tout premier astre arrive au milieu de la baie, grand, et y reste un moment.
+		rocks.shown_angle=.34
+		rocks.fan=.12
+		middle=middle.rotated(Vector3.UP,-.26)
+		heft=1.
 	for i in plan.size():
 		# Les premiers objets d'un envoi arrivent devant le joueur ; les autres
 		# se répartissent tout autour de l'Arche.
 		rocks.gaze=Vector3(middle.x,0.,middle.z).normalized() if i<IN_SIGHT else Vector3.ZERO
 		var entry:=rocks.launch(kind,true,plan[i],delay+i*interval)
+		entry.heft=heft
+		if premiere: entry.premiere=true
+		# La présentation se termine avant que l'astre soit considéré comme posé.
+		entry.duration=maxf(entry.duration,(rocks.FIRE_TIME if entry.direct else rocks.FLIGHT_END+.10)+rocks.SHOW_END+4.2*heft+.2)
 		entries.append(entry)
 		rocks.company.append([entry.direction,rocks.shown_reach(kind,entry.angular_radius)])
 	rocks.gaze=Vector3.ZERO
+	rocks.fan=1.
 	rocks.company.clear()
 	rocks.shown_angle=rocks.SHOWN_ANGLE
 	salvo=entries
@@ -544,6 +558,7 @@ func walk(input:Vector2,dt:float,sprint:=false):
 	var movement:=heading*Vector3(input.x,0.,input.y).limit_length(1.)*pace*dt
 	walked=true
 	sprinting=sprint
+	on_arrival=Callable()
 	transit.clear()
 	travel_station=-1
 	player_position=slide(player_position+movement)
@@ -732,6 +747,7 @@ func limit_position(point:Vector3)->Vector3:
 	return point if can_stand(point) else POLE_HOME
 
 func travel_to(id:int):
+	on_arrival=Callable()
 	if not machines.has(id) or not machines[id].base.visible: return
 	loupe=1.
 	var center:=station_pole(id)
@@ -757,6 +773,10 @@ func clear_path(from:Vector3,to:Vector3)->bool:
 func advance_transit(dt:float):
 	if transit.is_empty() or observing:
 		stride=0.
+		if on_arrival.is_valid() and not observing and (target==null or absf(wrapf(float(target)-yaw,-180.,180.))<7.):
+			var act:=on_arrival
+			on_arrival=Callable()
+			act.call()
 		return
 	# On coupe les angles dès que la voie est libre, on part et on s'arrête en douceur.
 	if transit.size()>1 and clear_path(player_position,transit[1]): transit.pop_front()
@@ -768,6 +788,7 @@ func advance_transit(dt:float):
 	if player_position.distance_to(goal)<.03:
 		transit.pop_front()
 		if transit.is_empty() and travel_station>=0: face_station(travel_station)
+var on_arrival:=Callable() # Geste à faire une fois devant la machine.
 func turn(dx:float,dy:float):
 	target = null
 	yaw = wrapf(yaw+dx,-180.,180.)
@@ -809,9 +830,9 @@ func aim(heading:float,tilt:=-7.):
 	target_pitch=tilt
 
 # Tourne la tête vers un astre, sans perdre la cabine de vue.
-func look_at_sky(direction:Vector3):
+func look_at_sky(direction:Vector3,lift:=0.):
 	if direction.is_zero_approx(): return
-	aim(rad_to_deg(atan2(direction.x,-direction.z)),clampf(rad_to_deg(asin(clampf(direction.normalized().y,-1.,1.))),-24.,24.))
+	aim(rad_to_deg(atan2(direction.x,-direction.z)),clampf(rad_to_deg(asin(clampf(direction.normalized().y,-1.,1.)))+lift,-24.,24.))
 
 # Le regard, dans cette direction, traverse-t-il une vitre de l'Arche ?
 func through_glass(direction:Vector3)->bool:
@@ -836,7 +857,8 @@ func clear_view(direction:Vector3)->bool:
 	return through_glass(direction) or Vector2(absf(camera.position.x)-POLE_OFFSET,camera.position.z).length()>2.9
 
 func face_station(id:int):
-	aim(station_heading(id))
+	# Assez bas pour que la plaque de la machine passe au-dessus de la barre du bas.
+	aim(station_heading(id),-13.)
 
 func face_launch():
 	# Entre la bouche du canon et le point de transfert : tout le tir reste à l'écran.
@@ -911,7 +933,73 @@ func rebirth():
 	player_position=POLE_HOME
 	face_station(-1)
 
+# ---- La lumière de l'Arche suit le ciel ----
+## Vide, univers en cours, univers achevé : couleur et force de l'ambiance, lumière du plafond.
+const MOODS:=[["fff8ee",.24,.14],["f7f3fd",.43,.42],["fdfcff",.48,.48]]
+var mood:=Vector2.ZERO      # Présence du ciel, achèvement.
+var sky_tint:=Vector3.ZERO
+var sent_tint:=Vector3.INF
+var dim:=0.                 # Secondes pendant lesquelles les lumières baissent.
+var dimming:=0.
+var feet:=PackedVector4Array() # Pieds posés au sol : x, z, rayon, présence.
+const FEET:=[[0,.44],[1,.44],[2,.62],[4,.40],[5,.62]]
+var glows:={}               # Lumière propre de chaque machine : [lampe, énergie, couleur].
+func follow_sky(dt:float):
+	var horizon=rocks.horizon
+	var ease:=1.-exp(-dt/1.4)
+	mood=mood.lerp(Vector2(horizon.maturity(),1. if horizon.complete and horizon.active else 0.),ease)
+	sky_tint=sky_tint.lerp(horizon.glow(),ease)
+	dim=maxf(0.,dim-dt)
+	dimming=move_toward(dimming,1. if dim>.8 else 0.,dt*1.6)
+	var low:=1.-.72*dimming
+	var env:Environment=camera.environment
+	var colour:=Color(MOODS[0][0]).lerp(Color(MOODS[1][0]),mood.x).lerp(Color(MOODS[2][0]),mood.y)
+	env.ambient_light_color=colour
+	env.ambient_light_energy=lerpf(lerpf(MOODS[0][1],MOODS[1][1],mood.x),MOODS[2][1],mood.y)*low
+	main_light.light_energy=lerpf(lerpf(MOODS[0][2],MOODS[1][2],mood.x),MOODS[2][2],mood.y)*low
+	var tint:=sky_tint*low
+	if tint.distance_squared_to(sent_tint)>.0000004:
+		sent_tint=tint
+		RenderingServer.global_shader_parameter_set("arche_ciel",tint)
+	# L'ombre d'une machine apparaît et disparaît avec elle ; un plan transparent n'en a pas.
+	var moved:=false
+	for i in FEET.size():
+		var id:int=FEET[i][0]
+		var there:bool=station_animations.has(id) or machines[id].base.visible and not station_ghosts.get(id,false)
+		var now:=move_toward(feet[i].w,1. if there else 0.,dt/.6)
+		if now!=feet[i].w:
+			feet[i].w=now
+			moved=true
+	if moved: (material("@sol") as ShaderMaterial).set_shader_parameter("feet",feet)
+	for id in glows:
+		var glow:Array=glows[id]
+		glow[0].light_energy=move_toward(glow[0].light_energy,glow[1]*lerpf(1.,.62,maxf(mood.x*.6,mood.y))*low,dt*.6)
+		glow[0].light_color=glow[0].light_color.lerp(glow[2],ease)
+
+## Chaque machine éclaire ce qui l'entoure, avec la couleur de ce qu'elle contient.
+func build_glows():
+	for item in [[0,Vector3.ZERO,3.4],[1,Vector3(0,-.3,0),2.6],[5,Vector3.ZERO,3.],[4,Vector3(0,-.35,.2),1.8],[2,Vector3(0,.1,.3),2.]]:
+		var glow:OmniLight3D=lamp(machines[item[0]].base,item[1],"ffffff",0.,item[2])
+		glow.light_specular=0.
+		glows[item[0]]=[glow,0.,Color.WHITE]
+	for item in FEET:
+		var at:Vector3=machines[item[0]].base.position
+		feet.append(Vector4(at.x,at.z,item[1],0.))
+	for side in [-.62,.62]: # Les deux joues du bureau, puis les leviers.
+		var cheek:Vector3=machines[6].base.transform*Vector3(side,0.,0.)
+		feet.append(Vector4(cheek.x,cheek.z,.30,1.))
+	for west in [true,false]:
+		var at:=lever_spot(west)
+		feet.append(Vector4(at.x,at.z,.20,1.))
+	(material("@sol") as ShaderMaterial).set_shader_parameter("feet",feet)
+
+func set_glow(id:int,energy:float,color:Color):
+	if not glows.has(id): return
+	glows[id][1]=energy
+	glows[id][2]=color
+
 func _process(dt):
+	follow_sky(dt)
 	var burst:float=rocks.stellar_show.light_energy
 	event_light.visible=burst>.02
 	if event_light.visible:

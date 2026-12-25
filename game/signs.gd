@@ -4,7 +4,7 @@ extends "res://interface.gd"
 const C=preload("campaign.gd")
 const Astro=preload("astronomy.gd")
 const Launcher=preload("launcher.gd")
-const HOLD:=11.  # Durée d'un repère après la dernière arrivée.
+const HOLD:=5.  # Durée d'un repère après la dernière arrivée.
 const LIMIT:=130 # Repères dessinés à la fois ; les autres restent en surbrillance.
 var game
 var salvos:Array=[]
@@ -288,15 +288,15 @@ func draw_salvo(salvo:Dictionary):
 		var t:float=1.5+salvo.since if event else entry.age-Launcher.TRANSFER_TIME
 		var center:Vector2=spot[0]
 		if t<1.5:
-			# Éclat d'arrivée : deux ondes et un cœur lumineux.
-			for wave in 2:
-				var u:=clampf(t/1.15-wave*.22,0.,1.)
-				if u>0. and u<1.: ring(center,16.+150.*(1.-pow(1.-u,2.4)),Color(tint.lightened(.25),(1.-u)*.75),3.2*(1.-u)+.8)
+			# Éclat d'arrivée : une seule onde et un cœur lumineux.
+			var u:=clampf(t/.6,0.,1.)
+			if u>0. and u<1.: ring(center,16.+120.*(1.-pow(1.-u,2.4)),Color(tint.lightened(.25),(1.-u)*.7),2.6*(1.-u)+.8)
 			var heart:=1.-clampf(t/.5,0.,1.)
 			for layer in 5: draw_circle(center,(10.+layer*13.)*(.6+heart),Color(tint.lightened(.5),.16*heart),true,-1.,true)
 		var radius:=maxf(13.,spot[1]+9.)
 		if event: radius=maxf(radius,game.space.rocks.stellar_show.span(entry)*.49*440./tan(deg_to_rad(game.space.camera.fov*.5))/maxf(1.,entry.render_depth)+8.)
-		bracket(center,radius,Color(tint.lightened(.2),fade*clampf((t-.3)*3.,0.,1.)*(.95 if salvo.entries.size()<20 else .6)),2.4,clock*.5)
+		# Seuls le premier et le dernier astre d'une salve gardent un cercle.
+		if event or is_same(entry,salvo.entries[0]) or is_same(entry,salvo.entries[-1]): bracket(center,radius,Color(tint.lightened(.2),fade*clampf((t-.3)*3.,0.,1.)*(.95 if salvo.entries.size()<20 else .6)),2.4,clock*.5)
 		if not labelled and t>.35 and Rect2(60,110,1320,600).has_point(center):
 			labelled=true
 			var title:=title_of(entry) if entry.get("landmark","")!="" and salvo.quantity=="1" else "+"+counted(salvo.quantity,salvo.kind)

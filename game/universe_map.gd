@@ -126,7 +126,7 @@ func build(source:Node3D,economy,leave:Callable,watch:Callable):
 	card_name=label(card,"",96,16,262,34,22,WHITE,true)
 	card_kind=label(card,"",96,48,262,24,15,SAGE)
 	for i in 2:
-		var title:=label(card,"",20+i*170,92,160,18,13,MUTED)
+		var title:=label(card,"",20+i*170,92,160,18,14,MUTED)
 		var value:=label(card,"",20+i*170,110,164,26,17,WHITE,true)
 		card_facts.append([title,value])
 	card_text=paragraph(card,"",20,142,332,44,14,MUTED)
@@ -500,7 +500,10 @@ func add_haze():
 		var size:=22.+place.length()*.86
 		puffs.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),place*Vector3(1.,.6,1.)))
 		# Près du centre les nappes se superposent davantage : chacune est plus pâle.
-		puffs.set_instance_color(i,HAZE[region_of(mist[i][1])]*dense*(.55 if mist[i][1]>=16 else 1.)*clampf(place.length()/60.,.34,1.15))
+		# Sans étoile, la poussière n'a pas de couleur : rien ne l'éclaire.
+		var region:int=region_of(mist[i][1])
+		var hue:Color=HAZE[region] if region>1 else Color(.20,.20,.20).lerp(HAZE[region],clampf(bloom.z*1.6,0.,1.))
+		puffs.set_instance_color(i,hue*dense*(.55 if mist[i][1]>=16 else 1.)*clampf(place.length()/60.,.34,1.15))
 		puffs.set_instance_custom_data(i,Color(mist[i][1],0.,0.,0.))
 	var node:=MultiMeshInstance3D.new()
 	node.multimesh=puffs

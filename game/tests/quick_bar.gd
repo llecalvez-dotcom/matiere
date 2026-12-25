@@ -64,16 +64,22 @@ func run():
 		check(game.dock.opened==id,"Le tiroir %d s'ouvre avant construction" % id)
 	game.dock.close()
 	# Icônes seules : le nom n'apparaît qu'au survol, et l'Atlas n'y est pas.
-	var written:Array=game.dock.bar.find_children("*","Label",true,false).filter(func(item): return item.text!="")
+	var written:Array=game.dock.bar.find_children("*","Label",true,false).filter(func(item): return item.text!="" and item.is_visible_in_tree())
 	check(written.is_empty() and not game.dock.shown.has(4),"La barre ne porte que des icônes")
 	check(game.dock.bar.size.y<=50. and game.dock.bar.size.x<=560.,"La barre reste petite : %s" % game.dock.bar.size)
-	for spot in [slot_center(0),game.dock.tool_center(1),Vector2(720,400)]:
+	check(game.dock.tools.is_empty(),"Les outils arrivent avec ce qu'ils montrent")
+	state.credited[1]="1"
+	game.refresh()
+	check(game.dock.tools.has(2) and game.dock.tools.has(3),"La carte et le carnet arrivent avec le premier astéroïde")
+	for spot in [slot_center(0),game.dock.tool_center(3),Vector2(720,400)]:
 		var glide:=InputEventMouseMotion.new()
 		glide.position=spot
 		glide.global_position=spot
 		root.push_input(glide,true)
 		await process_frame
 		check(game.dock.bubble.visible==(spot.y>800.),"Le nom suit le survol")
+	state.credited[1]="0"
+	game.refresh()
 	check(not game.craft_from_bar(0,1),"Rien ne se fabrique avant la construction de la Fonderie")
 	# Règles à distance.
 	state.stock=1.e9
@@ -110,11 +116,11 @@ func run():
 	game.dock.launch_small()
 	check(state.credited[1]==str(int(sent)+3),"Trois objets comptés, exactement")
 	check(space.salvo.size()==3,"Trois astres distincts partent")
-	check(game.tally.feed.size()==1 and game.tally.feed[0].kind==1,"L'envoi du joueur est annoncé à l'écran")
+	check(game.landings.size()==1 and game.tally.feed.is_empty(),"L'annonce attend l'arrivée des astres")
 	state.factory_events=[{"kind":0,"quantity":"500"},{"kind":2,"quantity":"9"}]
 	game.process_factory_launches()
 	game.process_arrivals()
-	check(game.tally.feed.size()==1 and state.factory_events.is_empty() and game.signs.glints.is_empty(),"Les automates n'affichent rien")
+	check(game.landings.size()==1 and game.tally.feed.is_empty() and state.factory_events.is_empty() and game.signs.glints.is_empty(),"Les automates n'affichent rien")
 	for entry in space.salvo:
 		heading+=entry.direction
 		check(entry.motion_start>space.rocks.navigation.time+5.,"L'astre reste en vue avant de dériver")
@@ -124,7 +130,10 @@ func run():
 	while not space.rocks.flights.is_empty() and Time.get_ticks_msec()<limit: await process_frame
 	Engine.time_scale=1.
 	check(space.rocks.flights.is_empty(),"Les astres rejoignent leur place")
+	check(game.landings.is_empty() and game.tally.feed.size()==1 and game.tally.feed[0].kind==1,"L'envoi est annoncé à l'arrivée")
 	check(heading.normalized().dot(-space.camera.global_basis.z)>.55,"La vue s'est tournée vers les nouveaux astres")
+	check(game.unread()==[1],"Le premier astéroïde attend sa fenêtre")
+	for key in game.unread(): game.finish_reading(key)
 	game.close_dialog()
 	# Filtre : une fois par minute.
 	state.purge_wait=0.

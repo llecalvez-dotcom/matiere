@@ -8,7 +8,9 @@ const Keepout=preload("keepout.gd")
 const FIRST_WAIT:=75.
 const WAIT:=[130.,230.]
 const LIFE:=44.
-const REWARD:=12. # Secondes de production.
+const REWARD:=12. # Secondes de production, en plus de l'effet propre à la famille.
+## Effet selon le métier de la famille (economy.gd, CRAFTS) : [texte, durée en secondes].
+const BOONS:=[["+%s matière",30.],["Études en cours terminées",0.],["Clics × 10 pendant %d s",30.],["Automates × 5 pendant %d s",60.],["Production × 2 pendant %d s",30.]]
 ## Taille à l'approche et distance minimale, en mètres.
 const LOOKS:=[[2.2,8.5],[3.4,10.],[2.6,13.],[4.6,12.],[5.6,13.],[7.,15.],[9.,18.],[5.,15.],[5.6,16.],[6.,17.],[7.5,20.],[3.6,13.],[3.,13.],[5.2,17.],[13.,22.],[15.,20.],[21.,24.],[24.,27.]]
 const FACTS:=[
@@ -296,6 +298,26 @@ func aimed(point:Vector2)->bool:
 		if ray.angle_to(toward)>maxf(atan(half/toward.length())*1.15,.055): return false
 	return true
 
+## Chaque sorte d'astre donne autre chose, et les effets se cumulent.
+func reward(kind:int,gift:float)->String:
+	var state=game.state
+	var craft:int=state.CRAFTS[kind]
+	var more:float=1.+.4*state.perk("glane")
+	var spell:float=BOONS[craft][1]*more
+	if craft==1 and state.studies.is_empty() or craft==3 and not state.factory_enabled.has(true): craft=0
+	match craft:
+		1:
+			for item in state.studies: item.remaining=0.
+			return BOONS[1][0]
+		2: state.grant("clics",spell)
+		3: state.grant("automates",spell)
+		4: state.grant("production",spell)
+		_:
+			var more_gift:float=state.rate()*BOONS[0][1]*more
+			state.earn(more_gift)
+			return BOONS[0][0] % game.number(gift+more_gift)
+	return BOONS[craft][0] % roundi(spell)
+
 func study():
 	current.done=true
 	var state=game.state
@@ -313,7 +335,7 @@ func study():
 	var facts:Array=FACTS[kind]+[MORE[kind]]
 	var fact:String=facts[(studied(kind)-1)%facts.size()]
 	if current.style=="onde": fact="Deux trous noirs ont fusionné. Sur Terre, une telle onde change la longueur d’un détecteur de 4 km de mille fois moins que la taille d’un proton. La lueur est imagée."
-	var gain:="\n+%s matière" % game.number(gift)
+	var gain:="\n"+reward(kind,gift)
 	if first: gain+="\nCollection de rencontres : %d / 18" % book.size()
 	game.announce("Onde gravitationnelle" if current.style=="onde" else current.title,fact+gain,kind)
 	game.toast_time=11.

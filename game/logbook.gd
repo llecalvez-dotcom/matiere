@@ -1,6 +1,7 @@
 extends "res://interface.gd"
 ## L'écran du carnet : défis du moment, défis au long cours, avantages.
 const Challenges=preload("challenges.gd")
+const C=preload("campaign.gd")
 var game
 var live:Array=[]
 var clock:=0.
@@ -10,10 +11,11 @@ func build(owner_game):
 	var feats:Challenges=game.feats
 	var page:String=game.log_page
 	var waiting:int=feats.ready.size()+game.missions.ready_count()
-	segments(self,[["defis","Défis   %d" % waiting if waiting>0 else "Défis"],["avantages","Avantages"]],page,0,0,360,42,game.open_log,15)
+	segments(self,[["defis","Défis   %d" % waiting if waiting>0 else "Défis"],["echelons","Échelons"],["avantages","Avantages"]],page,0,0,480,42,game.open_log,15)
 	var purse:=label(self,"%d insigne%s" % [feats.insignia(),"s" if feats.insignia()>1 else ""],900,0,220,42,19,SAND,true,2)
 	icon(self,"badge",1120.-heavy.get_string_size(purse.text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x-38.,6,SAND,1.05)
 	if page=="avantages": perks(feats)
+	elif page=="echelons": rungs()
 	else: board(feats,waiting)
 	refresh()
 
@@ -30,11 +32,14 @@ func heading(text:String,y:float):
 	label(self,text,2,y,500,24,14,MUTED,true)
 
 func confirm(parent,text:String,x,y,w,h,callback:Callable)->Button:
-	var btn:=action(parent,text,x,y,w,h,callback,true,15)
+	# Un seul bouton plein par écran : « Tout valider » quand il est là.
+	var main:bool=parent==self or game.feats.ready.size()+game.missions.ready_count()<=1
+	var btn:=action(parent,text,x,y,w,h,callback,main,15)
+	if not main: btn.add_theme_color_override("font_color",SAGE)
 	return btn
 
 func board(feats:Challenges,waiting:int):
-	if waiting>1: confirm(self,"Tout valider   %d" % waiting,384,2,190,38,game.claim_everything)
+	if waiting>1: confirm(self,"Tout valider   %d" % waiting,504,2,190,38,game.claim_everything)
 	heading("Du moment",50)
 	var missions=game.missions
 	var wide:=(1120.-24.)/3.
@@ -48,7 +53,7 @@ func board(feats:Challenges,waiting:int):
 		icon(card,missions.TYPES[here.type][2] if ready else "check",14,15,SAGE if ready else MUTED,1.)
 		var title:=label(card,missions.words(here)[0] if ready else "Prochain défi",52,8,wide-66.,26,15,WHITE,true)
 		title.clip_text=true
-		var note:=label(card,"",52,34,wide-66.,20,13,MUTED)
+		var note:=label(card,"",52,34,wide-66.,20,14,MUTED)
 		note.clip_text=true
 		if not ready:
 			live.append(func(): note.text="Dans %d s" % ceili(here.rest) if here.rest>0. else "À ton retour dans l’Arche")
@@ -106,6 +111,27 @@ func challenge(feats:Challenges,id:String,x:float,y:float):
 
 func figure(value:float)->String:
 	return amount("%.0f" % value) if value<1e15 else game.number(value)
+
+## Ce que l'univers lancé apporte : cinq métiers, renforcés par leurs familles.
+func rungs():
+	var s=game.state
+	portraits=game.portraits
+	heading("Un échelon par zéro de plus : 1, 10, 100… Chacun donne +1 %. Un Big Bang les remet à zéro.",50)
+	for craft in 5:
+		var card:=panel(self,0,86+craft*113,1120,103,TILE,CLEAR,24)
+		icon(card,["collector","lab","atom","foundry","bang"][craft],24,37,WHITE,1.05)
+		label(card,s.CRAFT_NAMES[craft],78,22,250,30,19,WHITE,true)
+		var bonus:float=(s.craft(craft)-1.)*100.
+		if craft==1: bonus=100.-100./s.craft(1) # Des plans moins chers : une baisse.
+		label(card,("−" if craft==1 and bonus>0. else "+")+"%s %%" % ("%.1f" % bonus).replace(".",",").trim_suffix(",0")+("   ·   doublé par cet univers" if s.law()==craft else ""),78,52,330,28,17,SAND if bonus>0. else MUTED,true)
+		var kinds:=range(18).filter(func(i): return s.CRAFTS[i]==craft)
+		for k in kinds.size():
+			var kind:int=kinds[k]
+			var x:float=440.+k*164.
+			var known:bool=s.credited[kind]!="0" or s.atlas.has(C.NAMES[kind])
+			medallion(card,kind,x,18,48,s.bodies[kind]!="0")
+			label(card,"%d / %d" % [s.rungs(kind),s.rungs_of(kind)],x+58,18,92,48,16,WHITE if s.bodies[kind]!="0" else FADED,true)
+			fit_line(label(card,"",x,72,150,22,14,MUTED if known else FADED),C.NAMES[kind] if known else "À découvrir",150.,14)
 
 func perks(feats:Challenges):
 	heading("Ils restent acquis après un Big Bang",50)

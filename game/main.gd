@@ -4,6 +4,7 @@ const Landmarks=preload("landmarks.gd")
 const Research = preload("res://research.gd")
 const Experiments = preload("res://experiments.gd")
 const StellarLife = preload("res://stellar.gd")
+const StellarShow = preload("res://stellar_show.gd")
 const INFO = {
 	"Particule initiale":"La matière ordinaire est constituée d’atomes et d’ions. Dans cet atelier, une unité de matière sert à mesurer ton budget de fabrication.",
 	"Collecteur initial":"On peut recueillir des grains de poussière dans l’espace. La sonde Stardust en a capturé dans un matériau très léger appelé aérogel.",
@@ -95,6 +96,13 @@ var score := AudioStreamPlayer.new()
 var looking := true
 var last_rank:=-1
 var last_rank_time:=-10000
+var choir               # Voix de l'univers et cloches (choir.gd).
+var hush:=0.            # Tant qu'il dure, rien ne s'affiche par-dessus le ciel.
+var whisper:=["",0.]    # Phrase seule, dite après le premier tir : [texte, secondes].
+var landings:Array=[]   # Envois en vol : ce qui sera annoncé à leur arrivée.
+var cards_wait:=0.      # Les cartes laissent d'abord voir l'astre arriver.
+var novas:Array=[]      # Étoiles qui s'effondrent : l'éclair, puis son nom.
+var completing:Array=[] # Famille qui vient d'être complète : [famille, secondes].
 
 func _ready():
 	Engine.max_fps = 60
@@ -203,6 +211,11 @@ func build_hud():
 	duties = preload("duties.gd").new()
 	space.add_child(duties)
 	duties.build(self)
+	choir = preload("choir.gd").new()
+	add_child(choir)
+	choir.build(self)
+	space.launcher.fired.connect(func(weight:float,share:float):
+		if not space.observing: space.jolt=maxf(space.jolt,lerpf(.04,.20,weight)*share*(.5 if state.comfort.has("soft_flashes") else 1.)))
 	alert = preload("alert.gd").new()
 	alert.portraits = portraits
 	put(hud,alert,0,0,1440,880)
@@ -347,6 +360,9 @@ func begin_intro():
 
 func begin_transmission():
 	playing = true
+	lever=0.
+	pulled=false
+	score.pitch_scale=1.
 	if not state.sound: return
 	if not score.stream:
 		var wave := AudioStreamWAV.new()
@@ -374,12 +390,35 @@ func begin_transmission():
 	score.volume_db=0.
 	score.play()
 
+## Au bord de la faille, le temps retient son souffle : c'est le joueur qui engage
+## l'Arche. Sans geste de sa part, elle part seule au bout de huit secondes.
+const BRINK:=11.
+var lever:=0.
+var pulled:=false
+func brink(dt:float)->float:
+	if pulled or elapsed<BRINK: return dt
+	lever+=dt
+	space.alert_level=1. # Ses voyants clignotent.
+	if score.playing: score.pitch_scale=move_toward(score.pitch_scale,.15,dt*1.6)
+	if lever>8.: pull_lever()
+	return dt*.06
+
+func pull_lever():
+	pulled=true
+	lever=0.
+	score.pitch_scale=1.
+	space.alert_level=0.
+	space.swing_lever(true)
+	space.jolt=.10 if state.comfort.has("soft_flashes") else .20
+	play(98)
+
 func transmission(t:float):
 	space.cinema(t)
 	hint.visible = t<15. or t>17.9
-	if t<3.85: show_caption("Un signal inconnu vient de l’extérieur de notre univers.",true)
+	if lever>0.: show_caption("Tire le levier pour traverser    ·    Clique ou appuie sur Espace",true)
+	elif t<3.85: show_caption("Un signal inconnu vient de l’extérieur de notre univers.",true)
 	elif t<7.7: show_caption("Les galaxies s’éteignent une à une. Le front de destruction nous rattrape.",true)
-	elif t<11.85: show_caption("Une faille vient de s’ouvrir. C’est notre seule issue.",true)
+	elif t<11.85 and not pulled: show_caption("Une faille vient de s’ouvrir. C’est notre seule issue.",true)
 	elif t<15.: show_caption("Propulsion engagée. Traversée de la faille.",true)
 	elif t>17.9: show_caption("Aucun signal. Aucune matière. Pour survivre, il faut créer un nouvel univers.",true)
 	if t>=22.5: enter_ship()
@@ -395,6 +434,10 @@ func enter_ship():
 	state.arrived = true
 	space.cinema(-1.)
 	space.turn(-space.yaw,-7.-space.pitch)
+	if beginning() and state.produced==0.:
+		# Premier regard : la sphère de Matière, sombre, devant la baie vide.
+		space.player_position=space.POLE_HOME+Vector3(.9,0.,1.2)
+		space.turn(-14.,1.)
 	intro_shade.hide()
 	credit.hide()
 	skip.hide()
@@ -402,7 +445,10 @@ func enter_ship():
 	looking = true
 	refresh()
 	if not state.challenge.is_empty() or state.sealed > 0: offline()
-	elif not state.solved.has(0): open_puzzle(0)
+	elif not state.solved.has(0):
+		if skip_menu: open_puzzle(0)
+		else: # Le temps de voir l'Arche vide avant la première fenêtre.
+			get_tree().create_timer(2.4).timeout.connect(func(): if dialog=="" and not intro and not state.solved.has(0): open_puzzle(0))
 	save()
 
 func snapshot_layout():
@@ -527,24 +573,25 @@ func number(value: float) -> String:
 		pos -= 3
 	return digits
 
-func play(freq: int):
+func play(freq: int,volume:=0.):
 	if not state.sound: return
 	if not tones.has(freq):
 		var wave := AudioStreamWAV.new()
 		wave.format = AudioStreamWAV.FORMAT_16_BITS
 		wave.mix_rate = 22050
 		var bytes := PackedByteArray()
-		bytes.resize(11024)
-		for i in 5512:
+		bytes.resize(22050)
+		for i in 11025:
 			var t := float(i)/22050
-			var envelope := minf(1,t*150)*exp(-23*t)
-			bytes.encode_s16(i*2,int(3500*sin(t*TAU*freq)*envelope))
+			var envelope := minf(1.,t*110.)*exp(-12.*t)*(1.-smoothstep(.42,.5,t))
+			bytes.encode_s16(i*2,int(2900.*(sin(t*TAU*freq)+.22*exp(-20.*t)*sin(t*TAU*freq*2.01))*envelope))
 		wave.data = bytes
 		var player := AudioStreamPlayer.new()
 		player.stream = wave
 		player.max_polyphony = 3
 		add_child(player)
 		tones[freq] = player
+	tones[freq].volume_db=volume
 	tones[freq].play()
 
 func announce(title,body,kind:=-1):
@@ -567,12 +614,17 @@ func announce(title,body,kind:=-1):
 	leave.get_child(0).position=Vector2(4.4,4.4)
 	notice_area=Rect2(1103,y-5.,width+10.,card.size.y+10.)
 
+## Avant le tout premier lancement, rien ne vient par-dessus le fil conducteur.
+func beginning()->bool: return state.credited[0]=="0" and state.bangs==0
+
 func notify_science(title:String,body:String):
+	# Tout premier univers : les notes attendent le premier astéroïde, le bandeau suffit.
+	if beginning() or state.credited[1]=="0" and state.bangs==0: return
 	science_queue.append([title,body])
 	show_science()
 
 func show_science():
-	if science_queue.is_empty() or notice.get_child_count()>0 or dialog!="": return
+	if science_queue.is_empty() or notice.get_child_count()>0 or dialog!="" or hush>0. or cards_wait>0.: return
 	var discovery:Array=science_queue.pop_front()
 	var key:String=str(discovery[0]).get_slice(" · ",1) if str(discovery[0]).begins_with("Premier") or str(discovery[0]).begins_with("Découverte") else str(discovery[0])
 	var kind:=C.NAMES.find(key)
@@ -775,14 +827,23 @@ func open_log(page:String=""):
 	if page!="": log_page=page
 	elif dialog!="log" and not feats.ready.is_empty(): log_chapter=feats.LIST[feats.ready.keys()[0]][0]
 	if page=="": log_page="defis"
-	modal("log","Carnet de défis",true,1180.,772.,"ledger","%s   ·   rien n’est obligatoire, tout rapporte" % missions.rank())
+	modal("log","Carnet de défis",true,1180.,772.,"ledger","%s   ·   rien n’est obligatoire" % missions.rank())
 	var sheet:=preload("logbook.gd").new()
 	put(overlay.get_child(-1),sheet,30,100,1120,660)
 	sheet.build(self)
 
-func claimed(gain:float,insignia:int):
+const TALLY:=[294,330,370,440,494,587,659,740,880,988]
+## Une note par défi validé, de plus en plus haute et serrée.
+func count_up(count:int):
+	var at:=0.
+	for i in mini(count,TALLY.size()):
+		if i==0: play(TALLY[0] if count>1 else 784,-8. if count>1 else 0.)
+		else: get_tree().create_timer(at).timeout.connect(play.bind(TALLY[i],lerpf(-8.,-2.,i/9.)))
+		at+=lerpf(.14,.05,i/9.)
+
+func claimed(gain:float,insignia:int,count:=1):
 	if gain<=0. and insignia<=0: return
-	play(784)
+	count_up(count)
 	space.works.pulse_click()
 	save()
 	open_log("defis")
@@ -792,8 +853,12 @@ func claim_feat(id:String): claimed(0.,feats.claim(id))
 
 func claim_everything():
 	var gain:=0.
-	for i in missions.pages.size(): gain+=missions.claim(i)
-	claimed(gain,feats.claim_all())
+	var count:int=feats.ready.size()
+	for i in missions.pages.size():
+		var amount:float=missions.claim(i)
+		gain+=amount
+		count+=int(amount>0.)
+	claimed(gain,feats.claim_all(),count)
 
 func buy_perk(id:String):
 	if not feats.buy(id): return
@@ -878,7 +943,6 @@ func process_studies(dt:float):
 			if key=="inertia": space.rocks.motion_epoch=space.rocks.navigation.time
 			notify_science(page[0],page[1] if page[1]!="" else Atlas.entry(page[0]).body)
 		elif key=="pole:industry": notify_science("Pôle industriel ouvert","Le corridor est accessible. Découvre les nouvelles machines au laboratoire.")
-		elif not watching: notify_science("Étude terminée",study_title(key)+". "+study_result(key))
 	state.study_events.clear()
 	arrange_studies()
 	play(660)
@@ -910,7 +974,9 @@ func build_station(key:String,id:int,cost:float)->bool:
 var desk_rest:=0
 func refresh():
 	if intro or is_instance_valid(menu): return
-	for part in [dock,tally]: part.visible=dialog==""
+	for part in [dock,tally]: part.visible=dialog=="" and hush<=0.
+	signs.visible=hush<=0.
+	notice.visible=hush<=0.
 	if dialog=="ledger" and is_instance_valid(ledger): ledger.update()
 	if dialog=="map" and is_instance_valid(universe_map): universe_map.update()
 	if dialog=="observe" and is_instance_valid(observatory): observatory.update()
@@ -920,10 +986,12 @@ func refresh():
 	var locked := not state.solved.has(0)
 	if not maxed:
 		collect = "ATOME REQUIS" if locked else collector_task().to_upper()+"  ·  "+number(ceil(state.collector_due())) if state.known_collector>state.level else "PLAN À ÉTUDIER"
+		# Trop cher pour l'instant : le pupitre dit quand revenir.
+		if not locked and state.known_collector>state.level and state.stock<state.collector_step_price() and state.rate()>0.: collect=("DANS "+dock.delay(dock.wait_for(state.collector_step_price()))).to_upper()
 	if state.known_click_rank>state.click_rank: collect="AMPLIFIER  ·  "+number(ceil(state.click_upgrade_price(state.click_rank)*.5))
 	var forge_caption := "FABRIQUER"
 	if state.construction>=0:
-		forge_caption = "ENVOYER" if state.remaining<=0. else "%d %%" % floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))
+		forge_caption = "LANCER" if state.remaining<=0. else "%d %%" % floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))
 	elif state.known_foundry>state.foundry_rank: forge_caption="AMÉLIORER  ·  "+number(ceil(C.COST[state.foundry_rank+1]*.05))
 	var running:=0
 	for enabled in state.factory_enabled:
@@ -931,7 +999,7 @@ func refresh():
 	var back:=Chronicle.returned(state).size()
 	var pages:=archive_entries().size()+back
 	dress_book(back)
-	var texts := ["+"+number(state.click_amount())+" / CLIC",collect,"%d ACTIF%s" % [running,"S" if running>1 else ""],
+	var texts := ["+"+(number(click_sum) if click_age<1.2 and click_sum>state.click_amount() else number(state.click_amount())+" / CLIC"),collect,"%d ACTIF%s" % [running,"S" if running>1 else ""],
 		"PRÊT" if state.can_reset() else "OPTIONNEL","%d PAGE%s" % [pages,"S" if pages>1 else ""],
 		"COLLECTEUR REQUIS" if state.level==0 else forge_caption]
 	texts.append("RECHERCHE" if state.studies.is_empty() else "ÉTUDE EN COURS  ·  %d %%" % floori(100.*space.study_load))
@@ -963,24 +1031,15 @@ func refresh():
 	if dialog=="factory": refresh_factories()
 	var text := ""
 	if dialog=="" and not dragging:
-		if last_launched>=0 and in_flight>0.:
-			text = "%s   ·   Ø %s   ·   À %s (vaisseau : 24 m)" % [C.NAMES[last_launched],Astro.length_text(Astro.diameter(last_launched)),Astro.length_text(last_distance)]
-			if not space.launcher.current.is_empty():
-				var shot_time:float = space.launcher.current.age
-				if shot_time<.83: text = "Canon   ·   Déploiement"
-				elif shot_time<space.launcher.FIRE_TIME: text = "Canon   ·   En charge"
-				elif shot_time<space.launcher.TRANSFER_TIME:
-					text = "Éjection du débris" if last_launched==0 else "Éjection   ·   Matière condensée"
-				elif last_launched!=0 and shot_time<space.launcher.TRANSFER_TIME+.65:
-					text = "Déploiement à l’échelle réelle"
-				if space.launcher.total_quantity!="1":
-					text = "Salve   ·   %s / %s objets éjectés" % [C.compact(space.launcher.fired_quantity),C.compact(space.launcher.total_quantity)]
-		elif state.construction>=0 and absf(wrapf(space.yaw-space.ANGLES[5],-180.,180.))<32.:
+		# Pendant un tir, le ciel parle seul.
+		if state.construction>=0 and absf(wrapf(space.yaw-space.ANGLES[5],-180.,180.))<32.:
 			text = "%s   ·   %d %% assemblé" % [C.NAMES[state.construction],floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))]
 			if state.remaining<=0.: text = C.NAMES[state.construction]+"   ·   Clique sur la machine pour lancer"
-		if text=="": text=duties.caption(space.focus)
-		if text=="" and space.focus>=space.BADGE: text=encounter_text(space.focus-space.BADGE)
-		if text=="":
+		if whisper[1]>0.: text=whisper[0]
+		elif hush>0.: text=""
+		if hush<=0. and text=="": text=duties.caption(space.focus)
+		if hush<=0. and text=="" and space.focus>=space.BADGE: text=encounter_text(space.focus-space.BADGE)
+		if hush<=0. and text=="":
 			match space.focus:
 				0: text = "Matière    ·    Maintiens le clic pour produire" if state.solved.has(0) else "Créer ton premier atome"
 				1:
@@ -1002,7 +1061,7 @@ func refresh():
 				space.BREACH: text = "Fissure    ·    Clique plusieurs fois pour injecter la résine"
 				_:
 					# À la toute première arrivée : regarder, marcher, puis l'étape à faire.
-					if state.produced==0 and state.bangs==0 and state.solved.has(0) and helper>0.:
+					if state.level==0 and state.known_collector==0 and state.produced>=50. and state.bangs==0 and helper>0.:
 						if helper<=6.: text = "".join(walk_keys())+" : marcher  ·  Maj : courir  ·  Espace : sauter"
 						else: text = "La souris dirige ton regard    ·    Alt affiche le curseur" if gaze.steering else "Glisse pour regarder autour de toi"
 						gaze.told=0. # Dit une fois ici, pas une seconde fois plus tard.
@@ -1011,9 +1070,9 @@ func refresh():
 					elif state.finished():
 						if helper>0 and space.rocks.spotlight<0: text = "Ton univers est complet    ·    O pour l’observer, F pour chercher un astre"
 					elif state.level==C.MODULE.size() and helper>0: text = "Fonderie    ·    Complète les objectifs de lancement"
-		if text=="" and gaze.told>0.: text = "La souris dirige ton regard    ·    Alt affiche le curseur"
+		if hush<=0. and text=="" and gaze.told>0.: text = "La souris dirige ton regard    ·    Alt affiche le curseur"
 		if text=="" and space.seated: text = "Espace pour te lever    ·    F pour chercher un astre"
-	hint.visible = text!="" and not alert.banner.visible and (space.focus<0 and text==first_step() or in_flight>0. or state.construction>=0 or helper>0 or space.focus>=0 or state.produced==0 or space.seated or gaze.told>0. or not duties.current.is_empty() and duties.current.age<9.)
+	hint.visible = text!="" and not alert.banner.visible and (space.focus<0 and text==first_step() or whisper[1]>0. or state.construction>=0 or helper>0 or space.focus>=0 or state.produced==0 or space.seated or gaze.told>0. or not duties.current.is_empty() and duties.current.age<9.)
 	if caption.text!=text: show_caption(text)
 	hint.position.y=caption_top() # Le bandeau de recherche peut s'ouvrir sous le même texte.
 
@@ -1027,24 +1086,32 @@ func caption_top()->float:
 
 # Fil conducteur jusqu'au premier astre lancé : une seule chose à faire à la fois,
 # affichée tant qu'elle n'est pas faite. Vide pendant une étude ou une fabrication.
+## La machine de l'étape en cours est notée dans `step_place` : Entrée y conduit.
+var step_place:=-1
 func first_step()->String:
+	step_place=-1
 	if state.credited[0]!="0" or state.bangs>0 and helper<=0.: return ""
+	step_place=0
 	if not state.solved.has(0): return "Crée ton premier atome"
 	if state.level==0:
 		var price:=ceili(state.collector_build_price())
 		if state.known_collector>0:
-			if state.stock>=price: return "Construis le collecteur, à gauche de Matière"
+			if state.stock>=price:
+				step_place=1
+				return "Construis le collecteur, à gauche de Matière"
 			return "Maintiens le clic sur Matière pour collecter %d unités" % price
 		if state.studying("collector:0"): return ""
-		return "Découvre le collecteur au laboratoire, à l’arrière de l’Arche" if state.stock>=50 else "Maintiens le clic sur Matière pour collecter 50 unités"
+		if state.stock<50: return "Maintiens le clic sur Matière pour collecter 50 unités"
+		step_place=6
+		return "Découvre le collecteur au laboratoire, à l’arrière de l’Arche"
+	step_place=6
 	if not state.researched.has("pole:industry"):
 		return "" if state.studying("pole:industry") else "Ouvre le pôle industriel au laboratoire    ·    100 matière"
 	if not state.researched.has("foundry"):
 		return "" if state.studying("foundry") else "Étudie le plan de la Fonderie au laboratoire"
+	step_place=5
 	var way:=", au bout du corridor" if space.player_position.x<0. else ""
 	if not state.built.has("foundry"): return "Construis la Fonderie"+way
-	if state.known_foundry<0: return "" if state.studying("forge:0") else "Étudie le plan des débris au laboratoire"
-	if state.foundry_rank<0: return "Installe le plan des débris à la Fonderie"+way
 	if state.construction<0: return "Fabrique un débris à la Fonderie"+way
 	return "" if state.remaining>0. else "Ton débris est prêt    ·    Lance-le depuis la Fonderie"
 
@@ -1139,17 +1206,30 @@ func default_family()->int:
 		if i<=state.foundry_rank and state.category_unlocked(i) and state.missing(i)!="0": best=i
 	return best
 
-# Les 18 familles d'un coup d'œil, communes à la Fonderie et aux Automates.
+## Familles nommées par les écrans : celles que l'Arche connaît, et la suivante. Le reste
+## se découvre en avançant.
+func shown_families()->int:
+	var last:int=maxi(state.known_foundry,state.foundry_rank)+1
+	for i in C.NAMES.size(): if state.credited[i]!="0" or state.atlas.has(C.NAMES[i]): last=maxi(last,i+1)
+	return clampi(maxi(last,forge_choice)+1,1,C.NAMES.size())
+
+# Les familles d'un coup d'œil, communes à la Fonderie et aux Automates.
 func family_board(card:Control,choice:int,callback:Callable)->Array:
 	var tiles:Array=[]
-	for i in C.NAMES.size():
-		var btn:=tile(card,28+(i%6)*124,96+floori(i/6.)*166,118,160,callback.bind(i),i==choice,24)
+	# Peu de familles : de grands portraits. Toutes : six par ligne.
+	var count:=shown_families()
+	var columns:=3 if count<=6 else 4 if count<=12 else 6
+	var wide:=744./columns
+	var tall:=498./(2 if count<=6 else 3)
+	var size:=minf(tall-88.,wide-46.)
+	for i in count:
+		var btn:=tile(card,28+(i%columns)*wide,96+floori(float(i)/columns)*tall,wide-6.,tall-6.,callback.bind(i),i==choice,24)
 		if i!=choice: dress(btn,CLEAR,TILE_UP,CLEAR,WHITE,24)
-		var round:=medallion(btn,i,20,12,78)
-		var title:=paragraph(btn,C.NAMES[i],4,90,110,46,14,WHITE)
+		var round:=medallion(btn,i,(wide-6.-size)*.5,12,size)
+		var title:=paragraph(btn,C.NAMES[i],4,size+12.,wide-14.,46 if columns==6 else 30,14 if columns==6 else 16,WHITE)
 		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		tiles.append({"button":btn,"round":round,"title":title,"note":label(btn,"",3,135,112,20,13,MUTED,false,1)})
+		tiles.append({"button":btn,"round":round,"title":title,"note":label(btn,"",3,tall-31.,wide-12.,20,14,MUTED,false,1)})
 	return tiles
 
 func choose_family(i:int):
@@ -1185,11 +1265,10 @@ func forge():
 	viewer.zoom(.92)
 	# Un exemplaire historique est annoncé par son nom, sur l'image.
 	var historic:=Landmarks.title(i,slot)
-	if historic!="": label(card,historic,x,284,352,20,13,MUTED,false,1)
+	if historic!="": label(card,historic,x,284,352,20,14,MUTED,false,1)
 	label(card,C.NAMES[i],x,322,352,34,24,WHITE,true)
 	forge_sheet.count=label(card,"",x,355,352,22,14,MUTED)
 	forge_sheet.count.mouse_filter=MOUSE_FILTER_STOP
-	forge_sheet.count.tooltip_text=state.credited[i]+" / "+C.TARGETS[i]
 	forge_sheet.quota=gauge(card,x,386,352,4.)
 	forge_sheet.lots=put(card,Control.new(),x,408,352,44)
 	build_lots()
@@ -1224,7 +1303,9 @@ func refresh_forge():
 	if state.construction==i: qty=state.batch
 	elif qty=="0": qty=state.lot_request(i,maxi(1,lot))
 	if qty=="0": qty="1"
-	forge_sheet.count.text="%s envoyés sur %s   ·   %s" % [C.compact(state.credited[i]),C.compact(C.TARGETS[i]),Astro.length_text(Astro.diameter(i))]
+	var rung:int=state.rungs(i)
+	forge_sheet.count.text="Échelon %d sur %d   ·   +%s %% %s" % [rung,state.rungs_of(i),percent(rung*state.rung_worth(i)),state.CRAFT_EFFECTS[state.CRAFTS[i]]] if rung>0 else "Chaque échelon : +%s %% %s" % [percent(state.rung_worth(i)),state.CRAFT_EFFECTS[state.CRAFTS[i]]]
+	forge_sheet.count.tooltip_text="%s envoyés sur %s   ·   prochain échelon : encore %s" % [C.compact(state.credited[i]),C.compact(C.TARGETS[i]),C.compact(state.to_next_rung(i))]
 	forge_sheet.quota.set_value(magnitude(state.credited[i],C.TARGETS[i]))
 	forge_sheet.price.text="%s   ·   %s matière   ·   %s" % [counted(qty,i),number(float(qty)*C.COST[i]),dock.delay(state.manual_duration(i,qty))]
 	var done:=state.missing(i)=="0"
@@ -1332,6 +1413,20 @@ func toggle_factory(i:int):
 	if dialog=="factory": refresh_factories()
 	else: refresh()
 
+## Les étoiles mortes laissent un astre de plus. Seul le premier de chaque sorte s'annonce.
+func process_births():
+	if state.birth_events.is_empty(): return
+	for event in state.birth_events:
+		var kind:int=event.kind
+		var entry:Dictionary=space.rocks.register_factory_batch(kind,event.quantity,true)
+		if state.comfort.get("born",[]).any(func(item): return int(item)==kind): continue
+		state.comfort["born"]=state.comfort.get("born",[])+[kind]
+		if not state.atlas.has(C.NAMES[kind]): state.atlas.append(C.NAMES[kind])
+		signs.herald(entry,["Une naine blanche est née","Une étoile à neutrons est née","Un trou noir est né"][kind-11],"Une de tes étoiles est morte : son cœur rejoint ton univers")
+		choir.bell(kind)
+		if idle_look(): space.look_at_sky(entry.direction)
+	state.birth_events.clear()
+
 func process_factory_launches():
 	if state.factory_events.is_empty(): return
 	for event in state.factory_events:
@@ -1350,12 +1445,18 @@ func process_factory_launches():
 # joueur, la caméra se tourne vers les nouveaux astres.
 func process_arrivals():
 	for entry in space.rocks.arrivals:
+		if entry.automatic: continue
+		for landing in landings.duplicate():
+			if landing.entries.any(func(item): return is_same(item,entry)): land(landing)
 		if watching_salvo and not entry.automatic and space.salvo.has(entry):
 			watching_salvo=false
 			var middle:=Vector3.ZERO
 			for body in space.salvo.slice(0,space.IN_SIGHT):
 				if space.through_glass(body.direction): middle+=body.direction
 			if dialog=="" and not dragging: space.look_at_sky(middle)
+	for landing in landings.duplicate():
+		landing.age+=get_process_delta_time()
+		if landing.age>40.: land(landing) # Un astre fondu dans un autre n'arrive jamais.
 	space.rocks.arrivals.clear()
 	space.rocks.delivered.clear()
 
@@ -1376,6 +1477,7 @@ func process_stellar_events():
 	if space.rocks.stellar_events.is_empty(): return
 	var stellar=StellarLife
 	for event in space.rocks.stellar_events:
+		if event.kind==10 and event.phase==2: cards_wait=maxf(cards_wait,StellarShow.COLLAPSE+3.5) # Rien ne l'annonce avant l'éclair.
 		var fresh:bool=reveal(stellar.discovery(event.kind,event.phase),stellar.explanation(event.kind,event.phase))
 		var entry:Dictionary=event.entry
 		var shown:bool=space.rocks.stellar_show.has_show(entry)
@@ -1394,8 +1496,8 @@ func process_stellar_events():
 				state.earn(gift)
 				note="Éléments lourds récupérés   ·   +%s" % number(gift)
 			if tell:
-				signs.herald(entry,"Supernova",note)
-				play(130)
+				choir.hold_breath(StellarShow.COLLAPSE)
+				novas.append({"entry":entry,"note":note,"age":0.,"burst":false})
 		elif event.phase==2 and tell: signs.herald(entry,"Nébuleuse planétaire","Une étoile rejette son enveloppe")
 		elif event.phase==1 and fresh: signs.herald(entry,"Supergéante" if event.kind==10 else "Géante rouge","Elle a épuisé l’hydrogène de son cœur")
 		elif event.phase==3 and event.kind==10:
@@ -1406,17 +1508,68 @@ func process_stellar_events():
 	space.rocks.stellar_events.clear()
 	save()
 
+## L'étoile s'effondre en silence ; l'éclair éclate, puis son nom s'affiche.
+func process_novas(dt:float):
+	for nova in novas.duplicate():
+		nova.age+=dt
+		if not nova.burst and nova.age>=StellarShow.COLLAPSE:
+			nova.burst=true
+			var soft:bool=state.comfort.has("soft_flashes")
+			if choir.burst(soft) and not space.observing: space.jolt=maxf(space.jolt,.05 if soft else .10)
+		if nova.age>=StellarShow.COLLAPSE+1.2:
+			novas.erase(nova)
+			signs.herald(nova.entry,"Supernova",nova.note)
+
+## La famille complète se montre seule quatre secondes, puis vient sa carte.
+func complete_family(kind:int):
+	completing=[kind,4.]
+	hush=4.
+	space.rocks.set_spotlight(kind)
+	var crowd:Array=space.rocks.families[kind]
+	if not space.observing and not crowd.is_empty(): space.look_at_sky(space.rocks.navigation.world_to_ship(crowd[-1].direction))
+	choir.fanfare()
+	refresh()
+
+func show_completed(kind:int):
+	completing=[]
+	if signs.family<0: space.rocks.set_spotlight(-1)
+	var card=modal("milestone","Population reconstruite",true,780.,520.,"check","Cette famille est complète")
+	medallion(card,kind,300,104,180,true,1.)
+	label(card,PLURALS[kind],40,294,700,44,30,WHITE,true,1)
+	label(card,C.compact(C.TARGETS[kind])+" envoyés",40,338,700,30,19,SAGE,true,1)
+	paragraph(card,"Deux minutes de production, et +5 % sur la collecte.",90,378,600,50,17).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	action(card,"Continuer",240,440,300,56,close_dialog,true)
+	card.modulate.a=0.
+	create_tween().tween_property(card,"modulate:a",1.,.6)
+
+func percent(value:float)->String: return ("%.1f" % value).replace(".",",").trim_suffix(",0")
+
 func harvest_click():
 	if not state.solved.has(0):
 		return
+	var before:float=state.produced
 	state.click()
+	if before<50. and state.produced>=50. and state.bangs==0: helper=12. # Il faut maintenant se retourner vers le laboratoire.
 	space.pulse = 1
 	space.works.pulse_click()
-	play(330+30*(state.clicks.size()%5))
+	ring_click()
 	discover("Particule initiale")
 	missions.tell("recolte")
 	feats.count("main")
 	refresh()
+
+# Les clics montent et redescendent une gamme ; une note grave tous les dix. Maintenu,
+# le geste s'efface derrière le chœur.
+const SCALE:=[294,330,370,440,494,440,370,330]
+var click_count:=0
+var click_sum:=0.
+var click_age:=9.
+func ring_click():
+	click_sum=state.click_amount() if click_age>1.2 else click_sum+state.click_amount()
+	click_age=0.
+	play(SCALE[click_count%SCALE.size()],-11. if hold>0. else -4.)
+	click_count+=1
+	if click_count%10==0: play(147,-5.)
 
 # « Construire », ou l'étape du grand collecteur que la matière en stock permet.
 func collector_task()->String:
@@ -1462,29 +1615,31 @@ func build_or_launch(i):
 		return
 	if state.construction==i:
 		var launched_quantity:String=state.batch
-		var previous_count:String=state.credited[i]
+		var previous_count:String=state.credited[i] if state.handmade(i) else "0"
+		var first_ever:=beginning()
+		introduced() # Ce que le joueur connaissait avant ce tir.
+		var rung_before:int=state.rungs(i)
 		if state.launch()==i:
 			close_dialog()
 			space.face_launch()
 			space.update_fabrication(-1,0.,0.,0.)
-			var entry=space.launch_body(i,state.sound,launched_quantity)
-			tally.report(i,launched_quantity)
+			var entry=space.launch_body(i,state.sound,launched_quantity,first_ever)
 			feats.count("tirs")
 			feats.best("lot",float(launched_quantity))
-			signs.celebrate(space.salvo,i,launched_quantity)
+			if first_ever: first_flight(entry)
+			else: signs.celebrate(space.salvo,i,launched_quantity)
 			watching_salvo=true
 			last_launched=i
 			last_distance=entry.distance_m
 			in_flight = maxf(in_flight,space.rocks.launch_duration(i)-space.launcher.shots[-1].age)
 			var name_of_body:String = state.BODIES[i]
-			if not state.atlas.has(name_of_body):
-				state.atlas.append(name_of_body)
-				notify_science("Premier lancement · "+name_of_body,note(name_of_body))
-			if previous_count=="0":
-				var historic:String=Landmarks.NAMES[i]
-				notify_science(historic,Landmarks.history(historic))
+			var cards:=[]
+			if not state.atlas.has(name_of_body): state.atlas.append(name_of_body)
+			# Un objet jamais créé, tous univers confondus, a sa fenêtre ; sinon une simple note.
+			if not meet(i) and previous_count=="0" and not first_ever: cards.append(first_card(i))
 			if i==6 and C.less(previous_count,"2") and not C.less(state.credited[i],"2"):
-				notify_science(Landmarks.SECOND_GIANT,Landmarks.history(Landmarks.SECOND_GIANT))
+				if not meet(FirstSight.SECOND): cards.append([Landmarks.SECOND_GIANT,Landmarks.history(Landmarks.SECOND_GIANT)])
+			landings.append({"rung":rung_before,"entries":space.salvo,"kind":i,"quantity":launched_quantity,"cards":cards,"first":first_ever,"age":0.})
 	elif state.build(i,lot):
 		play(440)
 		close_dialog()
@@ -1492,6 +1647,89 @@ func build_or_launch(i):
 		space.update_fabrication(i,state.remaining,state.construction_total,0.)
 	save()
 	refresh()
+
+# ---- Premières créations ----
+
+const FirstSight=preload("first_sight.gd")
+
+## Objets déjà présentés au joueur, tous univers confondus. Une ancienne partie ne revoit
+## pas la fenêtre de ce qu'elle a déjà lancé.
+func introduced()->Array:
+	if not state.comfort.has("presentes"):
+		var known:Array=range(C.NAMES.size()).filter(func(i): return state.handmade(i) or state.atlas.has(C.NAMES[i]))
+		if known.has(6): known.append(FirstSight.SECOND)
+		state.comfort["presentes"]=known
+	return state.comfort.presentes.map(func(item): return int(item))
+
+func unread()->Array: return state.comfort.get("a_lire",[]).map(func(item): return int(item))
+
+## Vrai si cet objet vient d'être créé pour la première fois : sa fenêtre attend l'arrivée.
+func meet(key:int)->bool:
+	if introduced().has(key) or unread().has(key): return false
+	state.comfort["a_lire"]=unread()+[key]
+	return true
+
+## La fenêtre s'ouvre dès que le joueur est libre ; elle reste due tant qu'il ne l'a pas lue.
+func process_first_sights():
+	var due:=unread()
+	if due.is_empty() or dialog!="" or intro or hush>0. or cards_wait>0. or dragging or threats.busy() or state.allocating() or not completing.is_empty() or not space.transit.is_empty(): return
+	var kind:int=6 if due[0]==FirstSight.SECOND else due[0]
+	if landings.any(func(item): return item.kind==kind): return
+	present(due[0])
+
+func present(key:int):
+	var card:Control=modal("premiere","",false,FirstSight.WIDE,FirstSight.TALL)
+	var sheet:=FirstSight.new()
+	put(card,sheet,0,0,FirstSight.WIDE,FirstSight.TALL)
+	sheet.build(self,key)
+	choir.chime(587.33,-8.)
+	choir.chime(880.,-10.,.18)
+	card.modulate.a=0.
+	create_tween().tween_property(card,"modulate:a",1.,.35)
+
+func finish_reading(key:int):
+	state.comfort["presentes"]=introduced()+[key]
+	state.comfort["a_lire"]=unread().filter(func(item): return item!=key)
+	close_dialog()
+	save()
+
+## Une seule carte pour une famille nouvelle : son astre de référence, puis la page que
+## l'Atlas retrouve.
+func first_card(kind:int)->Array:
+	var historic:String=Landmarks.NAMES[kind]
+	var body:=Landmarks.history(historic)
+	if state.built.has("archives"):
+		for i in Chronicle.returned(state):
+			var page:Dictionary=Chronicle.PAGES[i]
+			if page.need==["famille",kind]: body+="\n\nL’encre revient dans l’Atlas : « %s »." % page.title
+	return ["Premier lancement · "+C.NAMES[kind],historic+"\n"+body]
+
+## Le tout premier astre : rien d'autre à l'écran, la vue s'approche, puis une phrase.
+var followed:Dictionary={} # Le premier astre, que la vue accompagne.
+func first_flight(entry:Dictionary):
+	hush=14.
+	followed=entry
+	clear(notice)
+	refresh()
+	var approach:=create_tween()
+	approach.tween_interval(1.6)
+	approach.tween_property(space,"loupe",2.2,1.8).set_trans(Tween.TRANS_SINE)
+	approach.tween_interval(5.4)
+	approach.tween_property(space,"loupe",1.,1.4).set_trans(Tween.TRANS_SINE)
+
+func land(landing:Dictionary):
+	landings.erase(landing)
+	choir.bell(landing.kind)
+	cards_wait=2.5 # On voit d'abord l'astre, sa carte vient ensuite.
+	if landing.first:
+		hush=8.
+		whisper=["Un fragment de Bennu. Le premier objet de ton univers.",7.6]
+		return
+	tally.report(landing.kind,landing.quantity)
+	var rung:int=state.rungs(landing.kind)
+	if rung>landing.rung: missions.celebrate("Échelon %d   ·   +%s %% %s" % [rung,percent((rung-landing.rung)*state.rung_worth(landing.kind)),state.CRAFT_EFFECTS[state.CRAFTS[landing.kind]]])
+	if not landing.cards.is_empty():
+		science_queue.append_array(landing.cards)
 
 func close_dialog():
 	if dialog=="win": state.comfort.erase("finale_running")
@@ -1684,8 +1922,9 @@ func validate_puzzle():
 		state.solved.append(puzzle)
 		prize = state.KNOWLEDGE[puzzle]
 		save()
+	if puzzle==0 and state.produced==0 and state.bangs==0: return light_up()
 	play(780)
-	var card = modal("lab","Premier atome créé" if puzzle==0 else "Expérience réussie",true,870.,650.,"check","Le savoir gagné est permanent")
+	var card = modal("lab","Expérience réussie",true,870.,650.,"check","Le savoir gagné est permanent")
 	if puzzle>=Research.FIRST_SET: medallion(card,Research.experiment(puzzle).art,373,122,124)
 	else: icon(card,"atom",387,150,SAGE,3.3)
 	label(card,Research.NAMES[puzzle],45,268,780,49,26,WHITE,true,1)
@@ -1697,6 +1936,20 @@ func validate_puzzle():
 	space.rocks.enable_physics(state.researched.has("inertia"),state.researched.has("gravity"),state.researched.has("kepler"),state.researched.has("angular"),state.researched.has("radiation"))
 	action(card,"Continuer",325,554,220,55,close_dialog,true)
 	state.puzzle_wait = state.FIRST_INVITATION if puzzle==0 else maxf(state.puzzle_wait,state.INVITATION_INTERVAL)
+	save()
+
+## Premier atome : la sphère de Matière, sombre jusque-là, s'allume devant le joueur.
+func light_up():
+	state.puzzle_wait=state.FIRST_INVITATION
+	close_dialog()
+	space.travel_to(0)
+	space.works.ignite()
+	space.pulse=1.
+	choir.chime(293.66,-7.,.1)
+	choir.chime(440.,-7.,.45)
+	choir.chime(587.33,-5.,.8)
+	helper=0.
+	refresh()
 	save()
 
 func archive_entries()->Array:
@@ -1878,6 +2131,8 @@ func read_entry(key):
 
 func big_bang():
 	if not state.big_bang_discovered: return
+	state.comfort["bang_seen"]=state.bangs+1
+	state.comfort["gain_seen"]=state.gain()
 	var card = modal("bang","Big Bang",true,1040.,560.,"bang")
 	card.name="Bang"
 	# À gauche : ce que ce cycle rapporterait, et ce que cela coûte.
@@ -1900,15 +2155,15 @@ func big_bang():
 	# À droite : les bonus acquis. Ils se choisissent juste après le Big Bang.
 	label(card,"Bonus permanents",540,96,300,30,18,WHITE,true)
 	if state.points>0: label(card,"%d point%s en réserve" % [state.points,"s" if state.points>1 else ""],740,96,264,30,15,MUTED,false,2)
-	var effects:=["+5 % de production par niveau","+12 % par clic et par niveau","Fabrication 10 % plus rapide par niveau","Automates 10 % plus rapides par niveau","Recherches 13 % moins chères par niveau"]
+	var effects:=["+5 % de production par niveau","+12 % par clic, par niveau","10 % plus rapide par niveau","10 % plus rapides par niveau","13 % moins chères par niveau"]
 	var glyphs:=["collector","atom","foundry","automates","lab"]
 	for i in state.PRESTIGE_NAMES.size():
 		var y:=140.+i*64.
 		var row:=panel(card,540,y,464,56,TILE,CLEAR,22)
 		row.mouse_filter=MOUSE_FILTER_STOP
-		row.tooltip_text=effects[i]
 		icon(row,glyphs[i],18,14,WHITE)
-		label(row,state.PRESTIGE_NAMES[i],62,0,200,56,16,WHITE,true)
+		label(row,state.PRESTIGE_NAMES[i],62,6,260,24,16,WHITE,true)
+		label(row,effects[i],62,28,270,20,14,MUTED)
 		pips(row,330,23,116,5,state.prestige_ranks[i],10.)
 	if not over: label(card,"Tes points se répartissent juste après.",540,470,464,30,14,MUTED,false,1)
 	update_bang()
@@ -1939,10 +2194,10 @@ func update_bang():
 	var text := ""
 	if state.bangs>=8: text = "C’est le maximum : cet univers est le dernier."
 	elif state.finished(): text = "Ton univers est complet."
-	elif state.sealed>0: text = "Récupère d’abord ton stock hors ligne, dans les réglages."
+	elif not state.challenge.is_empty(): text = "Termine d’abord l’épreuve du stock hors ligne."
 	elif state.construction!=-1: text = "Lance d’abord le corps en fabrication."
 	elif not state.can_reset(): text = "Disponible à partir d’une valeur lancée de %s." % C.compact(state.threshold())
-	else: text = "Rien ne presse : chaque lancement de plus augmente le gain." if state.maturity()<=1. else "Univers mûr : production × %s. Un Big Bang remet cette maturité à zéro." % factor(state.maturity())
+	else: text = "Renaître triple ta production. Attendre rapporte des points." if state.maturity()<=1. else "Univers mûr : production × %s. Un Big Bang remet cette maturité à zéro." % factor(state.maturity())
 	status.text = text
 	var button:Button=overlay.get_node("Bang/Reset")
 	button.disabled = not state.can_reset()
@@ -1969,9 +2224,10 @@ func update_horizon():
 			state.comfort.erase("sky_turn")
 		horizon.grow(state.bodies,C.TARGETS,whole)
 	if not horizon.awakened(): horizon.sleep()
-	elif not horizon.active and dialog not in ["win","genesis"] and not intro:
-		horizon.wake(state.comfort,space.rocks.navigation.heading(),not (whole and fresh_universe) and not sky_begins,state.bangs)
-	sky_begins=state.sent=="0" or not horizon.awakened()
+	elif not horizon.active and dialog not in ["win","genesis"] and not intro and hush<12.7:
+		horizon.wake(state.comfort,space.rocks.navigation.heading(),not (whole and fresh_universe) and not sky_begins)
+	if state.sent=="0" or not horizon.awakened(): sky_begins=true
+	elif horizon.active: sky_begins=false
 	horizon.zoom=space.observation_zoom if space.observing else 1.
 	space.rocks.magnification=horizon.zoom
 	horizon.searching=space.rocks.spotlight>=0
@@ -2054,6 +2310,7 @@ func settings():
 		["Souris",[[false,"Regard"],[true,"Curseur"]],state.comfort.has("free_mouse"),func(value): choose("free_mouse",value); settings()],
 		["Sensibilité",[[0,"Douce"],[1,"Normale"],[2,"Vive"]],gaze.pace(),func(value): state.comfort["gaze_pace"]=value; save(); settings()],
 		["Son",[[0,"Coupé"],[1,"Doux"],[2,"Normal"]],0 if not state.sound else 1 if state.comfort.has("quiet") else 2,set_volume],
+		["Voix de l’univers",[[false,"Avec"],[true,"Sans"]],state.comfort.has("no_ambience"),func(value): choose("no_ambience",value); settings()],
 		["Affichage",[[true,"Plein écran"],[false,"Fenêtre"]],get_window().mode==Window.MODE_FULLSCREEN,func(value): if value!=(get_window().mode==Window.MODE_FULLSCREEN): toggle_screen(); settings()],
 		["Graphismes",[[0,"Légers"],[1,"Fluides"],[2,"Détaillés"]],graphics_level(),choose_graphics],
 		["Éclairs",[[false,"Normaux"],[true,"Adoucis"]],state.comfort.has("soft_flashes"),func(value): choose("soft_flashes",value); apply_comfort(); settings()],
@@ -2072,9 +2329,9 @@ func settings():
 	action(card,"Reprendre la mission",36,632,340,56,close_dialog,state.sealed<=0,18)
 	action(card,"Quitter",386,632,142,56,quit_game,false,16)
 	# Aide-mémoire du clavier.
-	var keys:=[[walk_keys(),"Marcher"],[["Maj"],"Courir"],[["Espace"],"Sauter, se lever"],[["E"],"S’asseoir"],[["R"],"Réagir, réparer"],[["1","…","6"],"Machines, deux fois : y aller"],[["C"],"Carnet de défis"],[["F"],"Chercher une famille"],[["O"],"Observatoire"],[["M"],"Carte"],[["L"],"Registre"],[["Tab"],"Machine suivante"],[["Alt"],"Afficher le curseur"],[["Échap"],"Fermer, réglages"]]
+	var keys:=[[walk_keys(),"Marcher"],[["Maj"],"Courir"],[["Espace"],"Sauter, se lever"],[["E"],"S’asseoir"],[["R"],"Réagir, réparer"],[["1","…","6"],"Machines, deux fois : y aller"],[["Entrée"],"Faire l’action proposée"],[["C"],"Carnet de défis"],[["F"],"Chercher une famille"],[["O"],"Observatoire"],[["M"],"Carte"],[["L"],"Registre"],[["Tab"],"Machine suivante"],[["Alt"],"Afficher le curseur"],[["Échap"],"Fermer, réglages"]]
 	for i in keys.size():
-		var y:=96.+i*41.
+		var y:=96.+i*39.
 		var x:=600.
 		for key in keys[i][0]:
 			var w:=maxf(32.,18.+heavy.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
@@ -2101,7 +2358,7 @@ func set_graphics(level:int):
 func apply_graphics():
 	var level:=graphics_level()
 	space.rocks.detail_limit=[160,400,700][level]
-	get_viewport().msaa_3d=Viewport.MSAA_2X if level==2 else Viewport.MSAA_DISABLED
+	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][level]
 	get_viewport().scaling_3d_scale=.7 if level==0 else 1.
 	plain_glass=level==0
 	if is_inside_tree():
@@ -2123,6 +2380,21 @@ var pace_time:=0.
 var pace_frames:=0
 var pace_wait:=8.
 var pace_slow:=0
+## Y aller et agir : la touche Entrée, le bandeau et la barre du bas passent par ici.
+func go_and_use(id:int):
+	if id<0 or dialog!="" or intro: return
+	dock.close()
+	space.travel_to(id)
+	space.on_arrival=func(): if dialog=="": use_machine(id)
+
+func act_now()->bool:
+	if threats.busy() or intro: return false
+	if missions.act(): return true
+	if first_step()=="" or step_place<0: return false
+	if step_place==0 and state.solved.has(0): space.travel_to(0) # On y récolte à la main.
+	else: go_and_use(step_place)
+	return true
+
 func watch_pace(dt:float):
 	if state.comfort.has("graphics_chosen") or graphics_level()==0: return
 	if dialog!="" or in_flight>0. or threats.busy() or not get_window().has_focus():
@@ -2143,7 +2415,7 @@ func watch_pace(dt:float):
 	pace_wait=8.
 	set_graphics(graphics_level()-1)
 	save()
-	announce("Graphismes allégés","L’image était saccadée sur cet ordinateur. Tu peux changer ce choix dans les réglages.")
+	if not beginning(): announce("Graphismes allégés","L’image était saccadée sur cet ordinateur. Tu peux changer ce choix dans les réglages.")
 
 func set_volume(level:int):
 	state.sound=level>0
@@ -2282,6 +2554,7 @@ func show_ledger():
 	ledger=preload("launch_ledger.gd").new()
 	put(overlay,ledger,0,0,1440,880)
 	ledger.portraits=portraits
+	ledger.families=shown_families()
 	ledger.build(state,close_dialog,find_family)
 	hint.hide()
 	for part in [dock,tally]: part.hide()
@@ -2378,6 +2651,8 @@ func _input(event):
 		if key and event.keycode==KEY_ESCAPE: enter_ship()
 		elif not playing and ((event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (key and event.keycode in [KEY_ENTER,KEY_SPACE])):
 			begin_transmission()
+		elif lever>0. and ((event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (key and event.keycode in [KEY_ENTER,KEY_SPACE,KEY_E])):
+			pull_lever()
 		get_viewport().set_input_as_handled()
 		return
 	if dialog=="genesis": return
@@ -2394,7 +2669,8 @@ func _input(event):
 		if dialog=="lab" and not state.solved.has(0):
 			get_viewport().set_input_as_handled()
 			return
-		if dialog=="research" and is_instance_valid(desk) and desk.put_back(): pass # On repose d'abord la feuille.
+		if dialog=="premiere": confirm() # À lire d'abord : Échap ne ferme qu'une fois le bouton prêt.
+		elif dialog=="research" and is_instance_valid(desk) and desk.put_back(): pass # On repose d'abord la feuille.
 		elif dialog!="": close_dialog()
 		elif dock.opened>=0: dock.close()
 		elif signs.family>=0: stop_finding()
@@ -2497,7 +2773,8 @@ func _input(event):
 # Entrée vaut un clic sur le bouton principal de l'écran, s'il n'y en a qu'un.
 # Le Big Bang se déclenche toujours à la souris.
 func confirm()->bool:
-	if dialog=="bang" or (dialog=="" and dock.opened<0): return false
+	if dialog=="bang": return false
+	if dialog=="" and dock.opened<0: return act_now()
 	var shown:=(dock if dialog=="" else overlay).find_children("*","Button",true,false).filter(func(btn): return btn.has_meta("main") and btn.is_visible_in_tree() and not btn.disabled)
 	if shown.size()!=1: return false
 	shown[0].pressed.emit()
@@ -2513,7 +2790,7 @@ func browse(code:int)->bool:
 		"research": pick_sheet(posmod(research_sheet+x+y,maxi(1,space.papers.order.size())))
 		"forge","factory":
 			var kind:=forge_choice+x+6*y
-			if kind>=0 and kind<C.NAMES.size(): choose_family(kind)
+			if kind>=0 and kind<shown_families(): choose_family(kind)
 		_: return false
 	return true
 
@@ -2562,9 +2839,11 @@ func cockpit_input(dt):
 func _process(dt):
 	poll_save()
 	if is_instance_valid(menu): return
+	choir.step(dt)
 	if intro:
 		if playing:
-			elapsed += dt
+			elapsed += brink(dt)
+			credit.visible=elapsed<3.
 			transmission(elapsed)
 		return
 	if state.allocating() and dialog!="genesis": open_genesis()
@@ -2578,27 +2857,36 @@ func _process(dt):
 	update_horizon()
 	if dialog=="": helper -= dt # Une consigne ne s'use pas derrière un écran.
 	in_flight -= dt
+	hush=maxf(0.,hush-dt)
+	if not followed.is_empty():
+		# La vue accompagne l'astre jusqu'à son arrivée ; ensuite, au moindre geste, elle cesse.
+		if hush<=0. or (followed.age>4. and Time.get_ticks_msec()-last_touch<400) or not is_instance_valid(followed.get("body")): followed={}
+		elif followed.body.visible and followed.age>.6: space.look_at_sky(followed.body.global_position-space.camera.global_position,4.)
+	whisper[1]-=dt
+	cards_wait-=dt
+	click_age+=dt
+	process_novas(dt)
 	cockpit_input(dt)
 	state.advance(dt)
 	if not state.big_bang_discovered and state.level>=6 and state.can_reset() and dialog=="" and in_flight<=0:
 		state.big_bang_discovered=true
-		announce("Transmission de l’Arche","Regarde à l’arrière du vaisseau. Un bouton rouge vient d’être activé : le Big Bang.")
+		space.face_station(3)
+		space.dim=3.
+		play(98)
+		announce("Transmission de l’Arche","Un bouton rouge vient de s’activer : le Big Bang.")
 	if state.maturity()>1. and not state.finished() and not state.comfort.has("mature_told") and dialog=="" and in_flight<=0:
 		state.comfort["mature_told"]=true
 		announce("Ton univers mûrit","Sans nouveau Big Bang, il se densifie : ta production augmente à mesure que tu le peuples. Un Big Bang remettrait cette maturité à zéro.")
 	if not state.milestone_events.is_empty() and dialog=="" and in_flight<=0 and not threats.busy():
-		var kind:int=state.milestone_events.pop_front()
-		var card=modal("milestone","Population reconstruite",true,780.,520.,"check","Cette famille est complète")
-		medallion(card,kind,300,104,180,true,1.)
-		label(card,PLURALS[kind],40,294,700,44,30,WHITE,true,1)
-		label(card,C.compact(C.TARGETS[kind])+" envoyés",40,338,700,30,19,SAGE,true,1)
-		paragraph(card,"Deux minutes de production, et +5 % sur la collecte.",90,378,600,50,17).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		action(card,"Continuer",240,440,300,56,close_dialog,true)
-		card.modulate.a=0.
-		create_tween().tween_property(card,"modulate:a",1.,.6)
+		if completing.is_empty(): complete_family(state.milestone_events.pop_front())
+	if not completing.is_empty():
+		completing[1]-=dt
+		if completing[1]<=0. and dialog=="": show_completed(completing[0])
 	process_factory_launches()
+	process_births()
 	process_studies(dt)
 	process_arrivals()
+	process_first_sights()
 	process_stellar_events()
 	feats.step(dt)
 	if not feats.fresh.is_empty():

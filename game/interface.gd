@@ -5,7 +5,7 @@ extends Control
 
 const Frame = preload("frame.gd")
 const WHITE = Color("f7f6f1")
-const MUTED = Color("b3beb8")
+const MUTED = Color("c9d3cd")
 const SAGE = Color("b4cfb9")
 const SAGE_UP = Color("cbe0ce")
 const DIM = Color(1,1,1,.11)
@@ -15,22 +15,30 @@ const TILE_UP = Color(1,1,1,.12)
 const WELL = Color(0,0,0,.22)
 const CHOSEN = Color(.706,.812,.725,.24)
 const CHOSEN_UP = Color(.706,.812,.725,.34)
-const FADED = Color("7c8883")
+const FADED = Color("9aa6a0")
 const INK = Color("14241b")
 const CLEAR = Color(0,0,0,0)
 const GOLD = Color("eab48c")
 const SAND = Color("e3d0a8")
 const LACQUER = Color("c8372b")
 const PLURALS := ["Débris","Astéroïdes","Comètes","Satellites naturels","Planètes rocheuses","Sous-Neptunes","Géantes gazeuses","Naines rouges","Étoiles orangées","Étoiles solaires","Étoiles massives","Naines blanches","Étoiles à neutrons","Trous noirs stellaires","Nébuleuses planétaires","Systèmes stellaires","Galaxies","Amas de galaxies"]
-var regular := SystemFont.new()
-var heavy := SystemFont.new()
+var regular:Font = type(false)
+var heavy:Font = type(true)
 var portraits:Node # Images des 18 familles, partagées par tous les écrans.
 
-func _init():
-	regular.font_names = PackedStringArray(["Avenir Next","Segoe UI","Helvetica Neue"])
-	regular.font_weight = 500
-	heavy.font_names = regular.font_names
-	heavy.font_weight = 650
+## Police du système, précédée de nos exposants : la sienne n'en a qu'une partie, et les
+## puissances de dix se confondaient. Voir tools/exposants.py.
+static var typefaces := {}
+static func type(bold:bool)->Font:
+	if typefaces.has(bold): return typefaces[bold]
+	var body := SystemFont.new()
+	body.font_names = PackedStringArray(["Avenir Next","Segoe UI","Helvetica Neue","Arial"])
+	body.font_weight = 650 if bold else 500
+	var face := FontVariation.new()
+	face.base_font = preload("res://exposants_gras.ttf") if bold else preload("res://exposants.ttf")
+	face.fallbacks = [body]
+	typefaces[bold] = face
+	return face
 
 # Bulles d'aide du système, au même style que les panneaux.
 func tip_theme() -> Theme:
@@ -310,17 +318,17 @@ func set_medallion(child:TextureRect,known:bool,arc := 0.,arc_color := SAGE,rim 
 func family_grid(parent,x,y,columns:int,cell_w:float,cell_h:float,size:float,quantities:Array,chosen:int,callback:Callable) -> Array:
 	var rules = preload("campaign.gd")
 	var buttons:Array = []
-	for i in rules.NAMES.size():
+	for i in quantities.size():
 		var present:bool = quantities[i]!="0"
 		var btn := tile(parent,x+(i%columns)*cell_w,y+floorf(float(i)/columns)*cell_h,cell_w-6.,cell_h-6.,callback.bind(i),i==chosen,12)
 		btn.disabled = not present
 		btn.tooltip_text = "%s   ·   %s" % [PLURALS[i],rules.compact(quantities[i])]
 		medallion(btn,i,(cell_w-6.-size)*.5,6,size,present,0.,SAGE,SAGE if i==chosen else Color(1,1,1,.30))
 		if cell_h>size+34.:
-			var title := paragraph(btn,PLURALS[i],2,size+6.,cell_w-10.,44,13,WHITE if present else FADED)
+			var title := paragraph(btn,PLURALS[i],2,size+6.,cell_w-10.,44,14,WHITE if present else FADED)
 			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			fit_line(label(btn,"",2,size+50.,cell_w-10.,18,13,SAGE if present else FADED,true,1),amount(quantities[i]) if present else "—",cell_w-10.,13,10)
+			fit_line(label(btn,"",2,size+50.,cell_w-10.,18,14,SAGE if present else FADED,true,1),amount(quantities[i]) if present else "—",cell_w-10.,13,10)
 		buttons.append(btn)
 	return buttons
 

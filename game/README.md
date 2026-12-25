@@ -1,4 +1,4 @@
-# MATIÈRE · Arche 0.25.0
+# MATIÈRE · Arche 0.32.0
 
 Ce guide conserve des sections historiques par version. Pour les règles actuelles, les décisions qui remplacent les anciennes et la reprise du projet, commencer par le [README racine](../README.md), [CLAUDE.md](../CLAUDE.md) et la [direction du jeu](../docs/direction-actuelle.md). Les procédures d’export à jour sont dans le [guide de développement](../docs/developpement.md).
 
@@ -8,14 +8,16 @@ Ouvre `Matiere.app` sur macOS ou importe `project.godot` dans Godot 4.5.1. Chois
 
 La première expérience consiste à fabriquer un atome d’hydrogène-1 neutre. Tant qu’elle n’est pas réussie, la collecte reste verrouillée. La première invitation facultative attend au moins huit minutes de jeu après le premier atome et le lancement d’un débris. Les suivantes sont espacées d’au moins quinze minutes. Le délai et les invitations reportées sont sauvegardés. Elles sont facultatives et apparaissent uniquement dans des invitations. Une invitation reportée pourra revenir après un intervalle normal. Certaines récompensent le clic (+1, +2 ou +3 unités de base), les autres augmentent la collecte automatique (+5, +15, +15, +25 ou +30 %). Les éléments flottants au-dessus des machines évoluent avec ces bonus. La première création atomique reste l’expérience initiale.
 
-Utilise ZQSD (ou WASD sur un clavier QWERTY) pour marcher, Maj pour courir et Espace pour sauter. La souris dirige ton regard ; Alt fait réapparaître le curseur et la molette grossit. Un réglage permet de revenir au curseur permanent. Tab oriente vers la machine suivante, B revient à la baie, O ouvre le télescope et Échap ouvre les réglages ou ferme un panneau.
+Utilise ZQSD (ou WASD sur un clavier QWERTY) pour marcher, Maj pour courir et Espace pour sauter. La souris dirige ton regard ; Alt fait réapparaître le curseur et la molette grossit. Un réglage permet de revenir au curseur permanent. Tab oriente vers la machine suivante, B revient à la baie, Entrée va faire ce que propose le bandeau, O ouvre le télescope et Échap ouvre les réglages ou ferme un panneau.
 
 - **Matière** collecte des unités par clic après la création du premier atome.
 - **Laboratoire** permet de découvrir les plans et les lois physiques. Chaque feuille est étudiée quelques secondes à une minute dans une chambre, sans quitter l’écran ; deux études peuvent avancer en même temps. Le collecteur et les améliorations de fonderie sont ensuite construits en matière à leur emplacement.
 - **Fonderie** fabrique et lance les 18 familles, par 1, 3, 10, 50 ou le plus possible. Sélectionne une famille puis observe les billes s’assembler directement au-dessus de la machine. Une fois le modèle solide terminé, clique sur la machine pour l’envoyer. La vue se tourne vers la baie et le canon électromagnétique se déploie depuis le dessous du vaisseau.
+- **Première création** : un objet jamais créé ouvre une fenêtre avec sa grande image et son histoire. Le bouton s’allume après le temps de la lire.
 - **L’Atlas** conserve les explications. Il se lit à sa machine, au pôle industriel.
+- **Échelons** : chaque zéro de plus dans une famille donne +1 % à l’un de cinq métiers. Ils se lisent dans le Carnet et repartent de zéro au Big Bang.
 - **Carnet de défis** (touche C) : des défis facultatifs à valider, contre de la matière ou des insignes. Les insignes s’échangent contre des avantages permanents.
-- **Big Bang** apparaît à l’arrière à partir du niveau 6 lorsque le premier seuil de lancement est atteint. Il fait tout repartir de zéro. Après la cinématique, tu répartis tes points entre cinq bonus permanents avant de continuer.
+- **Big Bang** apparaît à l’arrière à partir du niveau 6 lorsque le premier seuil de lancement est atteint. Il fait tout repartir de zéro. Après la cinématique, tu répartis tes points entre cinq bonus permanents et, dès le deuxième, tu choisis la nature du nouvel univers.
 
 ## Déplacement d’Arche et déploiement automatique
 
@@ -191,6 +193,6 @@ Les deux pôles deviennent des modules scientifiques pressurisés, avec coque cl
 
 ## Barre du bas, envois et recherche
 
-La barre du bas réunit les machines connues et quatre outils : chercher (F), observer (O), carte (M), registre (L). Les touches 1 à 7 ouvrent les petites actions d'une machine ; un double clic rejoint son poste. Les gros lots, les grands corps, les constructions, les plans et le Big Bang demandent d'être sur place.
+La barre du bas réunit les machines connues et quatre outils : chercher (F), observer (O), carte (M), carnet (C). Le registre s’ouvre avec L. Les touches 1 à 6 ouvrent les petites actions d'une machine ; un double clic rejoint son poste. Les gros lots, les grands corps, les constructions, les plans et le Big Bang demandent d'être sur place.
 
 Les astres lancés à la main arrivent devant le joueur, agrandis quelques secondes avant de reprendre leur taille réelle. « Chercher » illumine une famille dans la baie, au télescope et sur la carte. E ou un clic permet de s'asseoir sur une banquette.

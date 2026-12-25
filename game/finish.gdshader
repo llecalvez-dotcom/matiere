@@ -12,6 +12,8 @@ uniform float tinted = 0.;  // 1 : reflets colorés du métal, 0 : vernis incolo
 uniform int grain = 0;      // chêne : 0 planche, 1 douves, 2 lisse courbe, 3 pièce tournée
 uniform float assembly_reveal = 1.;
 uniform float assembly_center = 0.;
+uniform vec4 feet[9];             // Sol : pied de chaque meuble (position, rayon, présence), pour l'ombre de contact.
+global uniform vec3 arche_ciel;   // Lueur que le ciel jette dans l'Arche (space.gd).
 varying vec3 local;
 varying vec3 facing_local;
 varying vec3 world;
@@ -42,7 +44,7 @@ vec3 room(vec3 p,vec3 r,float blur){
 	float y=p.y+r.y*t;
 	float s=.03+blur*.95;
 	// La baie est noire, mais un métal satiné y renvoie toujours un peu de la cabine.
-	vec3 color=vec3(.016,.018,.018)+vec3(.31,.32,.30)*blur*1.6;
+	vec3 color=vec3(.016,.018,.018)+vec3(.31,.32,.30)*blur*1.6+arche_ciel*1.5;
 	color=mix(color,vec3(.42,.46,.41),smoothstep(-1.10+s,-1.10-s,y)); // Bas des murs vert-gris.
 	color=mix(color,vec3(.72,.76,.75),smoothstep(1.17-s,1.17+s,y));
 	if(r.y>.05){
@@ -131,6 +133,15 @@ void fragment(){
 		float wood=smoothstep(1.985,1.990,r)*(1.-smoothstep(2.295,2.300,r));
 		color=mix(color,oak,wood);
 		shine=mix(shine,.62,wood);
+		// Ombres de contact : machines, bancs et pied des murs reposent sur le sol.
+		float shade=1.;
+		for(int i=0;i<9;i++) if(feet[i].w>0.) shade*=mix(1.-.58*feet[i].w,1.,smoothstep(.70,1.85,length(world.xz-feet[i].xy)/feet[i].z));
+		vec2 q2=world.xz-vec2(world.x>0.?4.35:-4.35,0.);
+		float reach=length(q2);
+		float outward=abs(atan(q2.x,-q2.y));
+		shade*=mix(.55,1.,max(smoothstep(.16,.50,abs(reach-2.20)),smoothstep(.36,.50,outward)));
+		shade*=mix(1.,.72,smoothstep(2.35,2.98,reach));
+		color*=shade;
 	}
 	vec3 view_world=normalize(world-CAMERA_POSITION_WORLD);
 	vec3 n_world=normalize((INV_VIEW_MATRIX*vec4(n,0.)).xyz);
@@ -145,5 +156,12 @@ void fragment(){
 	ROUGHNESS=clamp(1.-shine*.85,.12,1.);
 	NORMAL=n;
 	EMISSION=seen*strength;
+	if(abs(world.x)>1.35){
+		// Le ciel entre par les vitres : plus fort près d'elles, et sur ce qui leur fait face.
+		vec2 o=world.xz-vec2(world.x>0.?4.35:-4.35,0.);
+		float open=smoothstep(.4,3.,length(o));
+		float face=.35+.65*smoothstep(-.4,.9,dot(n_world.xz,normalize(o+.0001)));
+		EMISSION+=color*arche_ciel*(.25+.75*open)*face;
+	}
 	if(assembly_reveal<.999) EMISSION+=vec3(.46,.50,.42)*exp(-abs(d)*95.);
 }

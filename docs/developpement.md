@@ -68,6 +68,7 @@ Vérifier le texte final, les assertions et les erreurs GDScript du journal, pas
 | `hull_joints.gd` | Coque sans fuite porte ouverte ou fermée, passage dégagé, verre seul devant les baies |
 | `movement.gd` | Marche, sprint, saut, glissement contre les bords, limites et position enregistrée |
 | `quick_bar.gd` | Barre du bas en icônes, silence des automates, limites des actions à distance, filtre, suivi, recherche d'une famille, envoi placé dans la vue, banquettes |
+| `first_hour.gd` | Un joueur qui ne connaît qu'Entrée et le clic arrive au premier astre ; présentation des envois sans saut de taille ni astre caché ; échelons, naissances, lois, cadeaux, voix |
 | `interface_gallery.gd` | Planches de tous les écrans sur une partie fictive (`-- <dossier> [écran…]`, rendu réel) |
 | `fabrication_lots.gd` | Quantités 1, 3, 10, 50 et maximum : coût, quota restant, écran et tir de chaque objet |
 | `machine_states.gd` | Rang, niveau de matière, vitrines, fantômes et réservoirs selon l'état ; machines cliquables depuis l'accès rapide |

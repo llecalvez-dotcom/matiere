@@ -55,12 +55,16 @@ void vertex(){
 	POINT_SIZE=clamp(diameter_px,1.,64.);
 	tint=COLOR.rgb;
 	seed=fract(sin(dot(anchor,vec3(1.37,7.31,13.13)))*43758.5);
+	// Couleur de l'étoile selon sa température, tant que l'univers se construit.
+	if(sparkle>0. && UV.y>=7. && UV.y<=12.){
+		vec3 heat=UV.y<8.?vec3(1.,.40,.22):UV.y<9.?vec3(1.,.66,.40):UV.y<10.?vec3(1.,.93,.78):UV.y<11.?vec3(.62,.76,1.):vec3(.84,.91,1.);
+		tint=mix(tint,heat,sparkle);
+	}
 	if(sparkle>0. && diameter_px<3.){
 		// Un point sur vingt ressort ; les autres forment une poussière discrète.
-		float flux=pow(fract(seed*7.13),9.);
-		float hue=fract(seed*31.7);
-		tint*=mix(1.,.30+1.5*flux,sparkle)*mix(vec3(1.),hue<.4?vec3(1.18,.92,.72):hue<.7?vec3(1.):vec3(.78,.94,1.22),sparkle);
-		POINT_SIZE=max(POINT_SIZE,1.+sparkle*3.2*flux*VIEWPORT_SIZE.y/1000.);
+		float flux=pow(fract(seed*7.13),18.);
+		tint*=mix(1.,.22+1.5*flux,sparkle);
+		POINT_SIZE=max(POINT_SIZE,1.+sparkle*2.6*flux*VIEWPORT_SIZE.y/1000.);
 	}
 	if(celestial_focus>-.5){
 		// Famille recherchée : points plus gros et plus clairs, le reste s'efface.

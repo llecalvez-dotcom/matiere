@@ -9,8 +9,8 @@ const Plates=preload("plates.gd")
 const MARGIN:=36.
 const WIDE:=488.
 const PICTURE:=Vector2(616,400)*WIDE/616.
-static var heavy:SystemFont
-static var regular:SystemFont
+static var heavy:Font
+static var regular:Font
 var spec:={}
 var heading:TextParagraph
 var reading:TextParagraph

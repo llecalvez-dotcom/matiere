@@ -524,7 +524,7 @@ func show_report():
 		var kind:int=[3,4,9,14,13,16][i]
 		var x:=40.+i*80.
 		medallion(report,kind,x+8,406,64)
-		var name_of:=paragraph(report,Landmarks.title(kind,0).get_slice(" · ",0),x-2,474,84,40,12,WHITE)
+		var name_of:=paragraph(report,Landmarks.title(kind,0).get_slice(" · ",0),x-2,474,84,40,14,WHITE)
 		name_of.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var closing:=paragraph(report,"L’Arche continue sa route. Tes étoiles vieillissent, tes planètes tournent : tout reste à observer.",46,522,468,50,16,Color("cdd5cf"))
 	closing.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER

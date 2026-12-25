@@ -25,6 +25,27 @@ func close_game(game):
 	game.queue_free()
 	for i in 3: await process_frame
 
+## Chaque lumière du ciel a sa source : on envoie une seule famille à la fois.
+func physics(sky):
+	for kind in 18:
+		var bodies:=[]
+		for i in 18: bodies.append("0")
+		bodies[kind]="1000000"
+		sky.grow(bodies,C.TARGETS,false)
+		var lights:Dictionary=sky.goal
+		check((lights.values().max()>0.)==(kind>=7 and kind!=13),"%s : lumière seulement si l'astre en produit" % C.NAMES[kind])
+		check((lights.ion>0.)==(kind in [10,12,14]),"%s : gaz ionisé seulement avec des ultraviolets" % C.NAMES[kind])
+		check((lights.galaxies>0.)==(kind>=16),"%s : galaxies seulement si on en envoie" % C.NAMES[kind])
+	# La couleur suit la température des étoiles allumées.
+	var level:Dictionary=sky.level
+	sky.level=sky.nothing()
+	sky.level.red=.3
+	var red:Vector3=sky.starlight()
+	check(red.x>red.y*2. and red.y>red.z,"Des naines rouges seules donnent une lumière rouge")
+	sky.level.blue=.3
+	check(sky.starlight().z>red.z*3.,"Les étoiles massives bleuissent la lumière")
+	sky.level=level
+
 func run():
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(SAVE)
 	var game=await open_game()
@@ -44,9 +65,11 @@ func run():
 		game.update_horizon()
 		for key in sky.goal: check(sky.goal[key]>=before[key]-.001 and sky.goal[key]<1.,"%s grandit sans finir : famille %d" % [key,step[0]])
 		before=sky.goal.duplicate()
-		if step[0]==0: check(sky.active and sky.goal.matter>=.29 and sky.goal.galaxies==0.,"Premiers nuages dès le premier débris")
-		if step[0]==9: check(sky.goal.stars>.12 and sky.goal.galaxies==0.,"Les étoiles remplissent le ciel")
-	check(sky.goal.galaxies>.3 and sky.goal.bloom>.1 and not sky.complete,"Nébuleuses et galaxies arrivent en dernier")
+		if step[0]<7: check(not sky.active and sky.goal.values().max()==0.,"Débris et planètes ne donnent aucune lumière")
+		if step[0]==9: check(sky.active and sky.goal.matter>.10 and sky.goal.ion==0. and sky.goal.galaxies==0.,"Une étoile solaire éclaire la poussière, sans allumer le gaz")
+	check(sky.goal.galaxies>.08 and sky.goal.bloom>.1 and not sky.complete,"Nébuleuses et galaxies arrivent en dernier")
+	physics(sky)
+	sky.goal=before.duplicate()
 	state.level=C.MODULE.size()
 	for i in 17: state.record_launch(i,state.missing(i))
 	state.milestone_events.clear()

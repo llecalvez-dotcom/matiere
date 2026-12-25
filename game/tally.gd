@@ -20,10 +20,13 @@ func build(owner_game):
 	var matter:=screen(self,26,24,250,60,30)
 	icon(matter,"atom",20,16,WHITE)
 	stock=label(matter,"",62,7,176,28,21,WHITE,true)
-	rate=label(matter,"",62,33,176,19,13,MUTED)
+	rate=label(matter,"",62,33,176,19,14,MUTED)
 	var mission:=screen(self,1108,24,234,60,30)
+	var link:=tile(mission,0,0,234,60,func(): if game.dialog=="": game.open_log("echelons"),false,30)
+	dress(link,CLEAR,Color(1,1,1,.07),CLEAR,WHITE,30)
+	link.tooltip_text="Un échelon par zéro de plus dans une famille"
 	sent=label(mission,"",24,7,196,28,17,WHITE,true)
-	percent=label(mission,"",24,33,196,19,13,MUTED)
+	percent=label(mission,"",24,33,196,19,14,MUTED)
 	var gear:=floating(self,1354,24,60,60,func(): if game.dialog=="": game.settings(),30)
 	gear.tooltip_text="Réglages   ·   Échap"
 	icon(gear,"settings",16,16,WHITE)
@@ -31,7 +34,7 @@ func build(owner_game):
 	icon(goal,"pin",18,13,MUTED,.95)
 	goal_name=label(goal,"",56,6,178,22,14,WHITE,true)
 	goal_name.clip_text=true
-	goal_note=label(goal,"",56,26,178,17,12,MUTED)
+	goal_note=label(goal,"",56,26,178,17,14,MUTED)
 	goal_gauge=gauge(goal,56,46,166,3.)
 	goal.hide()
 	missions=preload("missions.gd").new()
@@ -41,9 +44,15 @@ func build(owner_game):
 func refresh():
 	var s=game.state
 	stock.text=game.number(s.stock)
-	rate.text="+%s / min" % game.number(s.per_minute())
+	# Un effet de rencontre en cours remplace le débit, avec son temps restant.
+	var spell:=""
+	for key in {"clics":"Clics × 10","automates":"Automates × 5","production":"Production × 2"}:
+		if s.boon(key)>0.: spell="%s   ·   %d s" % [{"clics":"Clics × 10","automates":"Automates × 5","production":"Production × 2"}[key],ceili(s.boon(key))]
+	rate.text=spell if spell!="" else "+%s / min" % game.number(s.per_minute())
+	rate.add_theme_color_override("font_color",SAND if spell!="" else MUTED)
 	sent.text="%s %s" % [amount(s.sent),"objet" if s.sent in ["0","1"] else "objets"]
-	percent.text=s.progress_text+" de l’univers"
+	percent.text="%d / %d échelons" % [s.rung_sum(),s.rung_sum(true)]
+	swell()
 	var option:Array=game.goal_option()
 	goal.visible=not option.is_empty()
 	if goal.visible:
@@ -54,6 +63,23 @@ func refresh():
 		goal_gauge.set_value(s.stock/maxf(1.,cost),SAGE)
 	missions.refresh()
 	arrange()
+
+# Une puissance de dix de plus dans la réserve se remarque : le nombre gonfle et se dore.
+var power:=0
+func swell():
+	var now:=floori(log(maxf(1.,game.state.stock))/log(10.)+1e-9)
+	if game.state.produced<=0.: power=0
+	if now<=power: return
+	var known:=power>0
+	power=now
+	if not known or now<3: return
+	stock.pivot_offset=Vector2(0,14)
+	stock.scale=Vector2.ONE*1.18
+	stock.add_theme_color_override("font_color",SAND)
+	var settle:=create_tween()
+	settle.tween_property(stock,"scale",Vector2.ONE,.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	settle.tween_callback(func(): stock.add_theme_color_override("font_color",WHITE))
+	game.play(587,-9.)
 
 # Le portrait dit déjà la famille : un nom trop long s'efface devant la quantité.
 func gained(quantity:String,kind:int)->String:
@@ -102,7 +128,7 @@ func lowest()->float:
 
 func covers(point:Vector2)->bool:
 	if not visible: return false
-	if Rect2(1354,24,60,60).has_point(point) or missions.covers(point): return true
+	if Rect2(1108,24,306,60).has_point(point) or missions.covers(point): return true
 	for line in feed:
 		if Rect2(line.row.position,line.row.size).has_point(point): return true
 	return false

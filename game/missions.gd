@@ -24,6 +24,10 @@ var cycle:=-1
 var strip:Panel
 var strip_icon:Control
 var strip_name:Label
+var strip_note:Label
+var strip_key:Control
+const STRIP_H:=60.
+const TEXT_W:=196.
 var cover:Button
 var strip_gauge:Gauge
 var toast:Dictionary={} # Défi qui vient d'être réussi : {text, age}.
@@ -32,16 +36,36 @@ var shown_glyph:=""
 func build(owner_game):
 	game=owner_game
 	random.randomize()
-	strip=screen(self,1108,94,306,44,22)
+	strip=screen(self,1108,94,306,STRIP_H,30)
 	strip_icon=Control.new()
-	put(strip,strip_icon,4,-5,40,54)
-	strip_name=label(strip,"",50,0,236,42,14,WHITE)
+	put(strip,strip_icon,7,3,40,54)
+	strip_name=label(strip,"",54,7,TEXT_W,30,16,WHITE,true)
 	strip_name.clip_text=true
-	strip_gauge=gauge(strip,50,36,226,2.)
-	cover=tile(strip,0,0,306,44,press,false,22)
-	dress(cover,CLEAR,Color(1,1,1,.07),CLEAR,WHITE,22)
+	strip_note=label(strip,"",54,32,TEXT_W,20,14,MUTED)
+	strip_note.clip_text=true
+	strip_gauge=gauge(strip,54,53,TEXT_W-6.,2.)
+	strip_key=enter_key(strip,258,16)
+	cover=tile(strip,0,0,306,STRIP_H,press,false,30)
+	dress(cover,CLEAR,Color(1,1,1,.07),CLEAR,WHITE,30)
 	strip.hide()
 	restore()
+
+## Touche Entrée, dessinée : le bandeau s'exécute aussi au clavier.
+func enter_key(parent:Control,x:float,y:float)->Control:
+	var cap:=Control.new()
+	cap.mouse_filter=MOUSE_FILTER_IGNORE
+	put(parent,cap,x,y,32,28)
+	cap.draw.connect(func():
+		var frame:=StyleBoxFlat.new()
+		frame.bg_color=Color(1,1,1,.10)
+		frame.border_color=Color(SAGE,.75)
+		frame.set_border_width_all(1)
+		frame.border_width_bottom=2
+		frame.set_corner_radius_all(8)
+		cap.draw_style_box(frame,Rect2(0,0,32,28))
+		cap.draw_polyline(PackedVector2Array([Vector2(22,8),Vector2(22,14),Vector2(10,14)]),SAGE,1.8,true)
+		cap.draw_polyline(PackedVector2Array([Vector2(14,10),Vector2(10,14),Vector2(14,18)]),SAGE,1.8,true))
+	return cap
 
 func restore():
 	var saved=game.state.comfort.get("log",{})
@@ -280,81 +304,104 @@ func share(page:Dictionary)->float:
 # Réduit un titre trop long au lieu de le couper.
 func write(target:Label,text:String,width:float):
 	if target.text==text: return
-	var chosen:=14
-	while chosen>11 and heavy.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,chosen).x>width-4.: chosen-=1
+	var chosen:=16
+	while chosen>13 and heavy.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,chosen).x>width-4.: chosen-=1
 	target.add_theme_font_size_override("font_size",chosen)
 	target.text=text
 
 func count(page:Dictionary)->String:
 	return "" if page.goal=="1" else "%s / %s" % [page.have,page.goal]
 
-func headline()->Dictionary:
-	var best:={}
-	for page in pages:
-		if page.has("type") and not page.get("won",false) and (best.is_empty() or share(page)>share(best)): best=page
-	return best
-
 func paint(holder:Control,glyph:String,color:Color):
 	for child in holder.get_children(): child.queue_free()
 	icon(holder,glyph,11,14,color,.92)
 
-## Ce qu'il y a de plus utile à faire maintenant : {text, note, glyph, share, go}.
-## Une tâche de bord d'abord, puis ce qui est prêt et payable, puis un défi du moment.
+## Ce qu'il y a de plus utile à faire maintenant : {text, note, glyph, share, id, go}.
+## Une tâche de bord d'abord, puis ce qui est prêt et payable, puis la famille suivante.
 func now()->Dictionary:
 	var s=game.state
+	if s.boon("clics")>0.: return goal("Récolte maintenant","Clics × 10","atom",0)
 	if is_instance_valid(game.duties) and not game.duties.current.is_empty():
 		var duties=game.duties
-		return {"text":duties.title(),"note":duties.LIST[duties.current.type][1],"glyph":duties.glyph(),"share":duties.share(),"go":duties.go}
-	var visit:=func(id:int): return func(): game.space.travel_to(id)
-	if s.construction>=0 and s.remaining<=0.: return {"text":"À lancer : "+C.NAMES[s.construction].to_lower(),"note":"À la Fonderie","glyph":"launch","share":0.,"go":visit.call(5)}
+		return {"text":duties.title(),"note":duties.LIST[duties.current.type][5],"tip":duties.LIST[duties.current.type][1],"glyph":duties.glyph(),"share":duties.share(),"go":duties.go}
+	if s.construction>=0 and s.remaining<=0.: return goal("Lance ton envoi",counted(s.batch,s.construction),"launch",5)
 	if s.solved.has(0) and s.known_collector>s.level and s.level<C.PRICE.size() and s.stock>=s.collector_step_price():
 		var parts:int=s.collector_steps()
-		return {"text":"Construis le Collecteur" if parts==1 else "Collecteur : étape %d sur %d" % [s.collector_step+1,parts],"note":"La matière est prête","glyph":"collector","share":0.,"go":visit.call(1)}
-	if s.known_click_rank>s.click_rank and s.stock>=s.click_upgrade_price(s.click_rank)*.5: return {"text":"Installe l’amplificateur","note":"Au Collecteur","glyph":"collector","share":0.,"go":visit.call(1)}
-	if game.forge_plan_cost()>0. and s.built.has("foundry") and s.stock>=game.forge_plan_cost(): return {"text":"Pose un nouveau plan","note":"À la Fonderie","glyph":"foundry","share":0.,"go":visit.call(5)}
+		return goal("Construis le Collecteur","Niveau %d" % (s.level+1) if parts==1 else "Étape %d sur %d" % [s.collector_step+1,parts],"collector",1)
+	if s.known_click_rank>s.click_rank and s.stock>=s.click_upgrade_price(s.click_rank)*.5: return goal("Installe l’amplificateur","Au Collecteur","collector",1)
+	if game.forge_plan_cost()>0. and s.built.has("foundry") and s.stock>=game.forge_plan_cost(): return goal("Pose un nouveau plan","À la Fonderie","foundry",5)
 	if s.studies.size()<s.study_bays():
 		for option in game.laboratory_options():
-			if s.stock>=s.laboratory_cost(option[2]): return {"text":"Une étude est à ta portée","note":"Au laboratoire","glyph":"lab","share":0.,"go":visit.call(6)}
-	if s.built.has("archives") and game.returned_pages()>0: return {"text":"Une page de l’Atlas est revenue","note":"Son encre vient de reparaître","glyph":"atlas","share":0.,"go":visit.call(4)}
-	return {}
+			if s.stock>=s.laboratory_cost(option[2]): return goal("Étudie une feuille","Au laboratoire","lab",6)
+	if s.built.has("archives") and game.returned_pages()>0: return goal("Lis la page revenue","À l’Atlas","atlas",4)
+	return next_family()
 
-func press():
-	if strip_goal.has("go"): strip_goal.go.call()
-	else: game.open_log()
+func goal(text:String,note:String,glyph:String,id:int,part:=0.)->Dictionary:
+	return {"text":text,"note":note,"glyph":glyph,"share":part,"id":id,"go":func(): game.go_and_use(id)}
+
+## Fil rouge de toute la partie : ce qui sépare le joueur de la prochaine famille, puis,
+## quand toutes existent, de l'échelon le plus proche.
+func next_family()->Dictionary:
+	var s=game.state
+	if s.finished(): return {}
+	for kind in range(1,C.NAMES.size()):
+		if s.handmade(kind) or s.missing(kind)=="0": continue
+		var title:String="Prochain : "+C.NAMES[kind].to_lower()
+		if s.level<C.UNLOCK[kind]: return goal(title,"Collecteur au niveau %d" % C.UNLOCK[kind],"collector",1,float(s.level)/C.UNLOCK[kind])
+		if C.less(s.credited[kind-1],C.PREVIOUS_REQUIRED[kind]):
+			return goal(title,"Encore "+counted(C.plus(C.PREVIOUS_REQUIRED[kind],s.credited[kind-1],-1),kind-1).to_lower(),"foundry",5,float(s.credited[kind-1])/maxf(1.,float(C.PREVIOUS_REQUIRED[kind])))
+		if s.known_foundry<kind:
+			if not s.studies.is_empty(): return goal(title,"Une étude est en cours","lab",6)
+			return goal(title,"Son plan est à étudier" if game.physics_for_forge(kind) else "Une loi reste à étudier","lab",6)
+		if s.foundry_rank<kind: return goal(title,"Pose son plan à la Fonderie","foundry",5,s.stock/maxf(1.,game.forge_plan_cost()))
+		return goal(title,"À fabriquer à la Fonderie","foundry",5,s.stock/maxf(1.,s.COSTS[kind]))
+	var best:=-1
+	var price:=INF
+	for kind in C.NAMES.size():
+		if s.missing(kind)=="0": continue
+		var cost:float=s.COSTS[kind]*float(s.to_next_rung(kind))
+		if cost<price:
+			price=cost
+			best=kind
+	if best<0: return {}
+	return goal("Prochain échelon","Encore "+counted(s.to_next_rung(best),best).to_lower(),"foundry",5,s.stock/maxf(1.,price))
+
+## Le bandeau, ou la touche Entrée. Faux si rien n'est proposé.
+func act()->bool:
+	if not active(): return false
+	var aim:=now()
+	if not aim.has("go"): return false
+	aim.go.call()
+	return true
+
+func press(): if not act(): game.open_log()
 
 var strip_goal:Dictionary={}
 func refresh():
 	if strip==null: return
-	var page:=headline()
-	var waiting:int=ready_count()+game.feats.ready.size()
-	var goal:=now() if active() else {}
-	# Une tâche en cours passe avant les défis à valider ; le reste attend après eux.
-	if waiting>0 and game.duties.current.is_empty(): goal={}
-	strip_goal=goal if toast.is_empty() else {}
-	strip.visible=active() and (not page.is_empty() or waiting>0 or not goal.is_empty() or not toast.is_empty())
+	var danger:bool=game.threats.busy() # L'alerte occupe seule l'écran.
+	var aim:=now() if active() and not danger else {}
+	strip_goal=aim
+	var win:=not toast.is_empty()
+	strip.visible=active() and not danger and (win or not aim.is_empty())
 	if not strip.visible: return
-	var win:=not toast.is_empty() or (goal.is_empty() and waiting>0)
-	var glyph:String="check" if win else goal.glyph if not goal.is_empty() else TYPES[page.type][2]
+	var glyph:String="check" if win else aim.glyph
 	if glyph!=shown_glyph:
 		shown_glyph=glyph
 		paint(strip_icon,glyph,SAGE)
-	var part:float=0. if win else goal.share if not goal.is_empty() else share(page)
+	var part:float=0. if win else clampf(aim.share,0.,1.)
 	strip_gauge.visible=part>0.
 	strip_gauge.set_value(part)
-	if win:
-		write(strip_name,toast.text if not toast.is_empty() else ("1 défi à valider" if waiting==1 else "%d défis à valider" % waiting),236.)
-		cover.tooltip_text="Carnet de défis   ·   C"
-	elif not goal.is_empty():
-		write(strip_name,goal.text,236.)
-		cover.tooltip_text=goal.note+"   ·   Clique pour y aller"
-	else:
-		var text:=words(page)
-		write(strip_name,text[0],236.)
-		cover.tooltip_text=(count(page)+"   ·   " if count(page)!="" else "")+text[1]
+	write(strip_name,toast.text if win else aim.text,TEXT_W)
+	strip_note.text="" if win else aim.note
+	strip_name.position.y=0. if win else 7.
+	strip_name.size.y=STRIP_H if win else 30.
+	strip_key.visible=not win and aim.has("id")
+	cover.tooltip_text="Carnet de défis   ·   C" if win else "Entrée pour y aller et le faire" if aim.has("id") else str(aim.get("tip","Clique pour y aller"))
 
 ## Hauteur où peuvent s'afficher les annonces sans cacher le carnet.
 func bottom()->float:
-	return 148. if strip!=null and strip.visible else 94.
+	return 94.+STRIP_H+10. if strip!=null and strip.visible else 94.
 
 func go(index:int):
 	var page:Dictionary=pages[index]

@@ -41,6 +41,8 @@ func run():
 	game.space.rocks.launch(9,false)
 	game.space.rocks.launch(16,false)
 	game.refresh()
+	game.state.credited[0]="1" # Le télescope arrive avec le premier astre.
+	game.refresh()
 	click_at(game.dock.tool_center(1))
 	assert(game.dialog=="observe" and game.space.observing)
 	game.observatory.cycle(1)

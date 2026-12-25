@@ -676,6 +676,7 @@ func safe_deployment(direction:Vector3,distance:float,kind:int,factor:float,port
 # Direction du regard, à bord, pour qu'un envoi manuel arrive sous les yeux du
 # joueur. Vecteur nul : placement tout autour de l'Arche.
 var gaze:=Vector3.ZERO
+var fan:=1. # Ouverture de l'éventail : étroite pour le tout premier astre.
 var company:Array=[] # Astres du même envoi : [direction à bord, rayon montré à l'arrivée].
 var setbacks:Dictionary={} # Par famille : recul nécessaire dans un ciel plein.
 var shown_angle:=SHOWN_ANGLE # Taille montrée à l'arrivée pour l'envoi en cours.
@@ -709,10 +710,13 @@ func reserve_position(kind:int,slot:int,factor:float,minimum_distance:=0.,port:=
 			if trial>0 and trial%tries==0: further*=1.45 if tries==48 else 1.6
 			var size:=angular_radius(Astro.diameter(kind),further,factor)
 			var spread:=lerpf(.34,.80,float(trial%tries)/tries)
-			var azimuth:=heading+sky_random.randf_range(-spread,spread)
-			var elevation:=sky_random.randf_range(-.07,.27) if trial<tries else sky_random.randf_range(-.20,.33)
+			var azimuth:=heading+sky_random.randf_range(-spread,spread)*(fan if trial<tries else 1.)
+			var elevation:=sky_random.randf_range(.04,.10) if fan<1. and trial<tries else sky_random.randf_range(-.07,.27) if trial<tries else sky_random.randf_range(-.20,.33)
 			var aboard:=Vector3(sin(azimuth)*cos(elevation),sin(elevation),-cos(azimuth)*cos(elevation))
-			if ship.has_method("clear_view") and not ship.clear_view(aboard): continue
+			if ship.has_method("clear_view"):
+				if not ship.clear_view(aboard): continue
+				# Un astre proche glisse un peu pendant sa présentation : il lui faut de la marge.
+				if trial<tries and further<400. and not (ship.clear_view(aboard.rotated(Vector3.UP,.22)) and ship.clear_view(aboard.rotated(Vector3.UP,-.22))): continue
 			if not apart(aboard,shown_reach(kind,size)): continue
 			var direction:=aboard.rotated(Vector3.UP,navigation.heading())
 			var from_origin:=further
@@ -978,14 +982,18 @@ func note_arrival(obj:Dictionary):
 	arrivals.append(obj)
 	if arrivals.size()>256: arrivals.pop_front()
 
+const SHOW_END:=4.3
 func swelling(obj:Dictionary,t:float)->float:
-	if t<=0. or t>=4.3: return 1.
+	var heft:float=obj.get("heft",0.)
+	var last:=SHOW_END+4.2*heft
+	if t<=0. or t>=last: return 1.
 	var actual:float=maxf(obj.scale*obj.size_factor/obj.render_depth,1.e-7)
 	var shown:=maxf(1.,float(obj.get("shown",SHOWN_ANGLE))*(.75 if obj.kind==0 else 1.)/actual)
-	var grow:=1.-pow(1.-clampf(t/.55,0.,1.),3.)
-	grow*=1.+.16*sin(clampf(t/.75,0.,1.)*PI)
+	var rise:=.55+1.05*heft # Un géant monte plus lentement qu'un caillou.
+	var grow:=1.-pow(1.-clampf(t/rise,0.,1.),3.)
+	grow*=1.+.16*(1.-heft)*sin(clampf(t/(rise*1.36),0.,1.)*PI)
 	# Le retour suit une échelle logarithmique : le recul paraît régulier.
-	return maxf(.02,grow)*pow(shown,1.-smoothstep(1.9,4.3,t))
+	return maxf(.02,grow)*pow(shown,1.-smoothstep(1.9+2.6*heft,last,t))
 
 func free_effects(obj:Dictionary):
 	for key in ["payload","trail","portal"]:
@@ -1142,7 +1150,7 @@ func restore_layout(layout:Array):
 
 # Azimut de chaque buse (0 : baie avant, positif à droite) et niveau : sous les
 # vitres ou au-dessus. Aucune ne fait face au corridor.
-const PORTS:=[[-34.,-1],[34.,-1],[0.,1],[-146.,-1],[146.,-1],[-90.,1],[-34.,-1],[34.,-1],[0.,1],[-146.,-1],[146.,-1],[90.,1]]
+const PORTS:=[[-34.,-1],[34.,-1],[-64.,1],[-146.,-1],[146.,-1],[-90.,1],[-34.,-1],[34.,-1],[64.,1],[-146.,-1],[146.,-1],[90.,1]]
 
 func port_direction(index:int)->Vector3:
 	var port:Array=PORTS[posmod(index,AUTO_PORT_COUNT)]
@@ -1204,13 +1212,14 @@ func set_nozzle_rest(rest:float):
 	for obj in deliveries: obj.body.queue_free()
 	deliveries.clear()
 
-func register_factory_batch(kind:int,quantity:String)->Dictionary:
+## Un astre né dans le ciel (reste d'étoile) n'est tiré par aucune buse.
+func register_factory_batch(kind:int,quantity:String,born:=false)->Dictionary:
 	# Automatic traffic has its own emitters, independent of the cannon queue.
 	# Very dense astronomical regions retain an exact quantity and receive
 	# visible deliveries while the existing representatives remain present.
 	var now:=Time.get_ticks_msec()
 	var saturated:=objects.size()>=SAMPLE_LIMIT or auto_flights.size()>=AUTO_FLIGHT_LIMIT
-	var shown:=volley_open()
+	var shown:=not born and volley_open()
 	var recent:=factory_regions.has(kind) and now-int(factory_times.get(kind,-30000))<30000
 	if factory_regions.has(kind) and (auto_flights.size()>=AUTO_FLIGHT_LIMIT or (saturated and recent)):
 		var region:Dictionary=factory_regions[kind]
@@ -1307,11 +1316,12 @@ func welcome_light(obj:Dictionary,t:float):
 	if Stellar.is_star(obj.kind) or obj.get("lit",false): return
 	var toward:Vector3=(viewer_offset-obj.body.position).normalized()
 	var key:=(toward+toward.cross(Vector3.UP).normalized()*.60+Vector3.UP*.50).normalized()
-	var sky:Vector3=((navigation.world_to_ship(sun_direction) as Vector3)+toward*.55).normalized()
-	obj.lit=t>=4.3
+	var sky:Vector3=((navigation.world_to_ship(sun_direction) as Vector3)+toward*(1.6 if obj.get("premiere",false) else .55)).normalized()
+	var last:float=SHOW_END+4.2*float(obj.get("heft",0.))
+	obj.lit=t>=last
 	for skin in skins_of(obj):
-		skin.set_shader_parameter("orbital_lighting",not obj.lit)
-		skin.set_shader_parameter("orbital_light",key.slerp(sky,smoothstep(2.2,4.3,minf(t,9.))))
+		skin.set_shader_parameter("orbital_lighting",not obj.lit or obj.get("premiere",false)) # Le tout premier reste lisible.
+		skin.set_shader_parameter("orbital_light",key.slerp(sky,smoothstep(last*.5,last,minf(t,20.))))
 	if obj.lit: obj.erase("skins")
 
 func floodlight(obj:Dictionary,u:float):
@@ -1826,14 +1836,27 @@ func refresh_collision_neighborhood():
 		if navigation.position.distance_squared_to(entry.anchor)<radius*radius: nearby_collisions.append(entry)
 
 
+## Pendant qu'un envoi proche se présente, l'Arche ralentit : à 3 m/s, un débris posé à
+## vingt mètres passerait derrière la cloison avant d'avoir été vu. Pour le tout premier
+## astre, elle s'arrête presque.
+var pace:=1.
+func hold_course(dt:float):
+	var goal:=1.
+	for obj in flights:
+		if obj.has("heft") and obj.age>-.5 and obj.distance_m<400.:
+			goal=.06 if obj.get("premiere",false) else .35
+			break
+	pace=move_toward(pace,goal,dt*(1.2 if goal<pace else .35))
+
 func advance_navigation(dt:float):
 	if not navigation_active: return
+	hold_course(dt)
 	collision_tick+=dt
 	if collision_tick>=.4 or navigation.time==0.:
 		collision_tick=0.
 		refresh_collision_neighborhood()
-	navigation.advance(dt,nearby_collisions)
-	advance_gravity(dt)
+	navigation.advance(dt*pace,nearby_collisions)
+	advance_gravity(dt*pace)
 	advance_metadata()
 	point_material.set_shader_parameter("ship_offset",navigation.position)
 	point_material.set_shader_parameter("ship_heading",navigation.heading())
@@ -2063,11 +2086,12 @@ func choose(point:Vector2,camera:Camera3D)->Array:
 		# Les astres modélisés d'abord : parcourir les points prend plusieurs images.
 		var shown:=inspect_at(point,camera,spotlight,detailed_sky)
 		return [shown if not shown.is_empty() else inspect_at(point,camera,spotlight,faint_entries),{}]
-	# Seul un astre assez grand pour être modélisé peut passer devant.
+	# Seul un astre assez grand pour être modélisé peut passer devant ; une planète visée
+	# passe toujours devant une nébuleuse, qui se clique partout ailleurs.
 	var entry:=inspect_at(point,camera,-1,detailed_sky)
 	if not entry.is_empty():
 		var angle:float=entry.scale*entry.size_factor/maxf(.01,entry.render_depth)
-		if angle*440./tan(deg_to_rad(camera.fov*.5))>14. or entry.kind>=spot.kind: return [entry,{}]
+		if angle*440./tan(deg_to_rad(camera.fov*.5))>14. or entry.kind>=spot.kind or (spot.kind==14 and entry.kind>=3): return [entry,{}]
 	return [represented(spot),spot]
 
 ## Même question, sans parcourir les astres réduits à un point : assez rapide pour

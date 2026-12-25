@@ -21,7 +21,7 @@ func build(owner_game):
 	game=owner_game
 	banner=screen(self,361,24,664,150,30)
 	seconds=label(banner,"",12,12,96,70,50,CORAL,true,1)
-	label(banner,"secondes",12,80,96,20,13,MUTED,false,1)
+	label(banner,"secondes",12,80,96,20,14,MUTED,false,1)
 	heading=label(banner,"",122,10,526,32,21,WHITE,true)
 	note=label(banner,"",122,40,526,24,15,MUTED)
 	options=Control.new()
@@ -35,7 +35,7 @@ func build(owner_game):
 		else: box_of=panel(options,x,74,170,62,TILE,CLEAR,13)
 		icon(box_of,rows[i][0],12,17,SAGE if i<2 else SAND,1.)
 		label(box_of,rows[i][1],48,9,120,24,16,WHITE,true)
-		var line:=label(box_of,rows[i][2],48,32,120,20,13,MUTED)
+		var line:=label(box_of,rows[i][2],48,32,120,20,14,MUTED)
 		if i==0: dodge_note=line
 		if i==0: box_of.tooltip_text="Aller au poste de manœuvre"
 	dial=Control.new()
@@ -49,7 +49,7 @@ func build(owner_game):
 	frost(patch,28)
 	icon(patch,"wrench",14,14,GOLD,1.)
 	label(patch,"Coque fissurée",54,7,236,24,16,WHITE,true)
-	patch_note=label(patch,"",54,30,240,20,13,GOLD)
+	patch_note=label(patch,"",54,30,240,20,14,GOLD)
 	patch.hide()
 
 func open():

@@ -76,6 +76,10 @@ func run():
 		check(rocks.stellar_show.shows.size()==1,"Une enveloppe est créée")
 		check(rocks.stellar_events.size()==1,"Un seul événement est émis")
 		game.process_stellar_events()
+		if kind==10:
+			check(game.novas.size()==1,"L'effondrement est suivi")
+			for i in 80: game.process_novas(.05)
+			check(game.novas.is_empty(),"L'éclair est passé")
 		check(game.signs.salvos.any(func(item): return item.has("title")),"Le ciel signale l'événement")
 		check(rocks.stellar_events.is_empty(),"Les événements sont consommés")
 		if kind==10:

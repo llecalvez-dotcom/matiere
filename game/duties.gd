@@ -1,21 +1,21 @@
 extends Node3D
 ## Tâches de bord : de courtes activités à faire de ses mains dans l'Arche. Quand rien
-## d'autre n'occupe le joueur, la suivante arrive en moins de deux minutes. Une tâche
+## d'autre n'occupe le joueur, la suivante arrive en deux à quatre minutes. Une tâche
 ## délaissée s'efface seule et ne coûte rien.
 const C=preload("campaign.gd")
 const Frame=preload("frame.gd")
 const Astro=preload("astronomy.gd")
 const FIRST_WAIT:=90.
-const WAIT:=[50.,95.]
+const WAIT:=[140.,230.]
 const PATIENCE:=200. # Secondes sans un geste avant qu'une tâche s'efface.
-const REWARD:=12.    # Secondes de production, comme une rencontre.
+const REWARD:=40.    # Secondes de production.
 ## Titre, consigne, icône, machine (-1 : dans la cabine ou derrière la vitre), objectif.
 const LIST:={
-	"gouttes":["Attrape la matière échappée","Marche vers les gouttes. Saute pour les plus hautes.","atom",-1,8],
-	"fragments":["Désintègre les éclats","Clique sur les éclats qui passent derrière la vitre.","aim",-1,8],
-	"accord":["Règle le Collecteur","Clique sur lui quand l’anneau orange passe dans la bande verte.","collector",1,4],
-	"memoire":["Resynchronise les Automates","Regarde les vitrines s’allumer, puis clique dans le même ordre.","automates",2,3],
-	"tailles":["Complète une page de l’Atlas","Compare la taille de trois astres.","atlas",4,3]}
+	"gouttes":["Attrape la matière échappée","Marche vers les gouttes. Saute pour les plus hautes.","atom",-1,8,"Marche vers les gouttes"],
+	"fragments":["Désintègre les éclats","Clique sur les éclats qui passent derrière la vitre.","aim",-1,8,"Clique-les par la vitre"],
+	"accord":["Règle le Collecteur","Clique sur lui quand l’anneau orange passe dans la bande verte.","collector",1,4,"Clique quand c’est vert"],
+	"memoire":["Resynchronise les Automates","Regarde les vitrines s’allumer, puis clique dans le même ordre.","automates",2,3,"Répète l’ordre des lumières"],
+	"tailles":["Complète une page de l’Atlas","Compare la taille de trois astres.","atlas",4,3,"Compare trois astres"]}
 const NOTES:=[392,440,494,587,659,784,880,988]
 var game
 var random:=RandomNumberGenerator.new()
@@ -30,7 +30,8 @@ func build(owner_game):
 # ---- Quand proposer une tâche ----
 
 func open()->bool:
-	return game.state.credited[0]!="0" and not game.state.finished() and not game.intro and not game.state.allocating()
+	# Une seule idée à la fois : rien avant le premier astéroïde du tout premier univers.
+	return (game.state.credited[1]!="0" or game.state.credited[0]!="0" and game.state.bangs>0) and not game.state.finished() and not game.intro and not game.state.allocating()
 
 func calm()->bool:
 	return game.in_flight<=0. and not game.threats.busy() and game.passages.current.is_empty() and game.space.transit.is_empty() and not game.dragging

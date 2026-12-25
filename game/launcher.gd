@@ -20,6 +20,9 @@ var flash := MeshInstance3D.new()
 var flash_material := ShaderMaterial.new()
 var glow_light := OmniLight3D.new()
 var player := AudioStreamPlayer.new()
+var reports:Array[AudioStreamPlayer]=[] # Les détonations d'une salve se recouvrent.
+var heard := 0
+signal fired(weight:float,share:float)
 var sparks := MultiMeshInstance3D.new()
 var spark_mesh := MultiMesh.new()
 const SPARK_COUNT := 96
@@ -86,6 +89,10 @@ func _ready():
 	glow_light.light_color=Color("fff6e4")
 	glow_light.light_energy=0.
 	add_child(player)
+	for i in 4:
+		var voice:=AudioStreamPlayer.new()
+		add_child(voice)
+		reports.append(voice)
 	player.volume_db=-9.
 	charge_audio=make_sound(false)
 	shot_audio=make_sound(true)
@@ -234,9 +241,7 @@ func _process(_dt):
 	while fired_index+1<shots.size() and shots[fired_index+1].age>=FIRE_TIME:
 		fired_index+=1
 		fired_quantity=C.plus(fired_quantity,shots[fired_index].get("quantity","1"))
-		if sound_enabled:
-			player.stream=shot_audio
-			player.play()
+		report_shot(shots[fired_index])
 	var local_time:float=t if fired_index<0 else shots[fired_index].age
 	current=shots[maxi(0,fired_index)]
 	update_mechanism(local_time,t,last_age)
@@ -247,6 +252,21 @@ func _process(_dt):
 		flash.hide()
 		glow_light.light_energy=0.
 		spark_mesh.visible_instance_count=0
+
+## Plus l'astre est grand, plus le tir est grave et lourd. Au plus dix détonations par salve.
+func report_shot(shot:Dictionary):
+	var weight:float=shot.get("kind",0)/17.
+	var every:=ceili(shots.size()/10.)
+	if fired_index%every!=0: return
+	var rank:=fired_index/every
+	if sound_enabled:
+		var voice:=reports[heard%reports.size()]
+		heard+=1
+		voice.stream=shot_audio
+		voice.pitch_scale=lerpf(1.25,.62,weight)*(1.+.025*rank)
+		voice.volume_db=lerpf(-13.,-6.,weight)-(2. if rank>0 else 0.)
+		voice.play()
+	fired.emit(weight,1. if rank==0 else .4)
 
 func update_mechanism(t:float,first_age:float=-10000.,last_age:float=-10000.):
 	if first_age<=-9999.: first_age=t

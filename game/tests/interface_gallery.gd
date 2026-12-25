@@ -97,6 +97,7 @@ func run():
 		game.find_family(7)
 		await shot("naines-rouges",50)
 		game.stop_finding()
+	var asked:=only.duplicate()
 	if wants(["envoi"]):
 		for order in [[1,3,"trois"],[4,1,"planete"],[7,10,"dix"]]:
 			only=[]
@@ -113,7 +114,7 @@ func run():
 			game.clear(game.notice)
 			game.science_queue.clear()
 			while not game.space.rocks.flights.is_empty(): await process_frame
-		only=["envoi"]
+		only=asked
 	game.forge_choice=7
 	game.lot=10
 	if wants(["fonderie"]):
@@ -134,6 +135,17 @@ func run():
 	if wants(["bigbang"]):
 		game.big_bang()
 		await shot("bigbang")
+	for page in ["defis","echelons","avantages"]:
+		if not wants([page]): continue
+		game.open_log(page)
+		await shot(page)
+	if wants(["lois"]):
+		game.state.comfort["law_offer"]=[0,2,4]
+		game.open_genesis([])
+		game.genesis.show_report()
+		await shot("lois",30)
+		game.genesis.queue_free()
+		game.state.comfort.erase("law_offer")
 	if wants(["invitation"]):
 		game.offer_puzzle(4)
 		await shot("invitation")

@@ -2,7 +2,7 @@
 
 ## Point de référence
 
-Version 0.29.0, branche `refonte-visuelle`. Les versions 0.26 à 0.29 ont été poussées ensemble sur GitHub le 25 décembre 2026, à la demande du créateur ; la précédente était la 0.25 (commit `c033660`). Dépôt GitHub (public) : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `86a4257`).
+Version 0.32.0, branche `refonte-visuelle`. La 0.32 est la dernière version poussée sur GitHub (25 décembre 2026, avec ce document) ; la précédente était la 0.29 (commit `e81ebfc`). Dépôt GitHub (public) : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `86a4257`).
 
 La 0.20 a été exportée pour macOS (application universelle, signature locale) et lancée sans erreur dans un dossier utilisateur isolé. L'export Windows est configuré, mais aucun fichier `.exe` n'a été produit : le modèle d'export Windows de Godot 4.5.1 n'est pas installé sur le Mac du créateur.
 
@@ -252,6 +252,50 @@ Demande du créateur : astres en haute qualité et sans filtre, transition parfa
 
 Vérifié le 24 décembre 2026 : 38 tests sans fenêtre, `atlas_pages.gd` (210 pages) et `atlas_preview.gd` avec fenêtre, feuilletage très rapide filmé image par image, bureau photographié avec 1 à 23 feuilles et en écran large. Apple M5 : aucune image au-dessus de 13 ms au bureau, 47 ms au pire au changement de chapitre. Non vérifié : une vraie souris, les sons à l'oreille, Windows, un Mac modeste. Les images Steam montrent encore l'ancien Atlas et l'ancien laboratoire.
 
+## Version 0.30 : retours de cinq designers (25 décembre 2026)
+
+Demande du créateur : faire juger le jeu par des agents designers qui s'appuient sur des jeux à grand succès, puis appliquer leurs retours. Cinq domaines : première heure, boucle de jeu, direction artistique, interface, sensations.
+
+- **Chaque astre compte.** Les échelons remplacent l'ancien bonus de 25 % : un par zéro de plus dans une famille, +1 % à l'un des cinq métiers. Onglet « Échelons » du Carnet. Dès le deuxième Big Bang, le joueur choisit la nature de son univers, qui double un métier. Les étoiles massives et solaires meurent et créditent leurs résidus. Les rencontres offrent un cadeau propre à leur famille.
+- **Première heure.** Le joueur tire lui-même le levier devant la faille. L'atome allume la sphère sans fenêtre. Aucune bulle avant le premier tir. La Fonderie arrive avec le plan des débris. Le premier vol se regarde sans interface : débris grand, centré, suivi du regard (`launch_body(..., premiere)`, `first_flight`), puis le ciel s'éveille autour de lui.
+- **L'Arche ralentit pendant une présentation** (`rocks.hold_course`). À 3 m/s, un débris posé à vingt mètres passait derrière la cloison avant d'avoir été vu. La durée d'un envoi couvre aussi toute sa présentation : un astre lourd ne change plus de taille d'un coup.
+- **Une seule action à la fois.** Bandeau avec la touche Entrée, qui y va puis agit. Défis en chiffre sur l'icône du Carnet. Seules les familles connues et la suivante sont nommées. Le Registre s'ouvre par L.
+- **Lumière.** `space.follow_sky` accorde l'éclairage de l'Arche au ciel, `finish.gdshader` pose des ombres de contact, les machines éclairent autour d'elles. Ciel de milieu de partie calmé. Le ciel achevé n'a pas changé.
+- **Sons.** `choir.gd` : une voix par famille présente, cloche à l'arrivée, silence avant l'éclair d'une supernova, fanfare d'une famille complète. Réglage « Voix de l'univers ».
+- **Deuxième lecture.** Les mêmes designers ont rejugé la version corrigée, et leurs nouvelles remarques ont été appliquées : univers au choix rendus équivalents, naissances limitées à la moitié d'un objectif, nappes sonores qui ne battent plus, ciel qui se lève derrière le premier débris, ombres liées à la présence des machines, lumière qui mûrit toute la partie, bandeau muet pendant une alerte, un seul bouton plein par écran, familles à venir tues partout.
+- **Écarté.** La reconstruction automatique après un Big Bang contredit « le Big Bang fait repartir de zéro ». Le halo reflété dans les vitres contredit les vitres invisibles de face. L'épreuve hors ligne reste en un seul essai, comme demandé à l'origine ; elle ne bloque plus le Big Bang.
+
+Notes des designers sur 10, première puis deuxième lecture, données avant les dernières corrections : première heure 6 puis 7,5 ; boucle de jeu 6 puis 7,5 ; direction artistique 6,5 puis 7,5 ; interface 6,5 puis 8 ; sensations 6 puis 8. Ce sont des avis d'agents, pas de joueurs.
+
+Vérifié le 25 décembre 2026 : 39 tests sans fenêtre, dont le nouveau `first_hour.gd` ; `atlas_pages.gd` et `atlas_preview.gd` avec fenêtre ; images de l'Arche, du premier vol et des écrans ; 60 images/s sur une copie d'une grosse partie (Apple M5, réglage « Fluides »), une image de 82 ms au premier tir de dix. Non vérifié : une partie jouée par une personne, les sons à l'oreille, une vraie souris, Windows, un Mac modeste.
+
+Proposé et non fait : taille du texte et mouvements réduits dans les réglages, manette, dernier plan du film de fin.
+
+## Version 0.31 : fenêtre des premières créations (25 décembre 2026)
+
+Demande du créateur : l'information donnée quand on crée un objet jamais créé doit être mise en avant, dans une fenêtre que le joueur est obligé de lire.
+
+- **Fenêtre.** `first_sight.gd` : grande image de l'astre, ce que c'est, l'astre réel dont il porte le nom, la page que l'Atlas retrouve. Une par famille, plus 51 Pegasi b pour la deuxième géante gazeuse.
+- **Lecture obligatoire.** Ni croix, ni Échap. Le bouton « Continuer » s'allume après 4 à 7 secondes selon la longueur du texte (`PACE`, `WAIT`), puis clic, Entrée ou Échap ferment.
+- **Moment.** Elle s'ouvre 2,5 s après l'arrivée de l'astre, jamais pendant une alerte, un trajet ou un autre écran. Le premier débris garde son vol sans interface ; sa fenêtre vient ensuite.
+- **Une seule fois.** `comfort.presentes` retient ce qui a été lu, tous univers confondus ; `comfort.a_lire` ce qui reste dû, même si le joueur quitte. Une ancienne partie ne revoit pas ce qu'elle a déjà lancé. Après un Big Bang, un relancement garde sa petite note.
+
+Vérifié : 39 tests sans fenêtre, dont `first_hour.gd` pour les 19 fenêtres ; enchaînement réel du tir au clic, filmé avec fenêtre. Non vérifié : l'effet sur un joueur qui enchaîne vite les nouvelles familles.
+
+## Version 0.32 : la lumière vient des astres (25 décembre 2026)
+
+Demande du créateur : la couleur de l'univers arrive très progressivement, et seulement avec une justification scientifique liée aux objets envoyés.
+
+- **Noir au départ.** Les familles 0 à 6 (débris à géantes gazeuses) et les trous noirs ne donnent aucune lumière au fond du ciel. Avant la première étoile, on ne voit que les objets envoyés.
+- **Une source par lumière** (`horizon.grow`, `horizon.tints`). Naines rouges : points rouges. Étoiles orangées puis solaires : poussière éclairée, brune. Étoiles massives : hydrogène rouge et reflets bleus. Nébuleuses planétaires : oxygène vert. Systèmes : bande lumineuse. Galaxies et amas : galaxies du fond.
+- **Progressif.** Chaque part suit le logarithme de la quantité envoyée, et la lumière monte de 0,012 par seconde (`DAWN`).
+- **Teintes par Big Bang supprimées** : elles étaient arbitraires.
+- **Fenêtre de première création** : une phrase dit ce que l'astre change au ciel, et pourquoi (`first_sight.SKY`).
+- **Carte** : la poussière reste grise tant qu'aucune étoile ne l'éclaire.
+- **Ciel achevé inchangé** : huit vues comparées à la 0.30, écart nul sur chaque pixel.
+
+Limite : les objets sans étoile restent visibles parce que les projecteurs de l'Arche les éclairent ; ce n'est dit nulle part dans le jeu.
+
 ## État fonctionnel
 
 | Domaine | Présent dans le prototype | Reste à confirmer ou améliorer |
@@ -275,7 +319,7 @@ Il n'existe pas d'audit complet donnant un pourcentage fiable d'achèvement comm
 
 ## Priorités de reprise
 
-1. **Retours du créateur** sur la 0.29 (bureau du laboratoire, planches et portraits de l'Atlas, pages qui tournent), la 0.28 (récit du livre), la 0.27 (tâches de bord, couleurs de l'Arche), la 0.26 (étapes du Collecteur, énigmes à deux réponses, astronaute), la 0.25 (regard à la souris, télescope, carte), la 0.24 (graphismes légers, écrans larges, textes et images Steam), la 0.23 (simplification de l'Arche et des écrans), la 0.22 (études, carnet, rythme) et la 0.21 : dangers, cinématique et répartition du Big Bang, sons, puis énigmes, supernovae, final et musique.
+1. **Retours du créateur** sur la 0.32 (lumière du ciel), la 0.31 (fenêtre des premières créations), la 0.30 (premier vol, échelons, choix de l'univers, voix, lumière), la 0.29 (bureau du laboratoire, planches et portraits de l'Atlas, pages qui tournent), la 0.28 (récit du livre), la 0.27 (tâches de bord, couleurs de l'Arche), la 0.26 (étapes du Collecteur, énigmes à deux réponses, astronaute), la 0.25 (regard à la souris, télescope, carte), la 0.24 (graphismes légers, écrans larges, textes et images Steam), la 0.23 (simplification de l'Arche et des écrans), la 0.22 (études, carnet, rythme) et la 0.21 : dangers, cinématique et répartition du Big Bang, sons, puis énigmes, supernovae, final et musique.
 2. **Windows.** Télécharger le modèle d'export de Godot 4.5.1 (archive officielle de 1,3 Go, accord du créateur nécessaire), produire le `.exe`, jouer sur un vrai PC, dont un modèle modeste.
 3. **Partie complète.** Faire jouer une ou plusieurs personnes du début à la fin et comparer aux durées simulées.
 4. **Sortie Steam.** Suivre [steam.md](steam.md) : comptes, signature, déclaration IA.

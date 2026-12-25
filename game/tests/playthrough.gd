@@ -320,6 +320,7 @@ func run():
 	assert(restored.knowledge()==18 and restored.stock==800 and restored.bangs==1 and restored.sent=="0" and restored.puzzle_wait>0 and restored.offered.has(1))
 	restored.sealed = 400
 	restored.challenge = Research.generate_atoms()
+	restored.comfort.erase("a_lire") # Les premières créations sont vérifiées dans first_hour.gd.
 	assert(restored.save_game(SAVE))
 	game.queue_free()
 	await process_frame

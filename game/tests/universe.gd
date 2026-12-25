@@ -145,6 +145,7 @@ func run():
 	game.state.record_launch(0,str(count))
 	game.science_queue.clear()
 	game.clear(game.notice)
+	game.state.credited[1]="1" # La carte arrive avec le premier astéroïde.
 	game.refresh()
 	click_at(game.dock.tool_center(2))
 	assert(game.dialog=="map")
