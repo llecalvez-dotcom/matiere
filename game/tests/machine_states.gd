@@ -44,55 +44,64 @@ func run():
 		for swarm in space.machines[id].base.find_children("*","MultiMeshInstance3D",true,false): assert(not swarm.visible)
 	for key in ["collector","foundry","archives","automates"]: state.built[key]=true
 	state.big_bang_discovered=true
-	# Le niveau de la colonne suit la part du prochain palier déjà en stock.
+	# La colonne suit la part du prochain niveau, versée ou en stock.
 	for level in [1,6,13,20,28,34]:
 		state.level=level
 		for share in [.25,.8]:
-			state.stock=state.collector_build_price()*share
+			state.known_collector=level+1 # Dès le niveau 4, la colonne montre ce qui est versé.
+			state.collector_paid=state.collector_price()*share if state.collector_open() else 0.
+			state.stock=0. if state.collector_open() else state.collector_build_price()*share
 			settle(game)
 			assert(absf(works.matter.column.fill-share)<.01)
 			assert(absf(shown(works,1,"progress")-share)<.001 and shown(works,1,"filled")==level)
+		state.collector_paid=0.
 		var expected:=0
 		for limit in [6,13,20,28]: expected+=int(level>=limit)
 		var visible_tanks:=0
 		for tank in works.reservoirs: visible_tanks+=int(tank.visible)
 		assert(visible_tanks==expected)
-	# Un grand palier se paie en étapes, ici trois : chacune produit aussitôt.
+	# Un grand niveau se remplit par versements : chacun produit aussitôt, rien ne se perd.
 	state.level=12
 	state.known_collector=13
-	state.collector_step=0
-	state.collector_parts=3
-	state.stock=state.collector_step_price()*.5
-	assert(state.collector_steps()==3 and not state.upgrade())
+	state.collector_paid=0.
+	state.stock=0.
+	assert(state.collector_open() and state.collector_pour()==0. and not state.upgrade())
 	var flat:float=state.rate()
 	var whole:float=state.collector_build_price()
 	for step in 3:
-		var price:float=state.collector_step_price()
-		state.stock=price*1.001
-		assert(is_equal_approx(price*3.,whole) and state.upgrade())
-		assert(state.stock<price*.01)
+		state.stock=whole/3.*1.0001
+		assert(state.upgrade() and state.stock<whole*.001)
 		if step==2: break
-		assert(state.level==12 and state.collector_step==step+1)
-		assert(is_equal_approx(state.rate(),flat*(1.+.15*(step+1))))
-		state.stock=0.
+		assert(state.level==12 and absf(state.collector_share()-(step+1)/3.)<.001)
+		assert(absf(state.rate()/(flat*(1.+.15*(step+1)))-1.)<.001)
 		settle(game)
 		assert(absf(works.matter.column.fill-(step+1)/3.)<.01)
-	assert(state.level==13 and state.collector_step==0)
-	# Assez de matière pour tout : le palier se construit d'un coup, au même prix.
+	assert(state.level==13 and state.collector_paid==0.)
+	# Assez de matière pour tout : le niveau se construit d'un coup, au même prix.
 	state.known_collector=14
 	state.stock=state.collector_build_price()
-	assert(state.upgrade() and state.level==14 and state.collector_step==0)
-	# Une étape survit à la sauvegarde et s'efface avec le cycle.
+	assert(state.upgrade() and state.level==14 and state.collector_paid==0.)
+	# Un cadeau avance la jauge sans jamais finir le niveau.
 	state.known_collector=15
-	assert(state.collector_parts>=3)
-	state.collector_parts=7
-	state.stock=state.collector_step_price()
-	assert(state.upgrade() and state.collector_step==1)
+	assert(state.collector_gift(state.collector_price()*5.) and state.collector_share()<1. and state.level==14)
+	# Un versement survit à la sauvegarde.
+	state.collector_paid=state.collector_price()*.4
 	game.save(true)
 	var copy=load("res://economy.gd").new()
 	copy.load_game(SAVE)
-	assert(copy.level==14 and copy.collector_step==1 and copy.collector_steps()==7)
-	state.collector_step=0
+	assert(copy.level==14 and absf(copy.collector_share()-.4)<.001)
+	# Une partie d'avant la 0.33 garde ce que ses étapes avaient payé.
+	var old:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	old.erase("collector_paid")
+	old["collector_step"]=5
+	old["collector_parts"]=33
+	var file:=FileAccess.open(SAVE,FileAccess.WRITE)
+	file.store_string(JSON.stringify(old))
+	file.close()
+	copy=load("res://economy.gd").new()
+	copy.load_game(SAVE)
+	assert(absf(copy.collector_share()-5./33.)<.001)
+	state.collector_paid=0.
 	state.known_collector=1
 	state.level=34
 	state.stock=state.collector_build_price()*2.

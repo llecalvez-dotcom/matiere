@@ -1,4 +1,4 @@
-# MATIÈRE · Arche 0.32.0
+# MATIÈRE · Arche 0.33.0
 
 Ce guide conserve des sections historiques par version. Pour les règles actuelles, les décisions qui remplacent les anciennes et la reprise du projet, commencer par le [README racine](../README.md), [CLAUDE.md](../CLAUDE.md) et la [direction du jeu](../docs/direction-actuelle.md). Les procédures d’export à jour sont dans le [guide de développement](../docs/developpement.md).
 

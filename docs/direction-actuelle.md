@@ -1,4 +1,4 @@
-# Direction du jeu — décisions de référence (0.32)
+# Direction du jeu — décisions de référence (0.33)
 
 ## Vision et expérience
 
@@ -71,6 +71,7 @@ La fin doit être spectaculaire et raconter l'histoire de l'univers au moyen d'o
 | Atlas en fiches blanches | Livre ancien, gravures et parchemin ; il contient toute l'histoire du monde |
 | Astres de l'Atlas changés en gravures | Portraits nets, sans filtre |
 | Laboratoire en liste et en cartes | Feuilles de papier sur le bureau, vue penchée |
+| Collecteur en étapes, avec un temps d'attente affiché | Le joueur verse sa matière quand il veut ; la jauge et la production montent aussitôt, aucune attente affichée |
 | Étude immédiate au laboratoire | Étude de quelques secondes à une minute, dans un cadre du bureau |
 | Palette bleu nuit/néon | Habitat blanc épuré, accents techniques discrets |
 

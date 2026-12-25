@@ -175,7 +175,7 @@ func delay(seconds:float)->String:
 	return "plusieurs jours"
 
 func wait_for(cost:float)->float:
-	return maxf(0.,cost-game.state.stock)/maxf(.001,game.state.rate()*game.state.speed())
+	return maxf(0.,cost-game.state.stock)/maxf(.001,game.state.net_income())
 
 # Attente annoncée après un prix. Sans collecteur, elle ne dépend que des clics.
 func eta(cost:float)->String:
@@ -203,8 +203,9 @@ func status_of(id:int)->Array:
 			if s.level>=C.MODULE.size(): return ["Niveau max",1.,false]
 			if s.known_click_rank>s.click_rank: return ["Amplificateur",-1.,true]
 			if s.known_collector<=s.level: return ["Plan requis",-1.,false]
-			var cost:float=s.collector_step_price()
-			return ["À construire" if s.stock>=cost else (delay(wait_for(cost)) if s.rate()>0. else game.number(cost)+" matière"),s.stock/cost,s.stock>=cost]
+			var whole:float=s.collector_build_price()
+			var part:float=s.collector_share() if s.collector_open() else clampf(s.stock/whole,0.,1.)
+			return ["À construire" if s.stock>=whole else "%d %%" % floori(part*100.),part,s.collector_ready()]
 		5:
 			if s.construction>=0:
 				if s.remaining<=0.: return ["À lancer",1.,true]
@@ -303,47 +304,57 @@ func matter_drawer(center:float):
 func collector_drawer(center:float):
 	var s=game.state
 	var full:bool=s.level>=C.MODULE.size()
-	frame(450,166 if full else 332,center,"collector","Collecteur","Niveau %d sur %d" % [s.level,C.MODULE.size()])
+	frame(450,166 if full else 356,center,"collector","Collecteur","Niveau %d sur %d" % [s.level,C.MODULE.size()])
 	var title:=label(drawer,"",24,74,402,26,17,WHITE,true)
 	title.clip_text=true
 	var line:=gauge(drawer,24,108,402,4.)
-	var note:=label(drawer,"",24,120,402,24,15,MUTED)
+	var note:=label(drawer,"",24,118,402,24,15,WHITE,true)
+	var how:=label(drawer,"",24,142,402,24,14,MUTED)
 	live.append(func():
 		if s.level>=C.MODULE.size():
 			title.text="Tous les niveaux sont construits"
 			line.set_value(1.)
 			note.text="Production au maximum"
 			return
-		title.text="Suivant : "+C.MODULE[s.level]
-		var step:="étape %d sur %d" % [s.collector_step+1,s.collector_steps()] if s.collector_steps()>1 else ""
-		var cost:float=s.collector_step_price()
-		line.set_value(s.stock/cost,SAGE)
-		if s.known_collector<=s.level: note.text="Le plan reste à étudier au laboratoire"
-		elif s.stock>=cost: note.text="Assez de matière : va le construire" if step=="" or s.stock>=s.collector_build_price() else "Prêt : "+step
-		else: note.text=(step.capitalize().replace(" Sur "," sur ")+"   ·   " if step!="" else "")+"%s / %s" % [game.number(s.stock),game.number(cost)])
+		title.text="Niveau %d : %s" % [s.level+1,C.MODULE[s.level]]
+		var whole:float=s.collector_build_price()
+		if s.known_collector<=s.level:
+			line.set_value(0.,SAGE)
+			note.text="Le plan reste à étudier au laboratoire"
+			how.text=""
+		elif s.collector_open():
+			line.set_value(s.collector_share(),SAGE)
+			note.text="Rempli à %d %%   ·   reste %s" % [floori(s.collector_share()*100.),game.number(ceil(whole))]
+			how.text="Verse quand tu veux : ta production monte aussitôt."
+		else:
+			line.set_value(s.stock/whole,SAGE)
+			note.text="%s / %s matière" % [game.number(s.stock),game.number(ceil(whole))]
+			how.text="")
 	if full: return
-	# Une seule grande action, qui se lit d'un coup : construire, attendre ou étudier.
-	var main:=action(drawer,"",14,152,422,56,func():
+	# Une seule grande action, qui se lit d'un coup : verser, construire ou étudier.
+	var main:=action(drawer,"",14,176,422,56,func():
 		if s.known_collector<=s.level: game.go_and_use(6)
 		else: game.go_and_use(1),true,19)
 	live.append(func():
-		var cost:float=s.collector_step_price()
 		var amplifier:bool=s.known_click_rank>s.click_rank
 		main.disabled=false
 		if amplifier: main.text="Installer l’amplificateur   ·   "+game.number(ceil(s.click_upgrade_price(s.click_rank)*.5))
 		elif s.known_collector<=s.level:
 			main.disabled=s.studying("collector:"+str(s.level))
 			main.text="Plan à l’étude" if main.disabled else "Étudier le plan"
-		elif s.stock>=cost: main.text="Construire   ·   "+game.number(ceil(s.collector_due()))
+		elif s.stock>=s.collector_build_price(): main.text="Construire   ·   "+game.number(ceil(s.collector_build_price()))
+		elif s.collector_open():
+			main.disabled=s.collector_pour()<=0.
+			main.text=game.pour_text()
 		else:
 			main.disabled=true
-			main.text="Dans "+delay(wait_for(cost)) if s.rate()>0. else "Encore %s matière" % game.number(ceil(cost-s.stock)))
-	var purge:=action(drawer,"",14,218,422,44,game.purge_filter,false,16)
+			main.text="Encore %s matière" % game.number(ceil(s.collector_build_price()-s.stock)))
+	var purge:=action(drawer,"",14,242,422,44,game.purge_filter,false,16)
 	icon(purge,"filter",16,8,WHITE,.92)
 	live.append(func():
 		purge.disabled=s.level==0 or s.purge_wait>0.
 		purge.text="Collecteur à construire" if s.level==0 else ("Filtre propre   ·   %d s" % ceili(s.purge_wait) if s.purge_wait>0. else "Vider le filtre   +"+game.number(s.rate()*s.purge_seconds())))
-	toggle_row(272,"M’avertir quand je peux construire","collector")
+	toggle_row(296,"M’avertir quand je peux finir le niveau","collector")
 
 func lab_drawer(center:float):
 	var s=game.state

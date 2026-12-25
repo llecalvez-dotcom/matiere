@@ -82,9 +82,11 @@ func climb(s,level:int):
 			study(s,"collector:"+str(s.level),s.collector_plan_price())
 		var from:int=s.level
 		while s.level==from:
-			fund(s,s.collector_step_price())
-			act("étape",s)
-			var parts:int=s.collector_steps()
+			var whole:float=s.collector_price()
+			var amount:float=minf(s.collector_build_price(),s.rate()*s.POUR_TIME) if s.collector_open() else s.collector_build_price()
+			fund(s,amount)
+			act("versement",s)
+			var parts:float=maxf(1.,whole/amount)
 			assert(s.upgrade())
 			if s.level==from: populate(s,parts)
 		if s.level==1: study(s,"pole:industry",100.)
@@ -103,7 +105,7 @@ func climb(s,level:int):
 
 # Entre deux collecteurs, le joueur lance le corps dont le prochain échelon est le
 # moins cher, pour un dixième du prochain prix.
-func populate(s,parts:=1):
+func populate(s,parts:=1.):
 	if s.level>=C.PRICE.size(): return
 	var budget:float=s.collector_total_price()*.10/parts
 	var best:=best_value(s)

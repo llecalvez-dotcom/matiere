@@ -1,4 +1,4 @@
-# Données de campagne 0.32 — référence de lecture
+# Données de campagne 0.33 — référence de lecture
 
 Tableaux extraits des constantes GDScript. Après toute modification d'équilibrage, le code demeure la référence. Les quotas sont des objectifs du jeu et des extrapolations cosmologiques ; ils ne constituent pas un recensement scientifique exact. Repères et sources : [sources.md](sources.md).
 
@@ -151,7 +151,9 @@ Un échelon par chiffre du nombre d'astres d'une famille présents dans l'univer
 | Fissure | −12 % de production, trois au plus ; quatre clics pour la réparer, 15 s de production gagnées | `hull` (`economy.gd`), `MENDS`, `REWARDS` |
 | Défi du moment validé | 6 à 40 s de production, 20 au minimum ; 45 s avant le suivant | `TYPES`, `PAUSE` (`missions.gd`) |
 | Récolte au clic | Valeur de base des expériences, plus 0,75 % d'une seconde de production (+1 % par matière gagnée aux expériences) ; branche « Clics » et « Main sûre » multiplient le tout | `HAND`, `click_amount` (`economy.gd`) |
-| Grands paliers du Collecteur | À partir du niveau 9, prix du tableau `PRICES` multiplié par 3,4 au niveau 8, jusqu'à 9 au niveau 30 (`HIGH_PRICE`), pour compenser les échelons ; un palier déjà commencé dans une ancienne partie garde son prix. Construction en étapes de même prix, dont le nombre (3 à 60) est fixé au début du palier pour qu'une étape représente environ 150 s de production ; il est sauvegardé. Avant le niveau 9, un palier trop cher est découpé de la même façon. Toutes les étapes d'un palier donnent ensemble +45 % de production environ. Tout payer d'un coup coûte pareil. L'étude du plan ne coûte jamais plus qu'une étape. Les étapes s'effacent au Big Bang | `STEPS_FROM`, `STEP_TIME`, `STEPS_MAX`, `LEVEL_GAIN`, `plan_collector`, `collector_plan_price` (`economy.gd`) |
+| Grands paliers du Collecteur | À partir du niveau 9, prix du tableau `PRICES` multiplié par 3,4 au niveau 8, jusqu'à 9 au niveau 30 (`HIGH_PRICE`), pour compenser les échelons ; un palier déjà commencé dans une ancienne partie garde son prix. Dès le niveau 4, le joueur verse la matière qu'il veut, quand il veut (`collector_paid`, sauvegardé). La production monte avec la part versée, jusqu'à +45 % juste avant le niveau suivant. Verser en plusieurs fois ou d'un coup coûte pareil. Avant le niveau 4, le niveau se paie d'un coup. Le bandeau propose de verser à partir de 150 s de production en réserve. L'étude du plan coûte environ 150 s de production, 15 % du prix au plus. Le versement s'efface au Big Bang | `POUR_FROM`, `POUR_TIME`, `LEVEL_GAIN`, `collector_pour`, `collector_share` (`economy.gd`) |
+| Réglage du Collecteur (tâche de bord) | Si un niveau est en cours, la récompense est doublée (80 s de production) et va dans sa jauge, sans jamais le finir | `collector_gift` (`economy.gd`), `finish` (`duties.gd`) |
+| Durées annoncées | Production moins la dépense mesurée des automates, lissée sur 30 s | `drain`, `net_income` (`economy.gd`) |
 | Assemblage à la main | 180 s au plus, quel que soit l'objet | `MANUAL_MAX` (`economy.gd`) |
 | Mort des étoiles | Une étoile massive laisse au bout de 7 min un trou noir (une fois sur trois) ou une étoile à neutrons ; une étoile solaire, une naine blanche au bout de 90 min. Ces astres comptent aussitôt, jusqu'à la moitié de l'objectif de leur famille ; le premier lancement à la main garde sa carte (`handmade`) | `LIVES`, `advance_births` (`economy.gd`) |
 | Tâche de bord | 40 s de production ; la suivante 140 à 230 s après la fin de la précédente ; s'efface après 200 s sans un geste | `REWARD`, `WAIT`, `PATIENCE` (`duties.gd`) |
@@ -184,10 +186,10 @@ Les avantages survivent au Big Bang.
 | Big Bang | Profil | Durée | Plus longue attente entre deux actions payables |
 |---:|---|---:|---:|
 | 8 | Typique (1 clic/s, un quart du temps perdu) | 19,9 h | 3 min 45 |
-| 8 | Assidu (3 clics/s) | 15,2 h | 3 min |
-| 8 | Manuel, sans automates ni améliorations de clic | 23,0 h | 3 min |
-| 4 | Typique | 19,3 h | 3 min 45 |
-| 0 | Typique | 37,6 h | 4 min 12 |
+| 8 | Assidu (3 clics/s) | 15,1 h | 3 min |
+| 8 | Manuel, sans automates ni améliorations de clic | 22,0 h | 3 min |
+| 4 | Typique | 19,1 h | 3 min 45 |
+| 0 | Typique | 39,8 h | 3 min 45 |
 
 Chaque Big Bang repart de zéro, plans compris. Obtenues avec `tests/pacing_full.gd`, qui compte 14 % de production en plus pour le carnet, les rencontres et les tâches de bord (25 % pour le profil assidu, 13 % pour le manuel). Les avantages du carnet arrivent peu à peu (14 h pour tous les avoir en jouant assidûment, 26 h sinon). Les dangers ne sont pas simulés. Le joueur simulé ne se trompe pas : une vraie partie sera plus longue.
 

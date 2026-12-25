@@ -135,7 +135,7 @@ func draft(type:String)->Dictionary:
 			for kind in buildable():
 				if s.bodies[kind]=="0" and soon(s.COSTS[kind],420.): return {"kind":kind,"goal":"1"}
 		"palier":
-			if s.level<C.PRICE.size() and s.known_collector>s.level and s.solved.has(0) and soon(s.collector_step_price(),480.): return {"kind":0,"goal":"1"}
+			if s.level<C.PRICE.size() and s.known_collector>s.level and s.solved.has(0) and (s.collector_open() or soon(s.collector_build_price(),480.)): return {"kind":0,"goal":"1"}
 		"automate":
 			if s.built.has("automates"):
 				for kind in 18:
@@ -189,7 +189,7 @@ func turn(shelf:int):
 
 func remember():
 	var s=game.state
-	memory={"manual":s.manual_sent.duplicate(),"level":s.level*100+s.collector_step,"ranks":s.factory_ranks.duplicate(),"laws":s.researched.size()}
+	memory={"manual":s.manual_sent.duplicate(),"level":s.level+s.collector_share(),"ranks":s.factory_ranks.duplicate(),"laws":s.researched.size()}
 
 func add(page:Dictionary,quantity:String):
 	if page.get("won",false): return
@@ -232,7 +232,7 @@ func step(dt:float):
 			"canon","premier":
 				var sent:String=C.plus(s.manual_sent[page.kind],memory.manual[page.kind],-1)
 				if sent!="0": add(page,sent)
-			"palier": if s.level*100+s.collector_step>memory.level: add(page,"1")
+			"palier": if s.level+s.collector_share()>=memory.level+(.05 if s.collector_open() else .5): add(page,"1")
 			"loi": if s.researched.size()>memory.laws: add(page,"1")
 			"automate":
 				for i in 18:
@@ -287,7 +287,7 @@ func words(page:Dictionary)->Array:
 	match page.type:
 		"canon": return ["Envoie "+counted(page.goal,kind).to_lower(),"Au canon, depuis la Fonderie"]
 		"premier": return ["À créer : "+C.NAMES[kind].to_lower(),"À fabriquer à la Fonderie"]
-		"palier": return ["Construis un palier du Collecteur","Sur place"]
+		"palier": return ["Fais avancer le Collecteur","Verse ta matière sur place"]
 		"automate": return ["Installe ou améliore un automate","Au mur de vitrines"]
 		"loi": return ["Étudie une feuille au laboratoire","Au bureau"]
 		"etude": return ["Étudie une rencontre" if page.goal=="1" else "Étudie %s rencontres" % page.goal,"Clique sur un astre qui frôle l’Arche"]
@@ -325,9 +325,9 @@ func now()->Dictionary:
 		var duties=game.duties
 		return {"text":duties.title(),"note":duties.LIST[duties.current.type][5],"tip":duties.LIST[duties.current.type][1],"glyph":duties.glyph(),"share":duties.share(),"go":duties.go}
 	if s.construction>=0 and s.remaining<=0.: return goal("Lance ton envoi",counted(s.batch,s.construction),"launch",5)
-	if s.solved.has(0) and s.known_collector>s.level and s.level<C.PRICE.size() and s.stock>=s.collector_step_price():
-		var parts:int=s.collector_steps()
-		return goal("Construis le Collecteur","Niveau %d" % (s.level+1) if parts==1 else "Étape %d sur %d" % [s.collector_step+1,parts],"collector",1)
+	if s.solved.has(0) and s.known_collector>s.level and s.level<C.PRICE.size() and s.collector_ready():
+		if s.stock>=s.collector_build_price(): return goal("Construis le Collecteur","Niveau %d" % (s.level+1),"collector",1)
+		return goal("Verse ta matière","Collecteur rempli à %d %%" % floori(s.collector_share()*100.),"collector",1,s.collector_share())
 	if s.known_click_rank>s.click_rank and s.stock>=s.click_upgrade_price(s.click_rank)*.5: return goal("Installe l’amplificateur","Au Collecteur","collector",1)
 	if game.forge_plan_cost()>0. and s.built.has("foundry") and s.stock>=game.forge_plan_cost(): return goal("Pose un nouveau plan","À la Fonderie","foundry",5)
 	if s.studies.size()<s.study_bays():

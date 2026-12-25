@@ -2,7 +2,7 @@
 
 ## Point de référence
 
-Version 0.32.0, branche `refonte-visuelle`. La 0.32 est la dernière version poussée sur GitHub (25 décembre 2026, avec ce document) ; la précédente était la 0.29 (commit `e81ebfc`). Dépôt GitHub (public) : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `86a4257`).
+Version 0.33.0, branche `refonte-visuelle`. La 0.33 est la dernière version poussée sur GitHub (25 décembre 2026, avec ce document) ; la précédente était la 0.32 (commit `d052b64`). Dépôt GitHub (public) : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `86a4257`).
 
 La 0.20 a été exportée pour macOS (application universelle, signature locale) et lancée sans erreur dans un dossier utilisateur isolé. L'export Windows est configuré, mais aucun fichier `.exe` n'a été produit : le modèle d'export Windows de Godot 4.5.1 n'est pas installé sur le Mac du créateur.
 
@@ -38,7 +38,7 @@ Principe : corps blancs, couleur réservée à la matière derrière du verre. C
 | Machine | Rang (segments) | Matière et activité |
 |---|---|---|
 | Matière | Améliorations de clic (8 affichées au plus) | Nuage d'hydrogène, contracté à chaque clic |
-| Collecteur | 35 paliers | Niveau = part du prochain palier déjà en stock ; teinte et débit suivent le palier ; réservoirs ajoutés aux paliers 6, 13, 20 et 28 |
+| Collecteur | 35 paliers | Niveau = part du prochain palier déjà versée (en stock avant le niveau 4) ; teinte et débit suivent le palier ; réservoirs ajoutés aux paliers 6, 13, 20 et 28 |
 | Automates | Familles équipées sur 18 | Une vitrine par famille : miniature, rang sur 5, avancement, éclairage si active |
 | Big Bang | Cycles accomplis sur 8 | Chambre sous le bouton, plus intense quand le cycle prend de la valeur |
 | Atlas (ancien nom : Archives) | Familles lancées sur 18 | Arche de spécimens ; globe plus dense avec les pages |
@@ -69,7 +69,7 @@ Demande du créateur : moins de bois à la Fonderie, aux Automates et dans l'Arc
 |---|---|---|
 | Matière | Récolter un clic | Récolte continue |
 | Laboratoire | Suivre une feuille, microscope, lampe | Étudier |
-| Collecteur | Vider le filtre (5 s de production, une fois par minute), alerte « finançable » | Construire le palier |
+| Collecteur | Vider le filtre (5 s de production, une fois par minute), verser sa matière, alerte « finançable » | Verser sa matière, construire le palier |
 | Fonderie | Débris, astéroïde, comète, satellite, par 1 ou 3, et leur lancement | Tout le reste, lots de 10, 50 et Max |
 | Automates | Arrêter, relancer, budget | Installer, améliorer |
 | Big Bang | Voir le gain, alerte à chaque point | Déclencher, dépenser les points |
@@ -296,6 +296,20 @@ Demande du créateur : la couleur de l'univers arrive très progressivement, et 
 
 Limite : les objets sans étoile restent visibles parce que les projecteurs de l'Arche les éclairent ; ce n'est dit nulle part dans le jeu.
 
+## Version 0.33 : verser au lieu d'attendre (25 décembre 2026)
+
+Retour du créateur : « pourquoi ça me dit tout le temps d'attendre », puis « modifie pour que ça soit plus clair ». Dans sa partie, le niveau 20 était coupé en 33 étapes à +1,4 %, avec un temps d'attente faux (112 s annoncées, 186 s réelles).
+
+- **Versement libre** dès le niveau 4 (`collector_paid`, `collector_pour`, `upgrade`). Un clic verse toute la réserve, ou seulement ce qui manque pour finir. La jauge, la colonne et la production montent aussitôt.
+- **Un seul chiffre** : « Niveau 20 · 47 % » sur le pupitre, dans la barre et dans la bulle. Plus d'étape ni de « Dans 2 min ». Les six étapes envisagées ont été écartées : un pourcentage suffit.
+- **Réglage du Collecteur** : la tâche de bord fait avancer la jauge (`collector_gift`).
+- **Durées justes** au laboratoire : la dépense des automates est mesurée (`net_income`).
+- **Anciennes parties** : la part déjà payée en étapes est convertie au chargement.
+
+Vérifié : 39 tests sans fenêtre, cinq profils simulés (15,1 à 22,0 h avec huit Big Bang, 19,1 h avec quatre, 39,8 h sans ; aucune attente de plus de 5 min), durées annoncées contre réelles sur une copie de la partie du créateur, images du Collecteur avant et après versement. Non vérifié : partie jouée par une personne, Windows.
+
+Limite : un clic vide la réserve ; qui économise pour un lancement ne doit pas verser.
+
 ## État fonctionnel
 
 | Domaine | Présent dans le prototype | Reste à confirmer ou améliorer |
@@ -319,7 +333,7 @@ Il n'existe pas d'audit complet donnant un pourcentage fiable d'achèvement comm
 
 ## Priorités de reprise
 
-1. **Retours du créateur** sur la 0.32 (lumière du ciel), la 0.31 (fenêtre des premières créations), la 0.30 (premier vol, échelons, choix de l'univers, voix, lumière), la 0.29 (bureau du laboratoire, planches et portraits de l'Atlas, pages qui tournent), la 0.28 (récit du livre), la 0.27 (tâches de bord, couleurs de l'Arche), la 0.26 (étapes du Collecteur, énigmes à deux réponses, astronaute), la 0.25 (regard à la souris, télescope, carte), la 0.24 (graphismes légers, écrans larges, textes et images Steam), la 0.23 (simplification de l'Arche et des écrans), la 0.22 (études, carnet, rythme) et la 0.21 : dangers, cinématique et répartition du Big Bang, sons, puis énigmes, supernovae, final et musique.
+1. **Retours du créateur** sur la 0.33 (versement dans le Collecteur), la 0.32 (lumière du ciel), la 0.31 (fenêtre des premières créations), la 0.30 (premier vol, échelons, choix de l'univers, voix, lumière), la 0.29 (bureau du laboratoire, planches et portraits de l'Atlas, pages qui tournent), la 0.28 (récit du livre), la 0.27 (tâches de bord, couleurs de l'Arche), la 0.26 (étapes du Collecteur, énigmes à deux réponses, astronaute), la 0.25 (regard à la souris, télescope, carte), la 0.24 (graphismes légers, écrans larges, textes et images Steam), la 0.23 (simplification de l'Arche et des écrans), la 0.22 (études, carnet, rythme) et la 0.21 : dangers, cinématique et répartition du Big Bang, sons, puis énigmes, supernovae, final et musique.
 2. **Windows.** Télécharger le modèle d'export de Godot 4.5.1 (archive officielle de 1,3 Go, accord du créateur nécessaire), produire le `.exe`, jouer sur un vrai PC, dont un modèle modeste.
 3. **Partie complète.** Faire jouer une ou plusieurs personnes du début à la fin et comparer aux durées simulées.
 4. **Sortie Steam.** Suivre [steam.md](steam.md) : comptes, signature, déclaration IA.

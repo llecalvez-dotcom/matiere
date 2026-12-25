@@ -292,13 +292,13 @@ func set_factory_share(value:float):
 func watch_alerts():
 	var goal:=goal_option()
 	var conditions:={
-		"collector":state.comfort.get("collector",false) and state.level<C.MODULE.size() and state.known_collector>state.level and state.stock>=state.collector_step_price(),
+		"collector":state.comfort.get("collector",false) and state.level<C.MODULE.size() and state.known_collector>state.level and state.stock>=state.collector_build_price(),
 		"goal":not goal.is_empty() and state.stock>=state.laboratory_cost(goal[2])}
 	for key in conditions:
 		if not conditions[key]: alerted.erase(key)
 		elif not alerted.has(key):
 			alerted[key]=true
-			if key=="collector": announce("Collecteur à construire","Tu as assez de matière pour %s. Va le construire sur place." % ("le niveau %d" % (state.level+1) if state.collector_steps()==1 or state.stock>=state.collector_build_price() else "l’étape %d du niveau %d" % [state.collector_step+1,state.level+1]))
+			if key=="collector": announce("Collecteur à construire","Tu as assez de matière pour finir le niveau %d. Va le construire sur place." % (state.level+1))
 			else: announce("Feuille prête à étudier",goal[1]+"\nÉtudie-la au laboratoire.")
 	if state.comfort.get("bang",false):
 		var gain:int=state.gain()
@@ -985,9 +985,7 @@ func refresh():
 	var maxed := state.level>=C.PRICE.size()
 	var locked := not state.solved.has(0)
 	if not maxed:
-		collect = "ATOME REQUIS" if locked else collector_task().to_upper()+"  ·  "+number(ceil(state.collector_due())) if state.known_collector>state.level else "PLAN À ÉTUDIER"
-		# Trop cher pour l'instant : le pupitre dit quand revenir.
-		if not locked and state.known_collector>state.level and state.stock<state.collector_step_price() and state.rate()>0.: collect=("DANS "+dock.delay(dock.wait_for(state.collector_step_price()))).to_upper()
+		collect = "ATOME REQUIS" if locked else level_text().to_upper() if state.known_collector>state.level else "PLAN À ÉTUDIER"
 	if state.known_click_rank>state.click_rank: collect="AMPLIFIER  ·  "+number(ceil(state.click_upgrade_price(state.click_rank)*.5))
 	var forge_caption := "FABRIQUER"
 	if state.construction>=0:
@@ -1006,7 +1004,7 @@ func refresh():
 	# Un plan connu mais pas encore bâti annonce son prix (voir use_machine).
 	for plan in [["automates",2,150],["archives",4,25],["foundry",5,20]]:
 		if state.researched.has(plan[0]) and not state.built.has(plan[0]): texts[plan[1]]="CONSTRUIRE  ·  %d" % plan[2]
-	var ready := [true,not maxed and not locked and state.stock>=state.collector_step_price(),state.level>0,state.can_reset(),true,state.level>0,true]
+	var ready := [true,not maxed and not locked and state.collector_ready(),state.level>0,state.can_reset(),true,state.level>0,true]
 	space.update_research_icons(state.research_rank(true)+state.click_rank,state.research_rank(false)+state.click_rank)
 	space.update_unlocks(state)
 	space.show_studies(state.studies)
@@ -1048,7 +1046,7 @@ func refresh():
 					elif state.level==C.MODULE.size(): text = "Collecteur    ·    Niveau maximal"
 					elif not state.solved.has(0): text = "Crée ton premier atome"
 					elif state.known_collector<=state.level: text = "Collecteur    ·    "+("Plan à l’étude" if state.studying("collector:"+str(state.level)) else "Étudier son prochain plan")
-					else: text = collector_task()+"    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.collector_due()))+" matière"
+					else: text = collector_task()
 				2: text = "Automates    ·    Installer et gérer la production continue" if state.built.has("automates") else "Construire les Automates    ·    150 matière"
 				3: text = "Big Bang    ·    Examiner le prochain cycle"
 				4: text = "Atlas    ·    Lire le livre de l’Ancien Monde" if state.built.has("archives") else "Construire l’Atlas    ·    25 matière"
@@ -1571,10 +1569,24 @@ func ring_click():
 	click_count+=1
 	if click_count%10==0: play(147,-5.)
 
-# « Construire », ou l'étape du grand collecteur que la matière en stock permet.
+## Où en est le prochain niveau du collecteur, en un seul chiffre.
+func level_text()->String:
+	var whole:float=state.collector_build_price()
+	# Un petit niveau se paie d'un coup : son prix suffit.
+	if state.stock>=whole or not state.collector_open(): return "Construire  ·  "+number(ceil(whole))
+	return "Niveau %d  ·  %d %%" % [state.level+1,floori(100.*state.collector_share())]
+
+## Ce que ferait un versement maintenant.
+func pour_text()->String:
+	var amount:float=state.collector_pour()
+	return "Réserve vide" if amount<=0. else "Verser %s   ·   jauge +%s %%" % [number(amount),percent(maxf(.1,100.*amount/state.collector_price()))]
+
+## Ce que fait un clic sur le collecteur, dit avant de cliquer.
 func collector_task()->String:
-	if state.collector_steps()==1 or state.stock>=state.collector_build_price(): return "Construire"
-	return "Étape %d/%d" % [state.collector_step+1,state.collector_steps()]
+	var whole:float=state.collector_build_price()
+	if state.stock>=whole: return "Construire le niveau %d    ·    %s matière" % [state.level+1,number(ceil(whole))]
+	if state.collector_open(): return "%s    ·    Niveau %d rempli à %d %%" % [pour_text(),state.level+1,floori(state.collector_share()*100.)]
+	return "Niveau %d    ·    Encore %s matière" % [state.level+1,number(ceil(whole-state.stock))]
 
 func toggle_speed():
 	state.fast = not state.fast
@@ -1589,12 +1601,13 @@ func upgrade():
 		open_puzzle(0)
 		return
 	var before:int=state.level
+	var flow:float=state.rate()
 	if state.upgrade():
 		if state.level==before:
-			# Une étape : la colonne reçoit l'apport, sans page ni cérémonie.
+			# Un versement : la colonne monte, la production aussi, sans page ni cérémonie.
 			space.works.surge=1.
-			play(roundi(520.+240.*state.collector_step/state.collector_steps()))
-			announce("Étape %d sur %d" % [state.collector_step,state.collector_steps()],"Production +%s %%, dès maintenant." % ("%.1f" % (state.step_gain()*100.)).replace(".",",").trim_suffix(",0"))
+			play(roundi(520.+240.*state.collector_share()))
+			missions.celebrate("Production +%s %%" % percent(maxf(.1,100.*(state.rate()/maxf(.001,flow)-1.))))
 			refresh()
 			save()
 			return
@@ -1606,7 +1619,8 @@ func upgrade():
 		refresh()
 		save()
 	else:
-		announce(state.MODULES[state.level],"Il te manque "+number(ceil(state.collector_step_price()-state.stock))+" unités de matière.")
+		if state.collector_open(): announce("Réserve vide","Elle se remplit toute seule. Reviens verser quand tu veux.")
+		else: announce(state.MODULES[state.level],"Il te manque "+number(ceil(state.collector_build_price()-state.stock))+" unités de matière.")
 
 func build_or_launch(i):
 	if i==state.foundry_rank+1 and forge_plan_cost()>0.:

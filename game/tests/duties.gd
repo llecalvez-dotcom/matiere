@@ -120,6 +120,7 @@ func run():
 			check(duties.current.have==had,"Un clic à contretemps ne compte pas")
 		elif off<.05: game.use_machine(1)
 	check(duties.current.is_empty() and state.level==12,"Le Collecteur est réglé, sans rien construire")
+	check(not state.collector_open() or state.collector_share()>0.,"Le réglage avance la jauge")
 
 	# 4. Automates : la suite montrée, une erreur, puis la bonne réponse.
 	duties.begin("memoire")
@@ -187,10 +188,11 @@ func run():
 	game.missions.toast={}
 	game.feats.ready.clear()
 	state.known_collector=13
-	state.collector_parts=5
-	state.stock=state.collector_step_price()
+	state.level=12
+	state.collector_paid=state.collector_price()*.25
+	state.stock=state.rate()*state.POUR_TIME*1.01
 	game.missions.refresh()
-	check(game.missions.strip_name.text=="Construis le Collecteur" and game.missions.strip_note.text.begins_with("Étape"),"Le bandeau propose l'étape payable : "+game.missions.strip_name.text)
+	check(game.missions.strip_name.text=="Verse ta matière" and game.missions.strip_note.text.contains("25 %"),"Le bandeau propose de verser : "+game.missions.strip_name.text)
 	duties.begin("gouttes")
 	check(game.missions.strip_name.text==duties.title(),"Le bandeau suit la tâche en cours")
 	duties.finish(false)

@@ -16,7 +16,7 @@ var gauges:Dictionary={}
 var fills:Dictionary={}
 var clock:=0.
 var click_glow:=0.
-var surge:=0. # Éclat de la colonne quand une étape du collecteur est construite.
+var surge:=0. # Éclat de la colonne quand de la matière est versée dans le collecteur.
 var matter:Dictionary={}
 var reservoirs:Array[Node3D]=[]
 var board:Node3D # Vitrines des Automates, face au joueur.
@@ -267,7 +267,7 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 				space.click_icons.append(layer)
 			caption=console(base,id,Vector3(0,-.75,.50),Vector2(.74,.31),-.48,.40)
 		1:
-			# Colonne : la matière captée monte jusqu'au prix du prochain palier.
+			# Colonne : la matière captée monte avec la part du prochain niveau.
 			turned(base,[Vector2(.42,FLOOR),Vector2(.42,-1.46),Vector2(.40,-1.44),Vector2(.34,-1.40),Vector2(.31,-1.25),Vector2(.31,-.86),Vector2(.30,-.80),Vector2(.27,-.775),Vector2(0,-.77)],"@gres")
 			ring=space.hoop(base,-.778,.268,.007,accent)
 			matter.column=vessel(base,Vector3(0,-.14,0),.245,1.26,520,false,1.05)
@@ -465,15 +465,15 @@ func update(state,pages:int):
 	pour(matter.source,1. if state.solved.has(0) else .16,.75 if state.solved.has(0) else .06,.55 if state.solved.has(0) else .12,SOURCE)
 	space.core.visible=state.solved.has(0) # L'atome n'existe pas avant d'avoir été créé.
 	read(0,minf(8.,state.research_rank(true)+state.click_rank),minf(1.,state.clicks.size()/20.),false)
-	# Collecteur : hauteur = part du prochain palier déjà en stock, étapes payées comprises.
+	# Collecteur : hauteur = part du prochain niveau déjà versée, ou en stock s'il se paie d'un coup.
 	var full:bool=state.level>=C.PRICE.size()
-	var share:float=1. if full else clampf((state.collector_step+state.stock/maxf(1.,state.collector_step_price()))/state.collector_steps(),0.,1.)
+	var share:float=1. if full else 1. if state.stock>=state.collector_build_price() else state.collector_share() if state.collector_open() else clampf(state.stock/maxf(1.,state.collector_build_price()),0.,1.)
 	var running:bool=state.level>0
 	pour(matter.column,maxf(.05,share),.35+minf(1.7,income*.13) if running else .08,.65 if running else .15,hue)
 	for i in reservoirs.size():
 		reservoirs[i].visible=state.level>=[6,13,20,28][i]
 		pour(matter["tank%d" % i],.35+.6*share,.5+income*.06,.6,hue)
-	read(1,state.level,share,running and not full and state.stock>=state.collector_step_price())
+	read(1,state.level,share,running and not full and state.collector_ready())
 	# Automates : chaque vitrine reflète sa chaîne.
 	var cells:Array=[]
 	var installed:=0

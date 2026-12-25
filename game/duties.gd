@@ -49,8 +49,8 @@ func known()->Array:
 func possible()->Array:
 	var s=game.state
 	var list:=["gouttes","fragments"]
-	# Le Collecteur garde son clic quand une étape attend d'être construite.
-	if s.level>0 and not (s.known_collector>s.level and s.stock>=s.collector_step_price()) and s.known_click_rank<=s.click_rank: list.append("accord")
+	# Le Collecteur garde son clic quand il y a de quoi verser.
+	if s.level>0 and not (s.known_collector>s.level and s.collector_ready()) and s.known_click_rank<=s.click_rank: list.append("accord")
 	if s.built.has("automates") and game.space.industry_open: list.append("memoire")
 	if s.built.has("archives") and game.space.industry_open and not trio().is_empty(): list.append("tailles")
 	return list
@@ -81,9 +81,12 @@ func finish(won:bool):
 	wait=random.randf_range(WAIT[0],WAIT[1])
 	if won:
 		var gift:=maxf(30.,game.state.rate()*REWARD)
-		game.state.earn(gift)
 		game.feats.count("taches")
-		game.missions.celebrate("Bien joué   ·   +%s" % game.number(gift))
+		# Un collecteur bien réglé avance tout seul : le gain va droit dans sa jauge.
+		if type=="accord" and game.state.collector_gift(gift*2.): game.missions.celebrate("Bien réglé   ·   %d %%" % floori(game.state.collector_share()*100.))
+		else:
+			game.state.earn(gift)
+			game.missions.celebrate("Bien joué   ·   +%s" % game.number(gift))
 		game.space.works.pulse_click()
 	if game.dialog=="duty": game.close_dialog()
 	if is_instance_valid(game.missions): game.missions.refresh()
