@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
 // Matériaux des machines. Les motifs sont calculés dans le repère de la pièce ;
 // les reflets montrent la vraie pièce : plafond lumineux, baie noire, sol clair.
-// 0 uni, 1 brossé, 2 grenaillé, 4 chêne, 5 fonte, 8 sol à anneau de chêne
+// 0 uni, 1 brossé, 2 grenaillé, 4 chêne, 5 fonte, 7 pierre blanche à éclats, 8 sol à anneau de chêne
 uniform int pattern = 0;
 uniform vec3 base : source_color = vec3(.93);
 uniform vec3 base2 : source_color = vec3(.80);
@@ -43,7 +43,7 @@ vec3 room(vec3 p,vec3 r,float blur){
 	float s=.03+blur*.95;
 	// La baie est noire, mais un métal satiné y renvoie toujours un peu de la cabine.
 	vec3 color=vec3(.016,.018,.018)+vec3(.31,.32,.30)*blur*1.6;
-	color=mix(color,low_light*.86,smoothstep(-1.10+s,-1.10-s,y));
+	color=mix(color,vec3(.42,.46,.41),smoothstep(-1.10+s,-1.10-s,y)); // Bas des murs vert-gris.
 	color=mix(color,vec3(.72,.76,.75),smoothstep(1.17-s,1.17+s,y));
 	if(r.y>.05){
 		float h=length(o+r.xz*(1.69-p.y)/r.y);
@@ -109,8 +109,17 @@ void fragment(){
 		color=mix(base,base2,g*.7);
 		shine+=(g-.6)*.30;
 		n=normalize(n+vec3(dFdx(g),dFdy(g),0.)*-.55*fine);
+	}else if(pattern==7){
+		// Pierre blanche : éclats minéraux gris et bruns sous un émail brillant.
+		vec2 q=flat_uv*88.;
+		float fleck=noise(q)*.62+noise(q*2.7+4.)*.38;
+		float fine=1.-smoothstep(.004,.018,footprint);
+		color=mix(color,base2,smoothstep(.68,.80,fleck)*.42*fine);
+		color*=1.+(noise(q*.14)-.5)*.05;
 	}else if(pattern==8){
-		// Sol clair et uni, traversé par un seul anneau de chêne.
+		// Pierre plus soutenue que les machines, traversée par un seul anneau de chêne.
+		float fleck=noise(local.xz*104.)*.58+noise(local.xz*250.+4.)*.42;
+		color=mix(base,base2,smoothstep(.68,.80,fleck)*.30*(1.-smoothstep(.003,.014,footprint)));
 		float r=length(local.xz);
 		float at_board=(turn/6.2831853+.5)*48.;
 		float plank=floor(at_board);

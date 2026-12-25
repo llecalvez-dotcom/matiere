@@ -16,8 +16,10 @@ const INFO = {
 }
 const C = preload("campaign.gd")
 const Astro = preload("astronomy.gd")
+const Plates=preload("plates.gd")
 const Atlas = preload("atlas_data.gd")
-const AtlasArt = preload("atlas_art.gd")
+const Chronicle=preload("chronicle.gd") # Première partie du livre : l'histoire du monde.
+const Folio=preload("folio.gd")
 const SAVE_PATH="user://arche-19.json"
 var dock:Control
 var tally:Control
@@ -26,6 +28,7 @@ var gaze:Control # Regard à la souris et point de visée.
 var missions:Control # Carnet de bord, dans le bandeau du haut.
 var passages:Node3D # Astres qui frôlent l'Arche.
 var threats:Node3D # Rencontres dangereuses.
+var duties:Node3D # Tâches de bord : toujours quelque chose à faire.
 var alert:Control
 var intro_shade:TextureRect
 var purse:Label
@@ -52,11 +55,9 @@ var bang_sheet:Dictionary={}
 var launch_button:Button
 var lot := 1 # Objets par fabrication ; 0 = le plus possible.
 var archive_page := 0
+var reader:Control # Le livre ouvert, vu de près.
 var archive_chapter := 0
-var research_buttons:Array=[]
 var research_sheet:=0
-var research_key:="" # Feuille choisie : la sélection survit à une étude terminée.
-var research_category:="all"
 var state := preload("res://economy.gd").new()
 var space := preload("res://space.gd").new()
 var hud := Control.new()
@@ -97,8 +98,10 @@ var last_rank_time:=-10000
 
 func _ready():
 	Engine.max_fps = 60
+	preload("map_cosmos.gd").begin()
 	get_window().min_size = Vector2i(900,550)
 	state.load_game(save_path)
+	restore_drafts()
 	if state.recovered=="secours": science_queue.append(["Sauvegarde réparée","Ta dernière sauvegarde était illisible. L’Arche a repris la copie de secours, prise au lancement précédent."])
 	elif state.recovered=="perdue": science_queue.append(["Sauvegarde illisible","Impossible de lire ta sauvegarde. Elle est conservée à côté de la nouvelle, avec le suffixe « .abimee »."])
 	elif state.recovered=="récente": science_queue.append(["Sauvegarde plus récente","Ta partie vient d’une version plus récente du jeu. Mets-le à jour : l’original est conservé avec le suffixe « .recente »."])
@@ -197,6 +200,9 @@ func build_hud():
 	passages = preload("passages.gd").new()
 	space.add_child(passages)
 	passages.build(self)
+	duties = preload("duties.gd").new()
+	space.add_child(duties)
+	duties.build(self)
 	alert = preload("alert.gd").new()
 	alert.portraits = portraits
 	put(hud,alert,0,0,1440,880)
@@ -273,13 +279,13 @@ func set_factory_share(value:float):
 func watch_alerts():
 	var goal:=goal_option()
 	var conditions:={
-		"collector":state.comfort.get("collector",false) and state.level<C.MODULE.size() and state.known_collector>state.level and state.stock>=state.collector_build_price(),
+		"collector":state.comfort.get("collector",false) and state.level<C.MODULE.size() and state.known_collector>state.level and state.stock>=state.collector_step_price(),
 		"goal":not goal.is_empty() and state.stock>=state.laboratory_cost(goal[2])}
 	for key in conditions:
 		if not conditions[key]: alerted.erase(key)
 		elif not alerted.has(key):
 			alerted[key]=true
-			if key=="collector": announce("Collecteur à construire","Tu as assez de matière pour le niveau %d. Construis-le sur place." % (state.level+1))
+			if key=="collector": announce("Collecteur à construire","Tu as assez de matière pour %s. Va le construire sur place." % ("le niveau %d" % (state.level+1) if state.collector_steps()==1 or state.stock>=state.collector_build_price() else "l’étape %d du niveau %d" % [state.collector_step+1,state.level+1]))
 			else: announce("Feuille prête à étudier",goal[1]+"\nÉtudie-la au laboratoire.")
 	if state.comfort.get("bang",false):
 		var gain:int=state.gain()
@@ -448,6 +454,7 @@ func save(force_sync:=false):
 		if not ok: save_failed()
 	pending_save=false
 	snapshot_layout()
+	keep_drafts()
 	# Tests and explicitly flushing a close request use synchronous writes.
 	if force_sync or (save_path!=SAVE_PATH and not background_save):
 		if not state.save_game(save_path): save_failed()
@@ -458,6 +465,36 @@ func save(force_sync:=false):
 	if result!=OK:
 		save_thread=null
 		if not state.persist_snapshot(snapshot,save_path): save_failed()
+
+# Les réponses commencées suivent la sauvegarde, tant que l'énigme n'est pas réussie.
+func keep_drafts():
+	var kept:={}
+	for i in drafts:
+		if state.solved.has(i) or drafts[i]==blank_draft(i): continue
+		kept[str(i)]=drafts[i].duplicate()
+	if kept.is_empty(): state.comfort.erase("drafts")
+	else: state.comfort["drafts"]=kept
+
+func restore_drafts():
+	var kept=state.comfort.get("drafts",{})
+	if not kept is Dictionary: return
+	for key in kept:
+		var i:=int(key)
+		if i<0 or i>=Research.NAMES.size() or state.solved.has(i) or not kept[key] is Array: continue
+		var answer:Array=kept[key]
+		if not answer.all(func(v): return v is float or v is int): continue
+		var decimal:bool=i>=Research.FIRST_SET and Research.experiment(i).kind=="reglage"
+		if not decimal: answer=answer.map(func(v): return int(v)) # JSON rend des décimaux.
+		var shape:=blank_draft(i)
+		if shape.is_empty() or shape.size()==answer.size(): drafts[i]=answer
+
+func blank_draft(i:int)->Array:
+	if i>=Research.FIRST_SET: return Experiments.blank(Research.experiment(i))
+	var values:=[]
+	if not Research.ORDER_PUZZLES.has(i):
+		values.resize(Research.FIELDS[i].size())
+		values.fill(0)
+	return values
 
 func poll_save():
 	if save_thread==null or save_thread.is_alive(): return
@@ -588,7 +625,7 @@ func laboratory_options()->Array:
 	var keys:Array=[] # [clé, coût]
 	var industry:bool=s.researched.has("pole:industry")
 	if s.level>=1: keys.append(["pole:industry",100.])
-	if s.known_collector<C.MODULE.size() and s.known_collector==s.level: keys.append(["collector:"+str(s.level),s.collector_total_price()*.15])
+	if s.known_collector<C.MODULE.size() and s.known_collector==s.level: keys.append(["collector:"+str(s.level),s.collector_plan_price()])
 	if industry and s.level>=1: keys.append(["foundry",20.])
 	if industry and s.credited[0]!="0": keys.append(["archives",25.])
 	if industry and s.level>=2 and not C.less(s.credited[0],"10"): keys.append(["automates",150.])
@@ -613,85 +650,73 @@ func studied_all(laws_only:=false)->bool:
 	if laws_only: return true
 	return s.known_collector>=C.MODULE.size() and s.known_foundry>=C.NAMES.size()-1 and s.known_click_rank>=10 and s.researched.has_all(["pole:industry","foundry","archives","automates"]) and range(C.NAMES.size()).all(func(i): return s.missing(i)=="0" or s.factory_ranks[i]>=5 or s.researched.has("auto:%d:4" % i))
 
-func open_lab(category:String="all"):
-	if research_category!=category:
-		research_sheet=0
-		research_key=""
-	research_category=category
-	research_list=null
-	laboratory()
+var desk # Gestes et boutons du bureau (desk.gd), tant que le joueur y est penché.
 
-var research_list:ScrollContainer
+## Se pencher sur le bureau : les feuilles à étudier y sont posées.
 func laboratory():
 	arrange_studies()
-	# Une étude qui se termine redessine le bureau : la liste reste où le joueur l’a laissée.
-	var kept:=research_list.scroll_vertical if dialog=="research" and is_instance_valid(research_list) else -1
-	var card=modal("research","Laboratoire",true,1130.,826.,"lab")
-	var room=preload("study_room.gd").new()
-	put(card,room,30,612,1070,186)
-	room.build(self)
-	var options:Array=[]
-	for item in laboratory_options():
-		var family:="physics" if item[0] in ["inertia","gravity","angular","kepler","fusion","radiation","relativity"] else "machines"
-		if research_category in ["all",family]: options.append(item)
-	segments(card,[["all","Tout"],["machines","Machines"],["physics","Lois"]],research_category,30,96,440,42,open_lab,15)
-	research_buttons.clear()
-	if options.is_empty():
-		var over:=studied_all(research_category=="physics")
-		paragraph(card,"Tu as tout étudié." if over else "Rien à étudier ici pour l’instant.\nDe nouveaux envois amèneront d’autres feuilles.",315,320,500,80,18).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		refresh()
-		return
-	for i in options.size():
-		if options[i][0]==research_key: research_sheet=i
-	research_sheet=clampi(research_sheet,0,options.size()-1)
-	research_key=options[research_sheet][0]
-	var scroll:=ScrollContainer.new()
-	put(card,scroll,30,152,448,444)
-	scroll.mouse_filter=MOUSE_FILTER_STOP
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	var list:=Control.new()
-	list.custom_minimum_size=Vector2(436,options.size()*64)
-	scroll.add_child(list)
-	for i in options.size():
-		var option:Array=options[i]
-		var row:=tile(list,0,i*64,436,60,pick_sheet.bind(i),i==research_sheet,22)
-		if i!=research_sheet: dress(row,CLEAR,TILE_UP,CLEAR,WHITE,22)
-		row.mouse_filter=MOUSE_FILTER_PASS
-		icon(row,sheet_icon(option[0]),18,16,WHITE if i==research_sheet else MUTED,.95)
-		var title:=label(row,option[1],60,8,358,24,15,WHITE,true)
-		title.clip_text=true
-		research_buttons.append([null,option[2],label(row,"",60,32,358,19,13,MUTED)])
-	scroll.set_deferred("scroll_vertical",kept if kept>=0 else maxi(0,(research_sheet-4)*64))
-	research_list=scroll
-	var item:Array=options[research_sheet]
-	var x:=510.
-	var frame:=panel(card,x,96,590,232,Color(0,0,0,.20),CLEAR,26)
-	var drawing=preload("lab_schematic.gd").new()
-	drawing.configure(item[0])
-	put(frame,drawing,0,0,590,232)
-	var heading:=paragraph(card,item[1],x+4,342,582,34,22,WHITE)
-	heading.add_theme_font_override("font",heavy)
-	heading.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	paragraph(card,research_description(item[0]),x+4,378,582,46,15,MUTED)
-	var cost:float=state.laboratory_cost(item[2])
-	label(card,"Coût",x+4,432,120,26,16,MUTED)
-	label(card,number(ceil(cost))+" matière",x+130,432,456,26,17,WHITE,true,2)
-	label(card,"Durée",x+4,460,120,26,16,MUTED)
-	label(card,dock.delay(state.study_time(item[0])/state.speed()),x+130,460,456,26,17,WHITE,true,2)
-	var bar:=gauge(card,x+4,498,582,4.)
-	var remaining_label:=label(card,"",x+4,506,582,22,14,MUTED,false,1)
-	var confirm=action(card,"Étudier",x,536,420,58,study_technology.bind(item[0],item[2]),true,19)
-	var chosen:bool=state.comfort.get("goal","")==item[0]
-	var keep:=action(card,"Suivie" if chosen else "Suivre",x+430,536,160,58,func(): follow("" if chosen else item[0]); laboratory(),false,16)
-	mark(keep,chosen,22)
-	keep.tooltip_text="Garder son coût affiché en haut à gauche"
-	research_buttons.append([confirm,item[2],remaining_label,bar])
+	if dialog!="research" or not is_instance_valid(desk):
+		close_dialog()
+		clear(notice)
+		dock.close()
+		dialog="research"
+		hint.hide()
+		for part in [dock,tally]: part.hide()
+		sync_desk()
+		desk=preload("desk.gd").new()
+		put(overlay,desk,0,0,1440,880)
+		Frame.cover(desk)
+		desk.build(self)
+		space.lean_over(true)
+		if space.papers.fresh: space.papers.scatter()
+	sync_desk()
+	desk.refresh()
 	refresh()
 
+func sheet_option(key:String)->Array:
+	for item in laboratory_options(): if item[0]==key: return item
+	return []
+
+const LAWS_OF_NATURE:=["inertia","gravity","angular","kepler","fusion","radiation","relativity"]
+func sheet_spec(key:String,cost:float,seconds:float)->Dictionary:
+	var parts:=key.split(":")
+	var facts:={}
+	if parts[0]=="forge": facts={"kind":int(parts[1])}
+	elif parts[0]=="auto": facts={"kind":int(parts[1]),"rank":int(parts[2])+1}
+	var due:float=ceil(state.laboratory_cost(cost)) if cost>=0. else 0.
+	return {"key":key,"title":study_title(key),"body":research_description(key),"tag":"LOI DE LA NATURE" if LAWS_OF_NATURE.has(key) else "PLAN","plate":Plates.scene_for(key),"facts":facts,
+		"cost":number(due)+" matière" if cost>=0. else "","time":dock.delay(seconds),"ready":cost>=0. and state.stock>=due,"goal":state.comfort.get("goal","")==key}
+
+## Met les feuilles et les cadres du bureau à jour, que le joueur y soit penché ou non.
+func sync_desk():
+	arrange_studies()
+	var options:Array=[]
+	for item in laboratory_options(): options.append(sheet_spec(item[0],item[2],state.study_time(item[0])/state.speed()))
+	if options.is_empty():
+		var over:=studied_all()
+		options.append({"key":"note","title":"Tu as tout étudié" if over else "Plus rien à étudier pour l’instant","tag":"NOTE","plate":"end_0" if over else "end_0b","cost":"","time":"","ready":false,"goal":false,
+			"body":"Toutes les lois et tous les plans sont connus. L’Atlas les garde pour toi." if over else "De nouveaux envois amèneront d’autres feuilles sur ce bureau."})
+	var places:Array=[]
+	for place in study_places:
+		var key:String=place.get("key","")
+		if key=="":
+			places.append({"key":"","done":false,"progress":0.,"note":"CADRE LIBRE"})
+			continue
+		var progress:=1.
+		var note:="TERMINÉE"
+		var length:=state.study_time(key)
+		for item in state.studies:
+			if item.key!=key or place.done: continue
+			length=item.total
+			progress=clampf(1.-float(item.remaining)/maxf(.001,float(item.total)),0.,.999)
+			note="ENCORE "+dock.delay(float(item.remaining)/state.speed()).to_upper()
+		places.append({"key":key,"done":place.done,"progress":progress,"note":note,"spec":sheet_spec(key,-1.,length)})
+	space.papers.sync(options,places)
+
 func pick_sheet(index:int):
-	research_sheet=index
-	research_key=""
-	laboratory()
+	if not is_instance_valid(desk): return
+	var keys:Array=space.papers.order
+	if index>=0 and index<keys.size(): desk.take(keys[index])
 
 func sheet_icon(key:String)->String:
 	if key.begins_with("collector") or key.begins_with("click"): return "collector"
@@ -699,32 +724,26 @@ func sheet_icon(key:String)->String:
 	if key.begins_with("auto"): return "automates"
 	return {"archives":"atlas","pole:industry":"walk","gravity":"orbit","kepler":"orbit","inertia":"launch","angular":"orbit","fusion":"atom","radiation":"bang","relativity":"eye"}.get(key,"layers")
 
-func refresh_laboratory():
-	for row in research_buttons:
-		var cost:float=state.laboratory_cost(row[1])
-		var enough:bool=state.stock>=cost
-		if row[0]==null:
-			row[2].text="Prête" if enough else "%s matière" % number(ceil(cost))
-			row[2].add_theme_color_override("font_color",SAGE if enough else MUTED)
-		else:
-			var full:bool=state.studies.size()>=state.study_bays()
-			row[0].disabled=full or not enough
-			row[0].text="Chambres occupées" if full else "Étudier"
-			row[3].visible=not enough
-			row[3].set_value(state.stock/maxf(1.,cost))
-			row[2].text="" if enough else "Encore %s matière%s" % [number(ceil(cost-state.stock)),dock.eta(cost)]
-
 func research_description(key:String)->String:
 	match key:
 		"inertia": return "Étudier la conservation du mouvement d’un corps libre dans le vide."
 		"gravity": return "Mesurer l’attraction entre des masses et prévoir les trajectoires liées ou libres."
 		"angular": return "Étudier la rotation et la conservation du moment cinétique."
+		"archives": return "Construire un lutrin pour le livre emporté de l’Ancien Monde. Il contient toute l’histoire du monde, mais son encre a pâli dans la faille."
 		"kepler": return "Calculer la période, le périastre et l’excentricité des orbites."
 		"pole:industry": return "Ouvrir le corridor vers la Fonderie, les Automates et l’Atlas. Il s’ouvre dès la fin de l’étude."
 		"fusion": return "Déterminer les conditions de fusion au cœur des étoiles. Mène au plan des naines rouges."
 		"radiation": return "Étudier le transfert de quantité de mouvement par la lumière."
 		"relativity": return "Étudier la courbure de l’espace-temps près des corps compacts. Mène au plan des trous noirs."
-		_: return "Une fois le plan compris, tu pourras le construire sur place, dans l’Arche."
+		"foundry": return "Installer la Fonderie : elle fabrique des objets à partir de ta matière, puis le canon les envoie dans l’espace."
+		"automates": return "Installer les Automates : ils fabriquent et lancent des objets sans toi."
+	var parts:=key.split(":")
+	match parts[0]:
+		"collector": return C.MODULE[int(parts[1])]+". Une fois monté au Collecteur, il produit davantage de matière chaque seconde."
+		"click": return "Chaque clic sur Matière rapportera davantage. À installer au Collecteur."
+		"forge": return "La Fonderie saura fabriquer cette famille : "+PLURALS[int(parts[1])].to_lower()+"."
+		"auto": return ("Un automate fabriquera et lancera cette famille sans toi." if parts[2]=="0" else "Cet automate travaillera plus vite.")+" Rang %d sur 5." % (int(parts[2])+1)
+	return "Une fois le plan compris, tu pourras le construire sur place, dans l’Arche."
 
 func laboratory_samples():
 	var card=modal("samples","Microscope",true,960.,560.,"eye","Le corps le plus avancé que tu as envoyé")
@@ -888,6 +907,7 @@ func build_station(key:String,id:int,cost:float)->bool:
 	else: announce("Plan à étudier","Son plan t’attend au laboratoire.")
 	return false
 
+var desk_rest:=0
 func refresh():
 	if intro or is_instance_valid(menu): return
 	for part in [dock,tally]: part.visible=dialog==""
@@ -899,7 +919,7 @@ func refresh():
 	var maxed := state.level>=C.PRICE.size()
 	var locked := not state.solved.has(0)
 	if not maxed:
-		collect = "ATOME REQUIS" if locked else "CONSTRUIRE  ·  "+number(ceil(state.collector_build_price())) if state.known_collector>state.level else "PLAN À ÉTUDIER"
+		collect = "ATOME REQUIS" if locked else collector_task().to_upper()+"  ·  "+number(ceil(state.collector_due())) if state.known_collector>state.level else "PLAN À ÉTUDIER"
 	if state.known_click_rank>state.click_rank: collect="AMPLIFIER  ·  "+number(ceil(state.click_upgrade_price(state.click_rank)*.5))
 	var forge_caption := "FABRIQUER"
 	if state.construction>=0:
@@ -908,7 +928,9 @@ func refresh():
 	var running:=0
 	for enabled in state.factory_enabled:
 		if enabled: running+=1
-	var pages:=archive_entries().size()
+	var back:=Chronicle.returned(state).size()
+	var pages:=archive_entries().size()+back
+	dress_book(back)
 	var texts := ["+"+number(state.click_amount())+" / CLIC",collect,"%d ACTIF%s" % [running,"S" if running>1 else ""],
 		"PRÊT" if state.can_reset() else "OPTIONNEL","%d PAGE%s" % [pages,"S" if pages>1 else ""],
 		"COLLECTEUR REQUIS" if state.level==0 else forge_caption]
@@ -916,7 +938,7 @@ func refresh():
 	# Un plan connu mais pas encore bâti annonce son prix (voir use_machine).
 	for plan in [["automates",2,150],["archives",4,25],["foundry",5,20]]:
 		if state.researched.has(plan[0]) and not state.built.has(plan[0]): texts[plan[1]]="CONSTRUIRE  ·  %d" % plan[2]
-	var ready := [true,not maxed and not locked and state.stock>=state.collector_build_price(),state.level>0,state.can_reset(),true,state.level>0,true]
+	var ready := [true,not maxed and not locked and state.stock>=state.collector_step_price(),state.level>0,state.can_reset(),true,state.level>0,true]
 	space.update_research_icons(state.research_rank(true)+state.click_rank,state.research_rank(false)+state.click_rank)
 	space.update_unlocks(state)
 	space.show_studies(state.studies)
@@ -932,8 +954,11 @@ func refresh():
 		var machine = space.machines[i]
 		machine.active = ready[i]
 		if machine.caption.text!=texts[i]: machine.caption.text = texts[i]
-	if dialog=="research":
-		refresh_laboratory()
+	desk_rest-=1
+	if dialog=="research" or desk_rest<=0:
+		desk_rest=5 # Loin du bureau, une fois par seconde suffit.
+		sync_desk()
+		if dialog=="research" and is_instance_valid(desk): desk.refresh()
 	if dialog=="forge": refresh_forge()
 	if dialog=="factory": refresh_factories()
 	var text := ""
@@ -953,6 +978,8 @@ func refresh():
 		elif state.construction>=0 and absf(wrapf(space.yaw-space.ANGLES[5],-180.,180.))<32.:
 			text = "%s   ·   %d %% assemblé" % [C.NAMES[state.construction],floori(100.*clampf(1.-state.remaining/maxf(.001,state.construction_total),0.,1.))]
 			if state.remaining<=0.: text = C.NAMES[state.construction]+"   ·   Clique sur la machine pour lancer"
+		if text=="": text=duties.caption(space.focus)
+		if text=="" and space.focus>=space.BADGE: text=encounter_text(space.focus-space.BADGE)
 		if text=="":
 			match space.focus:
 				0: text = "Matière    ·    Maintiens le clic pour produire" if state.solved.has(0) else "Créer ton premier atome"
@@ -962,13 +989,12 @@ func refresh():
 					elif state.level==C.MODULE.size(): text = "Collecteur    ·    Niveau maximal"
 					elif not state.solved.has(0): text = "Crée ton premier atome"
 					elif state.known_collector<=state.level: text = "Collecteur    ·    "+("Plan à l’étude" if state.studying("collector:"+str(state.level)) else "Étudier son prochain plan")
-					else: text = "Construire    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.collector_build_price()))+" matière"
+					else: text = collector_task()+"    ·    "+state.MODULES[state.level]+"    /    "+number(ceil(state.collector_due()))+" matière"
 				2: text = "Automates    ·    Installer et gérer la production continue" if state.built.has("automates") else "Construire les Automates    ·    150 matière"
 				3: text = "Big Bang    ·    Examiner le prochain cycle"
-				4: text = "Atlas    ·    Relire les découvertes" if state.built.has("archives") else "Construire l’Atlas    ·    25 matière"
+				4: text = "Atlas    ·    Lire le livre de l’Ancien Monde" if state.built.has("archives") else "Construire l’Atlas    ·    25 matière"
 				5: text = "Construire la Fonderie    ·    20 matière" if not state.built.has("foundry") else "Fonderie    ·    Fabriquer et lancer" if state.level>0 else "Fonderie verrouillée    ·    Active le collecteur"
-				6: text = "Bureau    ·    Consulter les plans"
-				60: text = "Feuilles de physique    ·    Étudier les lois"
+				6: text = "Bureau    ·    Se pencher sur les feuilles"
 				61: text = "Microscope    ·    Examiner un échantillon"
 				62: text = "Lampe de bureau    ·    Interrupteur"
 				space.BENCH: text = "S’asseoir face à l’univers"
@@ -987,7 +1013,7 @@ func refresh():
 					elif state.level==C.MODULE.size() and helper>0: text = "Fonderie    ·    Complète les objectifs de lancement"
 		if text=="" and gaze.told>0.: text = "La souris dirige ton regard    ·    Alt affiche le curseur"
 		if text=="" and space.seated: text = "Espace pour te lever    ·    F pour chercher un astre"
-	hint.visible = text!="" and not alert.banner.visible and (space.focus<0 and text==first_step() or in_flight>0. or state.construction>=0 or helper>0 or space.focus>=0 or state.produced==0 or space.seated or gaze.told>0.)
+	hint.visible = text!="" and not alert.banner.visible and (space.focus<0 and text==first_step() or in_flight>0. or state.construction>=0 or helper>0 or space.focus>=0 or state.produced==0 or space.seated or gaze.told>0. or not duties.current.is_empty() and duties.current.age<9.)
 	if caption.text!=text: show_caption(text)
 	hint.position.y=caption_top() # Le bandeau de recherche peut s'ouvrir sous le même texte.
 
@@ -1034,6 +1060,10 @@ func use_machine(id:int):
 	if id<0 or dialog!="" or intro: return
 	if id in [2,4,5] and not state.researched.has("pole:industry"): return
 	looking = false
+	if duties.use(id): return
+	if id>=space.BADGE:
+		show_encounter(id-space.BADGE)
+		return
 	if id==space.LEVER:
 		threats.pull(space.camera.position.x<0.)
 		return
@@ -1051,7 +1081,7 @@ func use_machine(id:int):
 		1:
 			if state.known_click_rank>state.click_rank: install_click_amplifier()
 			elif state.known_collector>state.level: upgrade()
-			else: open_lab("machines")
+			else: laboratory()
 		2:
 			if build_station("automates",2,150.): factory_panel()
 			else: announce("Automates verrouillés","Active le premier collecteur pour installer une machine.")
@@ -1059,8 +1089,7 @@ func use_machine(id:int):
 			if state.big_bang_discovered: big_bang()
 		4:
 			if build_station("archives",4,25.): atlas()
-		6: open_lab("machines")
-		60: open_lab("physics")
+		6: laboratory()
 		61: laboratory_samples()
 		62: space.toggle_lab_lamp()
 		5:
@@ -1071,6 +1100,21 @@ func use_machine(id:int):
 				else: space.face_station(5)
 			elif state.level>0: forge()
 			else: announce("Fonderie verrouillée","Récolte 50 unités sur Matière, puis clique sur le Collecteur pour activer la fonderie.")
+
+## Collection de rencontres, au-dessus de la baie : ce que dit et fait un médaillon.
+func encounter_text(kind:int)->String:
+	var count:int=passages.studied(kind)
+	if count>0: return "%s    ·    Rencontre étudiée%s    ·    Clique pour relire" % [C.NAMES[kind],"" if count==1 else " %d fois" % count]
+	if state.atlas.has(C.NAMES[kind]): return "%s    ·    À étudier quand elle frôlera l’Arche" % C.NAMES[kind] if FEMININE.has(kind) else "%s    ·    À étudier quand il frôlera l’Arche" % C.NAMES[kind]
+	return "Emplacement vide    ·    Une famille que tu n’as pas encore lancée"
+
+const FEMININE:=[2,4,5,6,7,8,9,10,11,12,14,16]
+func show_encounter(kind:int):
+	var count:int=passages.studied(kind)
+	if count==0: return announce("Collection de rencontres","De temps en temps, un de tes astres frôle l’Arche. Clique dessus pour l’étudier : son portrait se pose ici.")
+	var facts:Array=passages.FACTS[kind]+[passages.MORE[kind]]
+	announce(C.NAMES[kind],"\n".join(facts.slice(0,mini(count,facts.size()))),kind)
+	toast_time=12.
 
 ## Ce que coûte la pose du plan étudié, ou 0 s'il n'y en a pas. Sans assez de
 ## matière, la Fonderie s'ouvre quand même : le reste se fabrique et se lance.
@@ -1374,6 +1418,11 @@ func harvest_click():
 	feats.count("main")
 	refresh()
 
+# « Construire », ou l'étape du grand collecteur que la matière en stock permet.
+func collector_task()->String:
+	if state.collector_steps()==1 or state.stock>=state.collector_build_price(): return "Construire"
+	return "Étape %d/%d" % [state.collector_step+1,state.collector_steps()]
+
 func toggle_speed():
 	state.fast = not state.fast
 	refresh()
@@ -1386,7 +1435,16 @@ func upgrade():
 	if not state.solved.has(0):
 		open_puzzle(0)
 		return
+	var before:int=state.level
 	if state.upgrade():
+		if state.level==before:
+			# Une étape : la colonne reçoit l'apport, sans page ni cérémonie.
+			space.works.surge=1.
+			play(roundi(520.+240.*state.collector_step/state.collector_steps()))
+			announce("Étape %d sur %d" % [state.collector_step,state.collector_steps()],"Production +%s %%, dès maintenant." % ("%.1f" % (state.step_gain()*100.)).replace(".",",").trim_suffix(",0"))
+			refresh()
+			save()
+			return
 		state.built["collector"]=true
 		space.animate_station(1)
 		play(660)
@@ -1395,7 +1453,7 @@ func upgrade():
 		refresh()
 		save()
 	else:
-		announce(state.MODULES[state.level],"Il te manque "+number(ceil(state.collector_build_price()-state.stock))+" unités de matière.")
+		announce(state.MODULES[state.level],"Il te manque "+number(ceil(state.collector_step_price()-state.stock))+" unités de matière.")
 
 func build_or_launch(i):
 	if i==state.foundry_rank+1 and forge_plan_cost()>0.:
@@ -1437,6 +1495,8 @@ func build_or_launch(i):
 
 func close_dialog():
 	if dialog=="win": state.comfort.erase("finale_running")
+	if is_instance_valid(desk): space.lean_over(false)
+	desk=null
 	if is_instance_valid(ledger):
 		ledger.hide()
 		ledger=null
@@ -1469,7 +1529,7 @@ func modal(key,title,closable:=true,width:=870.,height:=650.,_glyph:="",subtitle
 	if subtitle!="": label(card,subtitle,36,54,width-180,24,15,MUTED)
 	if state.challenge.is_empty() and closable: icon_action(card,"close",width-72,24,46,close_dialog,"Fermer   ·   Échap")
 	purse=null
-	if key in ["forge","factory","research"]:
+	if key in ["forge","factory"]:
 		purse=label(card,"",width-420,24,262,46,20,WHITE,true,2)
 		label(card,"matière",width-150,25,66,46,15,MUTED)
 	hint.hide()
@@ -1514,22 +1574,23 @@ func offer_puzzle(i:int):
 func open_experiment(i:int):
 	puzzle=i
 	var item:=Research.experiment(i)
-	var card=modal("lab",item.title,true,1020.,780.,"atom",reward_text(i))
+	var bench=preload("experiment_view.gd").new()
+	var tall:float=bench.DEEP if item.kind=="choix" else bench.H
+	var card=modal("lab",item.title,true,1020.,290.+tall,"atom",reward_text(i))
 	paragraph(card,item.task,40,102,940,58,19,WHITE)
 	if not drafts.has(i): drafts[i]=Experiments.blank(item)
-	var bench=preload("experiment_view.gd").new()
 	bench.configure(item,drafts[i],self)
-	put(card,bench,40,168,940,490)
+	put(card,bench,40,168,940,tall)
 	bench.mouse_filter=MOUSE_FILTER_STOP
-	status=label(card,"",40,662,940,30,17,SAGE,false,1)
+	status=label(card,"",40,172.+tall,940,30,17,SAGE,false,1)
 	bench.changed.connect(func():
 		status.text=""
 		play(520)
 	)
-	action(card,"Plus tard",40,704,140,52,close_dialog)
-	action(card,"Indice",192,704,130,52,show_hint)
-	action(card,"Effacer",334,704,130,52,bench.clear_answer)
-	action(card,"Valider",760,704,220,52,validate_puzzle,true)
+	action(card,"Plus tard",40,214.+tall,140,52,close_dialog)
+	action(card,"Indice",192,214.+tall,130,52,show_hint)
+	action(card,"Effacer",334,214.+tall,130,52,bench.clear_answer)
+	action(card,"Valider",760,214.+tall,220,52,validate_puzzle,true)
 
 func open_puzzle(i):
 	if i>=Research.FIRST_SET:
@@ -1539,12 +1600,7 @@ func open_puzzle(i):
 	var first:bool=i==0 and not state.solved.has(0)
 	var card = modal("lab","Créer le premier atome" if first else Research.NAMES[i],not first,870.,650.,"atom","L’hydrogène, point de départ de toute la matière" if first else "Expérience   ·   "+reward_text(i))
 	paragraph(card,Research.TASKS[i],39,109,792,108,20,WHITE)
-	if not drafts.has(i):
-		var values := []
-		if not Research.ORDER_PUZZLES.has(i):
-			values.resize(Research.FIELDS[i].size())
-			values.fill(0)
-		drafts[i] = values
+	if not drafts.has(i): drafts[i]=blank_draft(i)
 	var data: Array = drafts[i]
 	var width: float = 792.0/Research.FIELDS[i].size()
 	for j in Research.FIELDS[i].size():
@@ -1652,64 +1708,146 @@ func archive_entries()->Array:
 		if not names.has(Research.NAMES[int(i)]): names.append(Research.NAMES[int(i)])
 	return names
 
-# Pages découvertes d'un chapitre.
+# Pages d'un chapitre. La Chronique montre aussi ses pages pâlies.
 func chapter_entries(chapter:int)->Array:
+	if chapter==0: return ["chronique:titre"]+Chronicle.PAGES.map(func(page): return "chronique:"+page.id)
 	return archive_entries().filter(func(key): return Atlas.chapter(key)==chapter)
 
-func atlas():
-	close_dialog()
-	clear(notice)
-	dialog="atlas"
-	hint.hide()
-	for part in [dock,tally]: part.hide()
-	Frame.cover(panel(overlay,0,0,1440,880,Color("04080ab8"),CLEAR,0)).mouse_filter=MOUSE_FILTER_STOP
+func atlas(direction:=0):
+	var reading:bool=dialog=="atlas" and is_instance_valid(reader)
+	if not reading:
+		close_dialog()
+		clear(notice)
+		dialog="atlas"
+		hint.hide()
+		for part in [dock,tally]: part.hide()
+		space.hide()
+		reader=preload("reader.gd").new()
+		put(overlay,reader,0,0,1440,880)
+		reader.build(self)
+		reader.mouse_filter=MOUSE_FILTER_STOP
+		direction=0
+		open_returned()
 	var chapters:=range(Atlas.CHAPTERS.size()).filter(func(i): return not chapter_entries(i).is_empty())
-	if not chapters.is_empty() and not chapters.has(archive_chapter): archive_chapter=chapters[0]
+	if not chapters.has(archive_chapter): archive_chapter=0
 	var entries:=chapter_entries(archive_chapter)
-	var last_spread:=maxi(0,2*floori((entries.size()-1)/2.))
-	archive_page=clampi(archive_page,0,last_spread)
-	var book:=screen(overlay,132,44,1176,792,36,.68)
-	label(book,"Atlas",36,16,140,44,26,WHITE,true)
-	if chapters.size()>1: segments(book,chapters.map(func(i): return [i,Atlas.CHAPTERS[i]]),archive_chapter,588.-chapters.size()*74.,18,chapters.size()*148.,42,open_chapter,15)
-	icon_action(book,"close",1106,16,46,close_dialog,"Fermer   ·   Échap")
-	var left:=panel(book,24,74,559,644,TILE,CLEAR,28)
-	var right:=panel(book,593,74,559,644,TILE,CLEAR,28)
-	for j in 2:
-		var page:Panel=left if j==0 else right
-		var index:=archive_page+j
-		if index<entries.size(): create_archive_page(page,entries[index],index+1,entries.size())
-		else:
-			label(page,"À découvrir",30,250,499,52,26,WHITE,true,1)
-			paragraph(page,"Les prochaines découvertes apparaîtront ici au fil de ta reconstruction.",70,320,419,100,18,MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		page.modulate.a=.72
-		page.pivot_offset=Vector2(page.size.x if j==0 else 0.,page.size.y*.5)
-		page.scale.x=.94
-		var turn:=create_tween().set_parallel(true)
-		turn.tween_property(page,"modulate:a",1.,.23)
-		turn.tween_property(page,"scale:x",1.,.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	icon_action(book,"left",466,730,44,flip_archive.bind(-1),"Pages précédentes").disabled=next_spread(-1).is_empty()
-	var here:=str(archive_page+1)+(" – %d" % (archive_page+2) if archive_page+1<entries.size() else "")
-	label(book,"%s  sur  %d" % [here,entries.size()],514,730,148,44,15,MUTED,false,1)
-	icon_action(book,"right",666,730,44,flip_archive.bind(1),"Pages suivantes").disabled=next_spread(1).is_empty()
+	archive_page=clampi(archive_page,0,maxi(0,2*floori((entries.size()-1)/2.)))
+	var spread:=book_spread()
+	# D'un chapitre à l'autre, plusieurs feuilles tournent ensemble.
+	var jump:=absf(spread[0].folio-reader.get_meta("folio",spread[0].folio))*.5
+	reader.set_meta("folio",spread[0].folio)
+	reader.open_at(spread,direction,1 if jump<2. else clampi(1+roundi(jump/6.),2,5))
+	reader.set_tabs(chapters,archive_chapter)
+	# Les doubles pages voisines s'impriment pendant la lecture.
+	reader.ahead=[]
+	for step in [1,-1,2]:
+		var after:=next_spread(signi(step))
+		if absi(step)==2 and not after.is_empty(): after=next_spread(1,after[0],after[1])
+		if not after.is_empty(): reader.ahead+=book_spread(after[0],after[1])
+	reader.arrows[0].disabled=next_spread(-1).is_empty()
+	reader.arrows[2].disabled=reader.arrows[0].disabled
+	reader.arrows[1].disabled=next_spread(1).is_empty()
+	reader.arrows[3].disabled=reader.arrows[1].disabled
+	reader.count.text=" – ".join([Folio.roman(spread[0].folio),Folio.roman(spread[1].folio)].filter(func(mark): return mark!=""))
 	refresh()
 
-func create_archive_page(page:Control,key:String,_index:int,_total_pages:int):
+# Le livre s'ouvre de lui-même à la page dont l'encre vient de revenir.
+func open_returned():
+	var back:=Chronicle.returned(state)
+	var known:Array=state.comfort.get("chronicle",[])
+	var fresh:=back.filter(func(i): return not known.has(Chronicle.PAGES[i].id))
+	state.comfort["chronicle"]=back.map(func(i): return Chronicle.PAGES[i].id)
+	if known.is_empty(): # Première lecture : la page de titre et l'avant-propos.
+		archive_chapter=0
+		archive_page=0
+	elif not fresh.is_empty():
+		archive_chapter=0
+		archive_page=2*floori((fresh[0]+1)/2.)
+
+func returned_pages()->int:
+	var known:Array=state.comfort.get("chronicle",[])
+	if known.is_empty(): return 0
+	return Chronicle.returned(state).filter(func(i): return not known.has(Chronicle.PAGES[i].id)).size()
+
+# Le livre posé dans l'Arche montre la double page en cours, imprimée en petit. Quand
+# une page retrouve son encre, il s'y ouvre tout seul.
+var dressed:=""
+func dress_book(back:int):
+	if dialog!="" or in_flight>0. or not state.built.has("archives") or DisplayServer.get_name()=="headless": return
+	var mark:="%d|%d|%d" % [archive_chapter,archive_page,back]
+	if mark==dressed: return
+	var moving:=dressed!=""
+	if returned_pages()>0:
+		var known:Array=state.comfort.chronicle
+		var fresh:=Chronicle.returned(state).filter(func(i): return not known.has(Chronicle.PAGES[i].id))
+		archive_chapter=0
+		archive_page=2*floori((fresh[0]+1)/2.)
+		mark="%d|%d|%d" % [archive_chapter,archive_page,back]
+	dressed=mark
+	var press:=preload("printer.gd").new()
+	add_child(press)
+	var looks:=book_spread().map(func(spec): return press.print_page(spec,.6))
+	while not press.ready_to_read(): await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if mark==dressed and is_inside_tree():
+		var prints:=[]
+		for look in looks:
+			var image:Image=look.ink.get_image()
+			if image==null: break
+			image.generate_mipmaps()
+			prints.append(look.merged({"ink":ImageTexture.create_from_image(image)},true))
+		if prints.size()==2: space.works.show_pages(prints,moving)
+	press.queue_free()
+
+func book_spread(chapter:=archive_chapter,page:=archive_page)->Array:
+	var entries:=chapter_entries(chapter)
+	var before:=0
+	for i in chapter: before+=2*ceili(chapter_entries(i).size()/2.)
+	var spread:=[]
+	for side in 2:
+		var at:=page+side
+		spread.append(page_spec(entries[at] if at<entries.size() else "",side,before+at+1,chapter))
+	return spread
+
+# Ce que l'imprimeur doit savoir d'une page.
+func page_spec(key:String,side:int,folio:int,chapter:=archive_chapter)->Dictionary:
+	var spec:={"key":"%s@%d" % [key,folio],"side":side,"folio":folio,"chapter":"Chronique du monde" if chapter==0 else Atlas.CHAPTERS[chapter]}
+	if key=="":
+		# Un chapitre impair finit sur une page à lui, jamais sur du vide.
+		var bodies:=0.
+		for amount in state.credited: bodies+=amount.to_float()
+		var closing:=Atlas.closing(chapter,chapter>0 or state.finished(),[number(bodies),number(state.credited[16].to_float()),str(state.solved.size()),str(state.known_collector)])
+		spec.merge(closing)
+		spec.key="fin %d %s" % [chapter,str(hash(closing.body))]
+		return spec
+	if key.begins_with("chronique:"):
+		var id:=key.get_slice(":",1)
+		var back:=Chronicle.returned(state).size()
+		if id=="titre":
+			spec.merge({"mode":"title","folio":0,"chapter":"","key":"titre %d" % back,"source":"%d pages sur %d ont retrouvé leur encre" % [back,Chronicle.PAGES.size()]},true)
+			return spec
+		var text:Dictionary=Chronicle.PAGES[Chronicle.index(id)]
+		if not Chronicle.open(text,state):
+			spec.merge({"mode":"faded","key":spec.key+" pâle","title":text.title,"date":text.date,"promise":Chronicle.promise(text)})
+			return spec
+		for part in ["title","date","body","caption","source","plate"]: if text.has(part): spec[part]=text[part]
+		if text.has("photo"): spec.merge({"picture":Atlas.PHOTOS[text.photo][0],"photo":true})
+		elif text.has("art"): spec.picture=Atlas.portrait("chronique_%d" % text.art)
+		if id=="nouveau":
+			var bodies:=0.
+			for amount in state.credited: bodies+=amount.to_float()
+			spec.facts={"left":[[number(bodies),"astres"],[number(state.credited[16].to_float()),"galaxies"],[str(state.bangs),"Big Bang"]],
+				"right":[[str(state.solved.size()),"expériences"],[str(state.known_collector),"collecteurs"],[str(archive_entries().size()),"savoirs"]]}
+		return spec
 	var entry:=Atlas.entry(key)
-	var frame:=panel(page,14,14,531,275,Color("070908"),CLEAR,20)
-	frame.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
-	var illustration:=AtlasArt.new()
-	illustration.configure(entry,space.rocks)
-	put(frame,illustration,0,0,531,275)
-	label(page,entry.caption,28,294,503,24,13,MUTED,false,1)
-	label(page,entry.title,30,330,500,46,26 if entry.title.length()<26 else 21,WHITE,true)
-	paragraph(page,entry.body,30,384,499,212,17,Color("d8dfd9"))
-	label(page,entry.source,30,608,499,22,12,FADED)
+	for part in ["title","body","caption","source","plate","picture","photo"]: if entry.has(part): spec[part]=entry[part]
+	return spec
 
 # Chapitre et page de la double page voisine, vide au bout du livre.
-func next_spread(step:int)->Array:
-	var page:=archive_page+step*2
-	if page>=0 and page<chapter_entries(archive_chapter).size(): return [archive_chapter,page]
-	var chapter:=archive_chapter+step
+func next_spread(step:int,from:=archive_chapter,at:=archive_page)->Array:
+	var page:=at+step*2
+	if page>=0 and page<chapter_entries(from).size(): return [from,page]
+	var chapter:=from+step
 	while chapter>=0 and chapter<Atlas.CHAPTERS.size():
 		var count:=chapter_entries(chapter).size()
 		if count>0: return [chapter,0 if step>0 else 2*floori((count-1)/2.)]
@@ -1721,16 +1859,19 @@ func flip_archive(step:int):
 	if spread.is_empty(): return
 	archive_chapter=spread[0]
 	archive_page=spread[1]
-	atlas()
+	atlas(step)
 
 func open_chapter(chapter:int):
+	if chapter==archive_chapter and archive_page==0: return
+	var way:=1 if chapter>archive_chapter else -1
 	archive_chapter=chapter
 	archive_page=0
-	atlas()
+	atlas(way)
 
 func read_entry(key):
 	var index:=chapter_entries(Atlas.chapter(key)).find(key)
 	if index<0: return
+	atlas()
 	archive_chapter=Atlas.chapter(key)
 	archive_page=2*floori(index/2.)
 	atlas()
@@ -1871,6 +2012,7 @@ func reset_universe():
 	watching_salvo=false
 	in_flight=0.
 	passages.finish()
+	duties.finish(false)
 	threats.renew()
 	space.rebirth()
 	science_queue.clear()
@@ -1915,8 +2057,9 @@ func settings():
 		["Affichage",[[true,"Plein écran"],[false,"Fenêtre"]],get_window().mode==Window.MODE_FULLSCREEN,func(value): if value!=(get_window().mode==Window.MODE_FULLSCREEN): toggle_screen(); settings()],
 		["Graphismes",[[0,"Légers"],[1,"Fluides"],[2,"Détaillés"]],graphics_level(),choose_graphics],
 		["Éclairs",[[false,"Normaux"],[true,"Adoucis"]],state.comfort.has("soft_flashes"),func(value): choose("soft_flashes",value); apply_comfort(); settings()],
-		["Buses",[[0,"Toujours"],[1,"Parfois"],[2,"Jamais"]],int(state.comfort.get("nozzles",0)),func(value): state.comfort["nozzles"]=value; apply_comfort(); save(); settings()],
-		["Vitesse de test",[[false,"Normale"],[true,"× 30"]],state.fast,func(value): if value!=state.fast: settings_speed()]]
+		["Buses",[[0,"Toujours"],[1,"Parfois"],[2,"Jamais"]],int(state.comfort.get("nozzles",0)),func(value): state.comfort["nozzles"]=value; apply_comfort(); save(); settings()]]
+	# Pour les essais seulement : absent de l'application exportée.
+	if OS.is_debug_build(): rows.append(["Vitesse de test",[[false,"Normale"],[true,"× 30"]],state.fast,func(value): if value!=state.fast: settings_speed()])
 	for i in rows.size():
 		var y:=96.+i*50.
 		label(card,rows[i][0],38,y,180,42,16,WHITE)
@@ -2243,15 +2386,16 @@ func _input(event):
 			threats.ignite()
 			get_viewport().set_input_as_handled()
 			return
-	# Pendant une alerte, un clic sur une roche tire aussitôt.
-	if dialog=="" and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and threats.catch(event.position):
+	# Un clic sur une roche tire aussitôt, même si une machine est devant.
+	if dialog=="" and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and (threats.catch(event.position) or duties.catch(event.position)):
 		get_viewport().set_input_as_handled()
 		return
 	if key and event.keycode==KEY_ESCAPE and state.challenge.is_empty():
 		if dialog=="lab" and not state.solved.has(0):
 			get_viewport().set_input_as_handled()
 			return
-		if dialog!="": close_dialog()
+		if dialog=="research" and is_instance_valid(desk) and desk.put_back(): pass # On repose d'abord la feuille.
+		elif dialog!="": close_dialog()
 		elif dock.opened>=0: dock.close()
 		elif signs.family>=0: stop_finding()
 		else: settings()
@@ -2366,7 +2510,7 @@ func browse(code:int)->bool:
 	if x==0 and y==0: return false
 	match dialog:
 		"atlas": if x!=0: flip_archive(x)
-		"research": if y!=0: pick_sheet(maxi(0,research_sheet+y))
+		"research": pick_sheet(posmod(research_sheet+x+y,maxi(1,space.papers.order.size())))
 		"forge","factory":
 			var kind:=forge_choice+x+6*y
 			if kind>=0 and kind<C.NAMES.size(): choose_family(kind)
@@ -2463,6 +2607,7 @@ func _process(dt):
 	missions.step(dt)
 	if not threats.busy(): passages.step(dt)
 	threats.step(dt)
+	duties.step(dt)
 	alert.step(dt)
 	supernova_wait=maxf(0.,supernova_wait-dt)
 	sky_news_wait=maxf(0.,sky_news_wait-dt)

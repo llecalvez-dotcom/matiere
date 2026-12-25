@@ -8,6 +8,7 @@ const Lab=preload("experiments.gd")
 const UI=preload("interface.gd")
 const W:=940.
 const H:=490.
+const DEEP:=552. # Paillasse à deux questions.
 const SAGE:=UI.SAGE
 const GOLD:=UI.GOLD
 const SAND:=UI.SAND
@@ -17,6 +18,8 @@ const TINTS:=[Color("a58d76"),Color("b9c4c9"),Color("9fd8ee"),Color("f0c35e"),Co
 
 var item:Dictionary
 var answer:Array
+var pick:int:           # Première réponse d’un choix, -1 si elle manque.
+	get: return int(answer[0]) if item.kind=="choix" and answer.size()>0 else -1
 var font:Font
 var bold:Font
 var portraits:Node
@@ -38,7 +41,7 @@ func configure(definition:Dictionary,draft:Array,interface:Control):
 	bold=interface.heavy
 	portraits=interface.portraits
 	deck=range(item.get("items",[]).size())
-	custom_minimum_size=Vector2(W,H)
+	custom_minimum_size=Vector2(W,DEEP if item.kind=="choix" else H)
 	arrange()
 
 func _ready():
@@ -121,7 +124,10 @@ func arrange():
 		"choix":
 			var count:int=item.options.size()
 			var width:=(W-14.*(count-1))/count
-			for i in count: spots.append([Rect2(i*(width+14.),H-76.,width,70.),"choix",i])
+			for i in count: spots.append([Rect2(i*(width+14.),406.,width,56.),"choix",i])
+			count=item.proofs.size()
+			width=(W-14.*(count-1))/count
+			for i in count: spots.append([Rect2(i*(width+14.),500.,width,50.),"preuve",i])
 		"ordre":
 			var count:int=item.items.size()
 			var width:=(W-34.*(count-1))/count
@@ -228,7 +234,10 @@ func grab(spot:int):
 	var index:int=spots[spot][2]
 	match action:
 		"choix":
-			answer.assign([index])
+			answer[0]=index
+			touch()
+		"preuve":
+			answer[1]=index
 			touch()
 		"placer":
 			if not answer.has(index) and answer.size()<item.items.size():
@@ -329,17 +338,20 @@ func card(rect:Rect2,chosen:bool,hot:bool):
 	slab(rect,UI.CHOSEN if chosen else (UI.TILE_UP if hot else UI.TILE),SAGE if chosen else Color(1,1,1,.16 if hot else .07),14,2 if chosen else 1)
 
 func draw_choices():
+	text(Rect2(0,468.,W,26.),item.ask,17,MUTED,true)
 	for spot in spots:
 		var i:int=spot[2]
-		card(spot[0],answer==[i],lit("choix",i))
-		text(spot[0].grow(-8.),item.options[i],18,WHITE,true)
+		var second:bool=spot[1]=="preuve"
+		card(spot[0],int(answer[1])==i if second else pick==i,lit(spot[1],i))
+		text(spot[0].grow(-6.),item.proofs[i] if second else item.options[i],16 if second else 18,WHITE,true)
 	if item.has("portraits"):
 		slab(Rect2(0,0,W,H-96.),Color("101614"),Color(1,1,1,.05),16)
 		for spot in spots:
+			if spot[1]!="choix": continue
 			var i:int=spot[2]
 			var at:=Vector2(spot[0].get_center().x,(H-96.)*.5)
 			family(at,86.,item.portraits[i])
-			if answer==[i]: ring(at,96.,SAGE,3.)
+			if pick==i: ring(at,96.,SAGE,3.)
 
 func order_card(rect:Rect2,index:int,color:Color):
 	if not item.has("big"):
@@ -661,7 +673,7 @@ func figure_densite(frame:Rect2):
 func figure_detecteurs(frame:Rect2):
 	for i in 3:
 		var pane:=Rect2(frame.position.x+18.+i*306.,frame.position.y+20.,290.,frame.size.y-40.)
-		slab(pane,Color("18201d") if answer==[i] else Color("131917"),Color(SAGE if answer==[i] else SAND,.5),12)
+		slab(pane,Color("18201d") if pick==i else Color("131917"),Color(SAGE if pick==i else SAND,.5),12)
 		text(Rect2(pane.position+Vector2(0,10),Vector2(pane.size.x,26)),item.options[i],16,WHITE,true)
 		var base:=pane.end.y-56.
 		var path:=PackedVector2Array()
@@ -694,7 +706,7 @@ func figure_ellipse(frame:Rect2):
 	var marks:=[0.,PI*.5,PI,PI*1.5]
 	for i in 4:
 		var at:Vector2=place.call(marks[i])
-		var chosen:=answer==[i]
+		var chosen:=pick==i
 		disc(at,17.,SAGE if chosen else Color("2c3834"))
 		ring(at,17.,SAGE if chosen else SAND,2.)
 		text(Rect2(at-Vector2(17,17),Vector2(34,34)),str(i+1),17,UI.INK if chosen else WHITE,true)
@@ -727,7 +739,7 @@ func figure_vitesse(frame:Rect2):
 	ring(center,4.*unit,Color(SAND,.35),1.4)
 	glow(center,1.2*unit,Color("7fb0c9"))
 	sphere(center,1.2*unit,Color("6f9fb8"))
-	var speed:=float(answer[0]+1) if answer.size()==1 else 0.
+	var speed:=float(answer[0]+1) if pick>=0 else 0.
 	var start:=Vector2(0,-4.)
 	if speed>0.:
 		var path:=PackedVector2Array()
@@ -790,7 +802,7 @@ func figure_resonance(frame:Rect2):
 	text(Rect2(frame.end.x-380,frame.position.y+230,350,40),"Position au jour %d" % int(day),16,WHITE if ok else MUTED)
 
 func figure_transit(frame:Rect2):
-	var radius:=float(answer[0]+1) if answer.size()==1 else 0.
+	var radius:=float(answer[0]+1) if pick>=0 else 0.
 	var center:=Vector2(frame.position.x+210.,frame.get_center().y)
 	var unit:=frame.size.y*.038
 	glow(center,10.*unit,Color("ffc86e"),.12)
@@ -829,7 +841,7 @@ func figure_fusion(frame:Rect2):
 	arrow(Vector2(middle.x-70,middle.y),Vector2(middle.x+70,middle.y),SAND,4.)
 	glow(middle,14.+3.*sin(clock*3.),Color("ffd98a"),.2)
 	var at:=Vector2(frame.end.x-200,middle.y)
-	if answer.size()==1:
+	if pick>=0:
 		var count:int=[1,4,12][answer[0]]
 		nucleus(at,count,20.)
 		text(Rect2(at.x-140,frame.end.y-52,280,30),"1 noyau, %d nucléon%s" % [count,"s" if count>1 else ""],17,SAGE)
@@ -854,10 +866,10 @@ func figure_spectres(frame:Rect2):
 	band(Rect2(frame.position.x+24,frame.position.y+46,W-48,78),item.observed,item.span)
 	for i in 3:
 		var y:=frame.position.y+158.+i*74.
-		var chosen:=answer==[i]
+		var chosen:=pick==i
 		band(Rect2(frame.position.x+24,y,W-48,50),item.library[i],item.span,0.,false,null if chosen else Color(.62,.70,.72),4.)
 		text(Rect2(frame.position.x+36,y,140,50),item.options[i],15,WHITE if chosen else MUTED,chosen,HORIZONTAL_ALIGNMENT_LEFT)
-	if answer.size()==1:
+	if pick>=0:
 		for value in item.library[answer[0]]:
 			var x:float=frame.position.x+24.+(value-item.span[0])/float(item.span[1]-item.span[0])*(W-48.)
 			dashed(Vector2(x,frame.position.y+126.),Vector2(x,frame.position.y+158.+answer[0]*74.),SAGE if item.observed.has(value) else GOLD)
@@ -866,9 +878,9 @@ func figure_trois_spectres(frame:Rect2):
 	var lines:=[1.4,3.1,3.9,6.2,8.3]
 	for i in 3:
 		var y:=frame.position.y+30.+i*118.
-		text(Rect2(frame.position.x+24,y,60,86),["A","B","C"][i],26,SAGE if answer==[i] else MUTED,true)
+		text(Rect2(frame.position.x+24,y,60,86),["A","B","C"][i],26,SAGE if pick==i else MUTED,true)
 		band(Rect2(frame.position.x+96,y,W-124,86),[] if i==0 else lines,[0,10],0. if i==2 else .85,i==1)
-		if answer==[i]: draw_rect(Rect2(frame.position.x+92,y-4.,W-116.,94.),SAGE,false,2.)
+		if pick==i: draw_rect(Rect2(frame.position.x+92,y-4.,W-116.,94.),SAGE,false,2.)
 
 func figure_melange(frame:Rect2):
 	var lines:=[]
@@ -914,7 +926,7 @@ func figure_raies(frame:Rect2):
 
 func figure_equilibre(frame:Rect2):
 	var center:=frame.get_center()
-	var push:float=[6.,9.,12.,15.][answer[0]] if answer.size()==1 else 0.
+	var push:float=[6.,9.,12.,15.][answer[0]] if pick>=0 else 0.
 	var goal:=1. if push==0. else pow(push/12.,.9)
 	swell=lerpf(swell,goal,.04)
 	var breathe:=1.+(.012*sin(clock*2.) if push==12. else 0.)
@@ -973,7 +985,7 @@ func figure_pulsar(frame:Rect2):
 	var plot:=Rect2(frame.position.x+40.,frame.position.y+230.,W-80.,96.)
 	timeline(plot,item.pulses,24.,SAGE)
 	for time in [0,2,6,10,14]: text(Rect2(plot.position.x+plot.size.x*time/24.-30.,plot.end.y+8.,60,24),"%d s" % time,14,MUTED)
-	if answer.size()==1:
+	if pick>=0:
 		var x:float=plot.position.x+plot.size.x*item.times[answer[0]]/24.
 		dashed(Vector2(x,plot.position.y),Vector2(x,plot.end.y),GOLD)
 		text(Rect2(x-40.,plot.end.y+8.,80,24),"%d s ?" % item.times[answer[0]],15,GOLD,true)
@@ -1075,7 +1087,7 @@ func figure_attraction(frame:Rect2):
 		drawing("spirale" if i==0 else "elliptique",Rect2(at-Vector2.ONE*(60.+item.masses[i]*7.),Vector2.ONE*(120.+item.masses[i]*14.)))
 		text(Rect2(at.x-100,frame.end.y-52,200,30),"masse %d" % item.masses[i],18,WHITE,true)
 		var way:=1. if i==0 else -1.
-		var force:=float([1,2,3,6][answer[0]]) if answer.size()==1 else 0.
+		var force:=float([1,2,3,6][answer[0]]) if pick>=0 else 0.
 		if force>0.: arrow(at+Vector2(way*(130. if i==0 else 150.),0),at+Vector2(way*((138. if i==0 else 158.)+force*14.),0),SAGE,4.)
 	dashed(Vector2(frame.position.x+230,frame.position.y+36),Vector2(frame.end.x-230,frame.position.y+36),Color(SAND,.8))
 	text(Rect2(frame.position.x,frame.position.y+42,W,26),"distance 3",16,MUTED)

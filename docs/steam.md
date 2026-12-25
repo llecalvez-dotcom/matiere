@@ -7,6 +7,8 @@
 - Réglages : volume, plein écran, trois niveaux de graphismes, éclairs adoucis. Le jeu s'allège seul si l'image est saccadée.
 - Écrans 16:9, 16:10 et 21:9 : la scène occupe toute la largeur.
 - Avertissement sur les éclairs dès le menu.
+- « Vitesse de test ×30 » absente des applications exportées : réglage réservé au lancement depuis les sources.
+- Astronaute du menu modelé par le code (`game/drifter.gd`) : aucune image d'origine inconnue dans l'application.
 - Textes scientifiques relus : [sources.md](sources.md).
 - Textes de la page, captures et visuels : [steam-page.md](steam-page.md).
 - Copie de secours de la sauvegarde, reprise automatiquement si le fichier est illisible.
@@ -16,10 +18,8 @@
 1. **Compte Steamworks** : inscription, identité, informations fiscales et bancaires, frais de publication.
 2. **Signature Apple** : compte Apple Developer, certificat « Developer ID Application », puis notarisation. Sans elle, macOS avertit le joueur au lancement.
 3. **Signature Windows** : facultative sur Steam, utile hors Steam.
-4. **Astronaute du menu** : confirmer l'origine de `game/astronaut.png` ou le remplacer (voir `credits.md`).
-5. **Page du magasin** : relire [les textes proposés](steam-page.md), choisir cinq captures ou plus, monter une bande-annonce, remplir le questionnaire de contenu.
-6. **Déclaration IA** : le [questionnaire de contenu](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) demande de déclarer les contenus créés avec une IA.
-7. **« Vitesse de test ×30 »** : ce réglage est visible par les joueurs. Le retirer de la version vendue.
+4. **Page du magasin** : relire [les textes proposés](steam-page.md), choisir cinq captures ou plus, monter une bande-annonce, remplir le questionnaire de contenu.
+5. **Déclaration IA** : le [questionnaire de contenu](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) demande de déclarer les contenus créés avec une IA.
 
 ## Calendrier
 

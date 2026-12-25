@@ -1,4 +1,4 @@
-# Direction du jeu — décisions de référence (0.25)
+# Direction du jeu — décisions de référence (0.29)
 
 ## Vision et expérience
 
@@ -25,17 +25,23 @@ L'Arche comprend deux pôles reliés par un corridor et un buzzer. La recherche 
 
 La direction artistique est blanche, sobre, avec des coques arrondies, matériaux techniques, éclairages intégrés, vitrages panoramiques et détails discrets. La présence du vaisseau doit rester palpable. Les dernières inspirations sont les bâtiments sous-marins de science-fiction (Subnautica) et les machines de Moon Sweeper. Les références servent à guider les matériaux et silhouettes originaux.
 
-L'univers doit être tridimensionnel et immersif, avec des objets visibles dans toutes les directions, une parallaxe et des distances perceptibles. Les nouvelles salves ne doivent pas effacer l'historique visible. La souris dirige le regard, sans clic. Le télescope s'ouvre sans aucune interface, et c'est son mode normal ; les instruments sont facultatifs. On zoome sans flou ni rupture jusqu'à l'astre fixé, puis on tourne autour. La carte est un univers en relief où l'on plonge ; elle et un registre retracent les lancements manuels et automatiques.
+L'univers doit être tridimensionnel et immersif, avec des objets visibles dans toutes les directions, une parallaxe et des distances perceptibles. Les nouvelles salves ne doivent pas effacer l'historique visible. La souris dirige le regard, sans clic. Le télescope s'ouvre sans aucune interface, et c'est son mode normal ; les instruments sont facultatifs. On zoome sans flou ni rupture jusqu'à l'astre fixé, puis on tourne autour. La carte est un univers en relief où l'on plonge, et elle ressemble de plus en plus à l'univers réel à mesure que le joueur envoie : poussière, système planétaire, galaxie, toile cosmique ; elle et un registre retracent les lancements manuels et automatiques.
 
 La gravitation est progressivement débloquée. Les corps libres suivent l'inertie, ceux dont les conditions le permettent peuvent former de véritables trajectoires liées. Une masse centrale plus importante peut attirer d'autres corps quelles que soient leurs familles ; une hiérarchie visuelle arbitraire ne suffit pas à justifier une orbite. Autoriser les passages libres et échappements. Le temps est volontairement accéléré ; l'échelle et les approximations doivent être documentées. Les comètes bougent et les anciens cônes lumineux statiques ont été supprimés.
 
 Le ciel de l'univers achevé est validé par le créateur : ne pas changer son aspect. Le ciel se remplit pendant la partie, à mesure des envois. Au télescope, le zoom reste net et un clic prend en priorité les galaxies et les grands objets. Les automates n'envoient que de vrais objets, jamais des points.
 
-Le joueur ne doit jamais s'ennuyer, visuellement comme dans ses actions : rencontres régulières et carnet de défis y répondent, sans rien rendre obligatoire. Les défis se valident à la main et donnent des insignes, échangés contre des avantages permanents. L'écran reste dégagé : la barre du bas est petite, en icônes seules, et les automates n'affichent aucun message.
+Le joueur ne doit jamais s'ennuyer, visuellement comme dans ses actions : rencontres régulières, carnet de défis et tâches de bord y répondent, sans rien rendre obligatoire. Consigne du créateur : jamais plus de cinq minutes sans rien à faire. Les défis se valident à la main et donnent des insignes, échangés contre des avantages permanents. L'écran reste dégagé : la barre du bas est petite, en icônes seules, et les automates n'affichent aucun message.
 
 La simplicité visuelle prime. Le créateur a jugé l'Arche et les écrans trop chargés en 0.22. Avant d'ajouter un ornement, un cadre, une ligne de texte ou une couleur, se demander si le joueur en a besoin pour agir. Référence donnée pour les boutons et panneaux : verre dépoli sombre, fin liseré clair, grands arrondis, icônes rondes, un seul bouton plein par écran. Couleur secondaire : vert sauge pâle. Le bleu électrique est refusé.
 
-Au laboratoire, étudier ne fait jamais sortir de l'écran et n'est jamais immédiat : la feuille est lue dans une chambre visible. Les rencontres sont validées par le créateur.
+Les machines sont en pierre blanche à éclats minéraux (demande du créateur du 24 décembre 2026) : ne pas revenir au blanc lisse. L'Arche ne doit pas être « juste blanc et blanc » : la couleur passe par de grandes surfaces calmes (allège vert-gris, contours sombres des baies, sol et plafond teintés), pas par des ornements.
+
+Tout élément visible doit s'expliquer : le viser affiche ce que c'est, un clic en dit plus.
+
+Au laboratoire, la liste des études n'est pas une interface : ce sont des feuilles de papier sur le bureau (demande du créateur du 24 décembre 2026). La vue se penche, le joueur les éparpille, en prend une, la range. Étudier ne fait jamais quitter le laboratoire et n'est jamais immédiat : la feuille est lue dans un cadre posé sur le bureau. Ses dessins sont ceux de l'Atlas.
+
+Dans l'Atlas, les images d'astres sont en haute qualité et sans aucun filtre. Aucune image blanche ni page sans contenu quand tout est découvert. Tourner une page ne doit montrer ni saut, ni page vide. Les rencontres sont validées par le créateur.
 
 Aucun objet ne traverse l'Arche. Seule exception : toutes les 30 à 90 minutes de jeu, une rencontre dangereuse fonce sur elle. Le joueur peut esquiver au levier, détruire les roches en cliquant dessus, ou encaisser puis réparer. Ne rien faire abîme la coque sans jamais bloquer la partie.
 
@@ -60,7 +66,10 @@ La fin doit être spectaculaire et raconter l'histoire de l'univers au moyen d'o
 | Systèmes planétaires attribués au lancement | Gravité libre, conditions orbitales compatibles seulement |
 | Automatisation utilisant le canon | Sorties périphériques indépendantes |
 | Machine « Archives » dans la barre | Machine « Atlas », absente de la barre |
-| Étude immédiate au laboratoire | Étude de quelques secondes à une minute, dans une chambre |
+| Atlas en fiches blanches | Livre ancien, gravures et parchemin ; il contient toute l'histoire du monde |
+| Astres de l'Atlas changés en gravures | Portraits nets, sans filtre |
+| Laboratoire en liste et en cartes | Feuilles de papier sur le bureau, vue penchée |
+| Étude immédiate au laboratoire | Étude de quelques secondes à une minute, dans un cadre du bureau |
 | Palette bleu nuit/néon | Habitat blanc épuré, accents techniques discrets |
 
 ## Cible commerciale

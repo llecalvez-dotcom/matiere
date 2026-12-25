@@ -16,10 +16,15 @@ var gauges:Dictionary={}
 var fills:Dictionary={}
 var clock:=0.
 var click_glow:=0.
+var surge:=0. # Éclat de la colonne quand une étape du collecteur est construite.
 var matter:Dictionary={}
 var reservoirs:Array[Node3D]=[]
+var board:Node3D # Vitrines des Automates, face au joueur.
 var works:ShaderMaterial
 var archive:ShaderMaterial
+const tome=preload("tome.gd")
+var book:Node3D # Le livre ancien de l'Atlas.
+var leaves:Array=[]
 var pool:ShaderMaterial
 var pool_heat:=.2
 var pool_color:=Color("ff8a3a")
@@ -31,7 +36,7 @@ var crown:Node3D
 # Blanc lisse partout. Le métal satiné porte, le cuivre chauffe. Le chêne et le
 # laiton restent à l’Atlas, au plan de travail du laboratoire et à la banquette.
 const FINISHES:={
-	"@gres":{"pattern":0,"base":"e8e7e1","gloss":.82,"mirror":.045},
+	"@gres":{"pattern":7,"base":"eceae2","base2":"8d8578","gloss":.86,"mirror":.055}, # Pierre blanche à éclats : toutes les machines.
 	"@email":{"pattern":0,"base":"e9e8e2","gloss":.80,"mirror":.045},
 	"@satin":{"pattern":0,"base":"d3d5cf","gloss":.66,"mirror":.16},
 	"@cuivre":{"pattern":1,"base":"e59a6c","gloss":.74,"mirror":.62,"tinted":1.},
@@ -39,8 +44,10 @@ const FINISHES:={
 	"@chene":{"pattern":4,"base":"c79a66","base2":"8a5f38","gloss":.60,"mirror":.035},
 	"@lisse":{"pattern":4,"grain":2,"base":"c79a66","base2":"8a5f38","gloss":.60,"mirror":.035},
 	"@noyer":{"pattern":4,"base":"9a6a42","base2":"5c3a22","gloss":.62,"mirror":.035},
-	"@sol":{"pattern":8,"base":"e4e2da","gloss":.70,"mirror":.04},
-	"@voute":{"pattern":0,"base":"ecebe5","gloss":.30,"mirror":.02},
+	"@sol":{"pattern":8,"base":"c9c3b5","base2":"6f675a","gloss":.70,"mirror":.04},
+	"@voute":{"pattern":2,"base":"b9beb2","gloss":.20,"mirror":.0}, # Feutre clair du plafond.
+	"@allege":{"pattern":2,"base":"66756b","gloss":.30,"mirror":.02}, # Bas des murs.
+	"@trait":{"pattern":0,"base":"333b36","gloss":.40,"mirror":.03}, # Contours des vitres et soufflet.
 	"@coussin":{"pattern":2,"base":"8d9f92","gloss":.20,"mirror":.0},
 	"@fonte":{"pattern":5,"base":"25282a","base2":"474b4c","gloss":.36,"mirror":.10},
 	"@laque":{"pattern":0,"base":"c4170f","gloss":.96,"mirror":.06},
@@ -205,7 +212,7 @@ func console(base:Node3D,id:int,center:Vector3,size:Vector2,tilt:float,support:f
 	desk.rotation.x=tilt
 	slab(desk,Vector3.ZERO,size,.036,.075,"@email")
 	slab(desk,Vector3(0,0,.019),size-Vector2(.034,.034),.012,.060,"@ecran").set_meta("screen",true)
-	if support>0.: space.box(desk,Vector3(0,0,-support*.5-.01),Vector3(size.x*.16,size.y*.30,support),"@satin",.02)
+	if support>0.: space.box(desk,Vector3(0,0,-support*.5-.01),Vector3(.088,.060,support),"@satin",.018).name="Bras"
 	var scale:=size.y/.36
 	space.print_on(desk,Vector3(0,(.082 if id!=3 else .068)*scale,.028),space.NAMES[id],.060*scale,"f7f6f1")
 	var caption:Label3D=space.print_on(desk,Vector3(0,.004*scale,.028),"",.050*scale,"b4cfb9")
@@ -240,7 +247,11 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 			# Un pied, une coupe et la sphère où l'hydrogène tourne autour du noyau.
 			turned(base,[Vector2(.44,FLOOR),Vector2(.44,-1.46),Vector2(.40,-1.44),Vector2(.24,-1.36),Vector2(.17,-1.18),Vector2(.17,-.92),Vector2(.26,-.72),Vector2(.42,-.60),Vector2(.49,-.52),Vector2(.48,-.47),Vector2(.42,-.46),Vector2(.30,-.50),Vector2(0,-.52)],"@gres")
 			ring=space.hoop(base,-.468,.452,.007,accent)
-			for side in [-1.,1.]: pipe(base,arch(.462,-50.,86.,Vector3.ZERO) if side>0. else arch(.462,230.,94.,Vector3.ZERO),.012,"@satin")
+			# L'étrier part du bord de la coupe et tient la sphère par le haut.
+			for side in [-1.,1.]:
+				var yoke:=[Vector3(.440,-.480,0),Vector3(.449,-.36,0),Vector3(.457,-.22,0),Vector3(.461,-.10,0)]+arch(.462,0.,86.,Vector3.ZERO)
+				pipe(base,yoke.map(func(at): return Vector3(at.x*side,at.y,0)),.012,"@satin")
+				turned(base,[Vector2(0,-.455),Vector2(.026,-.457),Vector2(.028,-.475),Vector2(0,-.476)],"@satin").position.x=side*.441
 			turned(base,[Vector2(0,.425),Vector2(.09,.430),Vector2(.115,.448),Vector2(.09,.472),Vector2(0,.478)],"@satin")
 			matter.source=vessel(base,Vector3.ZERO,.415,.83,520,true,1.0)
 			space.core=motor
@@ -254,7 +265,7 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 				space.ball(layer,Vector3(.250+j*.045,0,0),.015,"#fbfaf4")
 				layer.hide()
 				space.click_icons.append(layer)
-			caption=console(base,id,Vector3(0,-.75,.50),Vector2(.74,.31),-.48,.20)
+			caption=console(base,id,Vector3(0,-.75,.50),Vector2(.74,.31),-.48,.40)
 		1:
 			# Colonne : la matière captée monte jusqu'au prix du prochain palier.
 			turned(base,[Vector2(.42,FLOOR),Vector2(.42,-1.46),Vector2(.40,-1.44),Vector2(.34,-1.40),Vector2(.31,-1.25),Vector2(.31,-.86),Vector2(.30,-.80),Vector2(.27,-.775),Vector2(0,-.77)],"@gres")
@@ -289,12 +300,12 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 				matter["tank%d" % reservoirs.size()]=vessel(tank,Vector3(0,-.60,0),.080,.60,0,false,1.25)
 				tank.hide()
 				reservoirs.append(tank)
-			caption=console(base,id,Vector3(0,-.84,.56),Vector2(.80,.33),-.48,.22)
+			caption=console(base,id,Vector3(0,-.84,.56),Vector2(.80,.33),-.48,.33)
 		2:
 			# Mur de vitrines : une par famille, avec son rang et sa production.
-			space.box(base,Vector3(0,-1.10,0),Vector3(1.10,.74,.56),"@gres",.09)
-			space.box(base,Vector3(0,-1.475,0),Vector3(.94,.06,.42),"@joint",.02)
-			ring=space.box(base,Vector3(0,-.728,.06),Vector3(.96,.010,.010),accent,.004)
+			space.box(base,Vector3(0,-1.10,0),Vector3(1.30,.74,.56),"@gres",.09)
+			space.box(base,Vector3(0,-1.475,0),Vector3(1.14,.06,.42),"@joint",.02)
+			ring=space.box(base,Vector3(0,-.728,.06),Vector3(1.10,.010,.010),accent,.004)
 			var wall:=Node3D.new()
 			base.add_child(wall)
 			wall.position=Vector3(0,-.33,-.06)
@@ -304,6 +315,7 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 			var plate:=Node3D.new()
 			wall.add_child(plate)
 			plate.position.z=.060
+			board=plate
 			works=panel(plate,Vector2(1.11,.65),preload("specimens.gdshader"))
 			works.set_shader_parameter("stretch",(1.11/6.)/(.65/3.))
 			# Tube de sortie : il s'anime quand une chaîne produit.
@@ -316,7 +328,7 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 				var cuff:=turned(output,[Vector2(0,-.05),Vector2(.050,-.05),Vector2(.060,-.038),Vector2(.060,.038),Vector2(.050,.05),Vector2(0,.05)],"@satin")
 				cuff.position.y=side*.49
 				space.box(base,Vector3(side*.49,.095,-.10),Vector3(.036,.12,.036),"@satin",.012)
-			caption=console(base,id,Vector3(0,-.86,.47),Vector2(.80,.33),-.48,.16)
+			caption=console(base,id,Vector3(0,-.86,.47),Vector2(.80,.33),-.48,.27)
 		3:
 			# Buzzer sur sa chambre : un univers comprimé attend sous le bouton.
 			turned(base,[Vector2(.27,FLOOR),Vector2(.27,-1.46),Vector2(.25,-1.44),Vector2(.13,-1.38),Vector2(.095,-1.24),Vector2(.10,-1.06),Vector2(.17,-.97),Vector2(.16,-.95),Vector2(0,-.955)],"@gres")
@@ -335,11 +347,13 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 			turned(buzzer,[Vector2(.13,-.36),Vector2(.13,-.30),Vector2(.175,-.295),Vector2(.190,-.275),Vector2(.186,-.235),Vector2(.155,-.205),Vector2(.09,-.19),Vector2(0,-.186)],"@laque")
 			caption=console(base,id,Vector3(0,-.515,.325),Vector2(.44,.215),-.52,.06)
 		4:
-			# Lutrin, livre ouvert et arche de spécimens rencontrés.
+			# Lutrin, livre ancien ouvert et arche de spécimens rencontrés.
 			turned(base,[Vector2(.40,FLOOR),Vector2(.40,-1.455),Vector2(.37,-1.43),Vector2(.20,-1.37),Vector2(.14,-1.22),Vector2(.14,-1.02),Vector2(.22,-.90),Vector2(.30,-.86),Vector2(0,-.85)],"@gres")
-			space.box(base,Vector3(0,-.82,0),Vector3(1.30,.09,.62),"@chene",.043)
-			space.box(base,Vector3(0,-.876,0),Vector3(1.10,.035,.46),"@joint",.015)
-			ring=space.box(base,Vector3(0,-.80,.309),Vector3(1.06,.012,.012),accent,.005)
+			# La table porte toute l'arche : ses tubes tombent à 6 cm du bord.
+			space.box(base,Vector3(0,-.82,.03),Vector3(1.62,.09,.70),"@chene",.043)
+			space.box(base,Vector3(0,-.876,.03),Vector3(1.40,.035,.52),"@joint",.015)
+			ring=space.box(base,Vector3(0,-.80,.379),Vector3(1.36,.012,.012),accent,.005)
+			for side in [-1,1]: turned(base,[Vector2(0,-.767),Vector2(.052,-.768),Vector2(.052,-.778),Vector2(0,-.779)],"@laiton").position=Vector3(side*.72,0,-.17)
 			var frame:=Vector3(0,-.62,-.17)
 			pipe(base,[Vector3(.72,-.80,-.17)]+arch(.72,0.,180.,frame,60)+[Vector3(-.72,-.80,-.17)],.026,"@laiton")
 			pipe(base,[Vector3(.52,-.80,-.17)]+arch(.52,0.,180.,frame,60)+[Vector3(-.52,-.80,-.17)],.018,"@laiton")
@@ -372,21 +386,30 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 			# Atlas en relief : il se densifie avec les pages découvertes.
 			globe=Node3D.new()
 			base.add_child(globe)
-			globe.position=Vector3(0,-.42,-.17)
+			globe.position=Vector3(0,-.375,-.17)
 			matter.atlas=vessel(globe,Vector3.ZERO,.20,.40,300,true,.8)
-			var covers:=Node3D.new()
-			motor.add_child(covers)
-			covers.position=Vector3(0,-.735,.10)
-			covers.rotation.x=.20
+			# Une tige de laiton le suspend à la clé de l'arche.
+			turned(base,[Vector2(0,-.094),Vector2(.016,-.10),Vector2(.0075,-.122),Vector2(.0075,-.160),Vector2(.034,-.170),Vector2(.046,-.182),Vector2(0,-.183)],"@laiton").position.z=-.17
+			# Le livre repose sur son pupitre de chêne, retenu par une tringle.
+			var desk:=Node3D.new()
+			motor.add_child(desk)
+			desk.position=Vector3(0,-.682,.075)
+			var wedge:=PrismMesh.new()
+			wedge.left_to_right=0.
+			wedge.size=Vector3(.45,.122,.30)
+			space.part(base,wedge,Vector3(0,-.716,.080),"@noyer").rotation.y=-PI*.5
+			desk.rotation.x=.24
 			for side in [-1,1]:
-				var leaf:=Node3D.new()
-				covers.add_child(leaf)
-				leaf.position.x=side*.155
-				leaf.rotation.z=side*-.16
-				space.box(leaf,Vector3.ZERO,Vector3(.325,.030,.36),"5b2f22",.010)
-				space.box(leaf,Vector3(0,.030,0),Vector3(.305,.045,.34),"f2eee1",.012)
-				for line in 4: space.box(leaf,Vector3(.012,.054,-.10+line*.055),Vector3(.21,.003,.009),"839a9b",.001)
-			caption=console(base,id,Vector3(0,-.94,.44),Vector2(.74,.31),-.48,.18)
+				var wing:=Node3D.new()
+				desk.add_child(wing)
+				wing.rotation.z=side*tome.TILT
+				space.box(wing,Vector3(side*.150,-.020,0),Vector3(.26,.018,.40),"@chene",.007)
+				space.box(wing,Vector3(side*.150,-.014,.206),Vector3(.24,.034,.012),"@laiton",.005)
+			book=tome.new()
+			desk.add_child(book)
+			book.scale=Vector3.ONE*.355
+			book.build(space.material("@laiton"))
+			caption=console(base,id,Vector3(0,-.94,.50),Vector2(.74,.31),-.48,.43)
 		5:
 			# Cuve ouverte : le bain nourrit l'assemblage entre deux bras émetteurs.
 			turned(base,[Vector2(.48,FLOOR),Vector2(.48,-1.46),Vector2(.45,-1.44),Vector2(.37,-1.38),Vector2(.34,-1.22),Vector2(.36,-1.00),Vector2(.46,-.80),Vector2(.57,-.68),Vector2(.61,-.60),Vector2(.60,-.55),Vector2(.565,-.535),Vector2(.53,-.545)],"@gres")
@@ -424,7 +447,7 @@ func build(id:int,base:Node3D,accent:String)->Dictionary:
 				pipe(feed,[Vector3(0,-.75,0),Vector3(0,-.70,0),Vector3(-side*.03,-.655,-.02),Vector3(-side*.10,-.64,-.06)],.016,"@satin")
 				matter["feed%d" % int(side)]=vessel(feed,Vector3(0,-1.06,0),.080,.44,60,false,1.3)
 			motor.add_child(space.assembly)
-			caption=console(base,id,Vector3(0,-.83,.72),Vector2(.80,.33),-.48,.20)
+			caption=console(base,id,Vector3(0,-.83,.72),Vector2(.80,.33),-.48,.45)
 	motor.position.y=.03 if id==5 else 0.
 	var reflector=space.lamp(base,Vector3(0,.13,.34),"f5fbff",.17,1.43)
 	return {"caption":caption,"lit":ring,"rotor":motor,"lamp":reflector,"color":accent,"active":true,"base":base}
@@ -441,15 +464,15 @@ func update(state,pages:int):
 	var income:=log(1.+maxf(0.,state.rate()))/log(10.)
 	pour(matter.source,1.,.75,.55,SOURCE)
 	read(0,minf(8.,state.research_rank(true)+state.click_rank),minf(1.,state.clicks.size()/20.),false)
-	# Collecteur : hauteur = part du prochain palier déjà en stock.
+	# Collecteur : hauteur = part du prochain palier déjà en stock, étapes payées comprises.
 	var full:bool=state.level>=C.PRICE.size()
-	var share:float=1. if full else clampf(state.stock/maxf(1.,state.collector_build_price()),0.,1.)
+	var share:float=1. if full else clampf((state.collector_step+state.stock/maxf(1.,state.collector_step_price()))/state.collector_steps(),0.,1.)
 	var running:bool=state.level>0
 	pour(matter.column,maxf(.05,share),.35+minf(1.7,income*.13) if running else .08,.65 if running else .15,hue)
 	for i in reservoirs.size():
 		reservoirs[i].visible=state.level>=[6,13,20,28][i]
 		pour(matter["tank%d" % i],.35+.6*share,.5+income*.06,.6,hue)
-	read(1,state.level,share,running and share>=1. and not full)
+	read(1,state.level,share,running and not full and state.stock>=state.collector_step_price())
 	# Automates : chaque vitrine reflète sa chaîne.
 	var cells:Array=[]
 	var installed:=0
@@ -492,6 +515,12 @@ func update(state,pages:int):
 	for side in [-1,1]: pour(matter["feed%d" % side],1.-.94*made if state.construction>=0 else 1.,1.6 if busy else .25,.85 if busy else .3,pool_color)
 	read(5,state.foundry_rank+1,made,false)
 
+## Le livre de l'Arche s'ouvre à une nouvelle double page, en tournant une feuille.
+func show_pages(prints:Array,moving:bool):
+	if moving and not leaves.is_empty(): book.turn(1,prints)
+	else: book.show_spread(prints)
+	leaves=prints
+
 # ---- Animation ----
 
 func pulse_click():
@@ -501,6 +530,7 @@ func step(dt:float):
 	clock+=dt
 	if space.observing: return # La cabine est masquée dans l'observatoire.
 	click_glow=maxf(0.,click_glow-dt*2.4)
+	surge=maxf(0.,surge-dt*.7)
 	var blend:=1.-exp(-dt*3.)
 	for fluid in fluids:
 		fluid.phase+=dt*fluid.speed
@@ -511,13 +541,14 @@ func step(dt:float):
 			fluid[key]=lerpf(fluid[key],goal,blend)
 		if not fluid.node.is_visible_in_tree(): continue
 		var source:bool=is_same(fluid,matter.source)
+		var flash:float=click_glow*.7 if source else surge*1.6 if is_same(fluid,matter.column) else 0.
 		# Seul le temps change à chaque image ; le reste attend une vraie variation.
-		var changed:bool=moving>.0005 or fluid.color!=fluid.to_color or (source and click_glow>0.) or not fluid.has("sent")
+		var changed:bool=moving>.0005 or fluid.color!=fluid.to_color or flash>0. or not fluid.has("sent")
 		if changed:
 			fluid.sent=true
 			fluid.color=fluid.to_color if fluid.color.is_equal_approx(fluid.to_color) else fluid.color.lerp(fluid.to_color,blend)
 			var bright:Color=fluid.color.lerp(Color.WHITE,.40)
-			var glow:float=fluid.energy+(click_glow*.7 if source else 0.)
+			var glow:float=fluid.energy+flash
 			for item in fluid.materials:
 				item.set_shader_parameter("fill",fluid.fill)
 				item.set_shader_parameter("energy",glow)
@@ -536,5 +567,6 @@ func step(dt:float):
 	pool.set_shader_parameter("phase",clock*(.5+heat))
 	crown.rotate_y(dt*matter.column.speed*1.3)
 	globe.rotate_y(dt*.18)
+	book.step(dt)
 	var waiting:bool=space.machines[3].active
 	buzzer.position.y=.008*sin(clock*3.2) if waiting else 0.

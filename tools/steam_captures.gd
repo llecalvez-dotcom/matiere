@@ -130,9 +130,15 @@ func finished():
 	await shot("01-univers")
 	for item in [[6,"03-rencontre"],[13,"03-rencontre-trou-noir"]]:
 		game.passages.begin(item[0],"corps")
-		for k in 160: # Le regard suit l'astre jusqu'au plus près.
-			await wait(.05)
-			if k<150: game.space.look_at_sky(game.passages.current.sign.direction)
+		# Face à la grande baie, au plus près, l'astre bien au centre.
+		var pass_by:Dictionary=game.passages.current
+		pass_by.yaw=0.
+		pass_by.height=0.
+		pass_by.age=pass_by.life*.40
+		while pass_by.age<pass_by.life*.5:
+			game.space.look_at_sky(pass_by.sign.direction)
+			await process_frame
+		game.clear(game.notice)
 		await shot(item[1])
 	game.passages.finish()
 	game.toggle_observatory()

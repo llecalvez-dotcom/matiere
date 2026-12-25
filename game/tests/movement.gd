@@ -82,6 +82,11 @@ func run():
 	# Le pied du Big Bang se contourne ; s'il apparaît sur le joueur, il peut en sortir.
 	game.state.big_bang_discovered=true
 	space.update_unlocks(game.state)
+	for lane in [-.85,-.7,-.5,-.1]: # Contre la paroi comme au milieu du corridor.
+		space.player_position=Vector3(1.5,0,lane)
+		space.yaw=-90.
+		for i in 110: space.walk(Vector2(0,-1),1./60.)
+		assert(space.player_position.x<-.5,"Le joueur doit passer le Big Bang depuis %.2f" % lane)
 	space.player_position=Vector3(1.5,0,-.8)
 	space.yaw=-90.
 	for i in 90:

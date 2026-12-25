@@ -6,6 +6,7 @@ const POLE_INDUSTRY=Vector3(4.35,0,0)
 const STATION_RADIUS=2.30
 const LAB_RADIUS=2.42
 const WALK_RADIUS=1.65
+const DESK_RADIUS=.38
 const C = preload("campaign.gd")
 const STATION_IDS = [0,1,2,3,4,5,6]
 const ANGLES = [-45.,-105.,45.,0.,105.,180.,180.]
@@ -26,7 +27,6 @@ var ghost_screen:StandardMaterial3D
 var station_animations:Dictionary={}
 var lab_lamp:OmniLight3D
 var lab_lamp_on:=true
-var lab_papers:Array=[]
 var lab_glass:MeshInstance3D
 var lab_switch:MeshInstance3D
 var camera := Camera3D.new()
@@ -52,6 +52,7 @@ const SEAT_EYE:=-.30 # Yeux d'une personne assise, environ 1,20 m du sol.
 const BENCH:=70 # Identifiant de la banquette pour hit().
 const LEVER:=71 # Poste de manœuvre.
 const BREACH:=72 # Fissure de la coque.
+const BADGE:=100 # Médaillons des rencontres : BADGE + famille.
 var seated:=false
 var seat:=Vector3.ZERO
 var stride:=0. # Allure d'un trajet guidé.
@@ -90,7 +91,7 @@ var main_light: DirectionalLight3D
 var event_light:DirectionalLight3D # Éclair d’une supernova, à travers les vitres.
 
 func _ready():
-	font.font_names = PackedStringArray(["Avenir Next","Helvetica Neue","Arial"])
+	font.font_names = PackedStringArray(["Avenir Next","Segoe UI","Helvetica Neue","Arial"])
 	font.font_weight = 650
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -287,7 +288,7 @@ func station_pole(id:int)->Vector3:
 
 func position_station(id:int,base:Node3D):
 	base.position+=station_pole(id)
-	if id==3: base.position=Vector3(0,0,-.85)
+	if id==3: base.position=BUZZER
 
 func station(i:int):
 	if i==6:
@@ -297,40 +298,20 @@ func station(i:int):
 	position_station(i,base)
 	machines[i]=works.build(i,base,"#d24c40" if i==3 else GLOW)
 
-func blueprint(parent:Node3D,center:Vector3,angle:float,title:String,kind:int)->Node3D:
-	var sheet:=Node3D.new()
-	parent.add_child(sheet)
-	sheet.position=center
-	sheet.rotation.z=angle
-	works.slab(sheet,Vector3.ZERO,Vector2(.34,.45),.014,.030,"@ecran")
-	print_on(sheet,Vector3(0,.158,.012),title,.030,"f7f6f1")
-	if kind==0:
-		for j in 3: box(sheet,Vector3(0,.045-j*.050,.011),Vector3(.15-j*.035,.030,.004),"b4cfb9",.002)
-	else:
-		for j in 3:
-			var orbit=hoop(sheet,-.02,.030+j*.026,.0022,"#b4cfb9")
-			orbit.rotation.x=PI*.5
-			orbit.position.z=.010
-	lab_papers.append(sheet)
-	return sheet
-
 func build_laboratory():
 	var base=pivot(self,ANGLES[6],LAB_RADIUS)
 	position_station(6,base)
-	# Un plan de travail en chêne sur deux joues blanches, et un panneau mural.
-	box(base,Vector3(0,-.75,.10),Vector3(1.48,.060,.73),"@chene",.028)
-	for x in [-.62,.62]: box(base,Vector3(x,-1.14,.10),Vector3(.10,.72,.58),"@gres",.04)
-	works.slab(base,Vector3(0,-.20,-.10),Vector2(1.42,1.08),.05,.075,"@email") # Posé sur le plan de travail.
-	print_on(base,Vector3(0,.250,-.070),"LABORATOIRE",.052,"3f4b44")
-	var caption=print_on(base,Vector3(0,.186,-.070),"PLANS ET RECHERCHES",.030,"7d8a82")
-	blueprint(base,Vector3(0,-.13,-.06),0.,"PLANS",0)
-	blueprint(base,Vector3(-.43,-.13,-.06),0.,"PHYSIQUE",1)
-	# Microscope: a real articulated optical instrument and its specimen slide.
+	# Un grand plan de travail en chêne sur deux joues blanches, et un dossier bas.
+	box(base,Vector3(0,-.75,.185),Vector3(1.48,.060,.91),"@chene",.028)
+	for x in [-.62,.62]: box(base,Vector3(x,-1.14,.16),Vector3(.10,.72,.70),"@gres",.04)
+	works.slab(base,Vector3(0,-.395,-.13),Vector2(1.42,.69),.05,.075,"@email") # Posé sur le plan de travail.
+	print_on(base,Vector3(0,-.125,-.10),"LABORATOIRE",.046,"3f4b44")
+	var caption=print_on(base,Vector3(0,-.180,-.10),"PLANS ET RECHERCHES",.026,"7d8a82")
+	# Microscope : un vrai instrument articulé et sa lame.
 	var scope=Node3D.new()
 	base.add_child(scope)
-	# Assez petit pour laisser voir la chambre d'étude, juste derrière.
-	scope.position=Vector3(.43,-.702,.24)
-	scope.scale=Vector3.ONE*.80
+	scope.position=Vector3(.622,-.702,.008)
+	scope.scale=Vector3.ONE*.72
 	box(scope,Vector3(0,.0,0),Vector3(.28,.045,.30),"@gres",.022)
 	box(scope,Vector3(.07,.20,-.06),Vector3(.08,.33,.11),"@gres",.03)
 	var tube=drum(scope,.35,.044,.23,"@satin")
@@ -338,42 +319,51 @@ func build_laboratory():
 	ball(scope,Vector3(0,.235,.052),.030,"@satin")
 	box(scope,Vector3(0,.12,.02),Vector3(.18,.020,.15),"@satin",.008)
 	lab_glass=box(scope,Vector3(0,.14,.035),Vector3(.15,.009,.08),GLOW,.003)
-	build_study_case(base)
-	# Small articulated lamp, switchable independently of the cockpit lights.
-	box(base,Vector3(-.65,-.706,.29),Vector3(.14,.030,.15),"@gres",.014)
-	lab_switch=box(base,Vector3(-.65,-.688,.29),Vector3(.050,.012,.050),GLOW,.005)
-	box(base,Vector3(-.70,-.355,.23),Vector3(.022,.73,.022),"@satin",.009)
-	var light_shape=box(base,Vector3(-.70,.02,.23),Vector3(.20,.034,.10),GLOW,.015)
-	lab_lamp=lamp(base,Vector3(-.55,-.03,.20),"fffae5",.34,1.35)
+	# Petite lampe, avec son propre interrupteur.
+	box(base,Vector3(-.65,-.706,.03),Vector3(.14,.030,.15),"@gres",.014)
+	lab_switch=box(base,Vector3(-.65,-.688,.05),Vector3(.050,.012,.050),GLOW,.005)
+	box(base,Vector3(-.68,-.355,-.02),Vector3(.022,.73,.022),"@satin",.009)
+	var light_shape=box(base,Vector3(-.62,.02,.03),Vector3(.20,.034,.10),GLOW,.015)
+	lab_lamp=lamp(base,Vector3(-.50,-.03,.10),"fffae5",.34,1.35)
+	papers=preload("paperwork.gd").new()
+	base.add_child(papers)
+	papers.build(self)
 	var rotor=Node3D.new()
 	base.add_child(rotor)
 	machines[6]={"caption":caption,"lit":light_shape,"rotor":rotor,"lamp":lab_lamp,"color":GLOW,"active":true,"base":base}
 
-# Chambre d'étude : la feuille choisie y flotte pendant qu'un faisceau la lit.
-var study_sheet:Node3D
-var study_beam:Node3D
-var study_glass:Dictionary
-var study_load:=0. # 0 : vide ; sinon avancement de la première étude.
-func build_study_case(base:Node3D):
-	var at:=Vector3(.45,-.10,.075)
-	study_glass=works.vessel(base,at,.135,.36,70,false,.55)
-	for side in [-1.,1.]:
-		var cap:=drum(base,at.y+side*.192,.142,.022,"@satin")
-		cap.position.x=at.x
-		cap.position.z=at.z
-	study_sheet=blueprint(base,at,0.,"ÉTUDE",1)
-	lab_papers.erase(study_sheet)
-	study_sheet.scale=Vector3.ONE*.56
-	study_sheet.hide()
-	study_beam=box(base,at,Vector3(.215,.006,.05),GLOW,.002)
-	study_beam.hide()
+# ---- Se pencher sur le bureau ----
+var papers:Node3D
+var desk_goal:=0.   # 1 : le joueur est penché sur le bureau.
+var desk_blend:=0.
+var study_load:=0. # 0 : rien à l'étude ; sinon avancement de la première étude.
+const DESK_EYE:=Vector3(0.,.05,.83)
+const DESK_AIM:=Vector3(0.,-.675,.262)
+const DESK_FOV:=50.
+
+func leaning()->bool: return desk_goal>.5
+
+func lean_over(wanted:bool):
+	desk_goal=1. if wanted else 0.
+	# De loin, la vue se pose directement sur le bureau.
+	if player_position.distance_to(machines[6].base.position)>2.6: desk_blend=desk_goal
+	if not wanted: papers.put_back()
+
+func lean_step(dt:float):
+	desk_blend=move_toward(desk_blend,desk_goal,dt/.85)
+
+func desk_camera():
+	if desk_blend<=0.: return
+	var t:=smoothstep(0.,1.,desk_blend)
+	var pose:Transform3D=machines[6].base.transform*Transform3D(Basis.IDENTITY,DESK_EYE).looking_at(DESK_AIM)
+	# On avance d'abord la tête, puis le regard descend sur les feuilles.
+	var from:=camera.transform
+	camera.transform=Transform3D(Basis(Quaternion(from.basis.orthonormalized()).slerp(Quaternion(pose.basis.orthonormalized()),t)),from.origin.lerp(pose.origin,t)+Vector3.UP*.05*sin(PI*t))
+	rocks.viewer_offset=camera.position
 
 func show_studies(studies:Array):
 	study_load=0.
 	for item in studies: study_load=maxf(study_load,.001+1.-float(item.remaining)/maxf(.001,float(item.total)))
-	study_sheet.visible=study_load>0.
-	study_beam.visible=study_load>0.
-	works.pour(study_glass,.22 if study_load>0. else .05,.9 if study_load>0. else .1,.8 if study_load>0. else .15,works.SOURCE)
 
 func toggle_lab_lamp():
 	lab_lamp_on=not lab_lamp_on
@@ -388,14 +378,17 @@ func lab_hit(ray:Vector3)->int:
 	var base:Node3D=machines[6].base
 	var origin:=base.to_local(camera.position)
 	var local:=base.basis.inverse()*ray
-	var point:=plane_hit(origin,local,-.04)
-	if absf(point.x)<.22 and point.y>-.45 and point.y<.14: return 6
-	if point.x>.25 and point.x<.66 and point.y>-.34 and point.y<.2: return 6
-	if point.x>-.68 and point.x<-.22 and point.y>-.44 and point.y<.12: return 60
-	var near:=plane_hit(origin,local,.30)
-	if near.x>.22 and near.x<.75 and near.y>-.78 and near.y<-.32: return 61
-	if near.x<-.48 and near.x>-.77 and near.y>-.86 and near.y<-.50: return 62
-	if absf(near.x)<.73 and near.y>=-.86 and near.y<-.42: return 6
+	var near:=plane_hit(origin,local,.06)
+	if near.x>.50 and near.x<.76 and near.y>-.76 and near.y<-.36: return 61
+	if near.x<-.54 and near.x>-.77 and near.y>-.76 and near.y<-.62: return 62
+	# Tout le reste du bureau : son dessus, son bord et son dossier.
+	var back:=plane_hit(origin,local,-.10)
+	if absf(back.x)<.71 and back.y>-.74 and back.y<-.05: return 6
+	var edge:=plane_hit(origin,local,.64)
+	if absf(edge.x)<.74 and edge.y>-.80 and edge.y<-.40: return 6
+	if local.y<-.00001:
+		var top:=origin+local*((-.72-origin.y)/local.y)
+		if absf(top.x)<.74 and top.z>-.10 and top.z<.64: return 6
 	return -1
 
 func shown_within(node:Node3D,base:Node3D)->bool:
@@ -542,6 +535,7 @@ func update_camera():
 		camera.rotation_degrees.z+=lean
 		if jolt>.004: camera.rotation_degrees+=Vector3(sin(clock*61.),cos(clock*53.)*.7,sin(clock*47.)*1.2)*jolt*2.1
 	if tremor>0. and not observing: camera.rotation_degrees+=Vector3(sin(clock*7.3),cos(clock*5.9)*.8,sin(clock*4.7)*1.5)*tremor*.42
+	if not observing: desk_camera()
 
 func walk(input:Vector2,dt:float,sprint:=false):
 	if observing or input.is_zero_approx(): return
@@ -559,6 +553,10 @@ func walk(input:Vector2,dt:float,sprint:=false):
 # Contre une limite, on glisse le long au lieu de s'arrêter net.
 func slide(next:Vector3)->Vector3:
 	if can_stand(next): return next
+	# Entre le Big Bang et la paroi, rien ne passe : on glisse vers le côté libre.
+	if next.z<BUZZER.z and buzzer_gap(next)<BUZZER_RADIUS:
+		var aside:=player_position+Vector3(0,0,absf(next.x-player_position.x))
+		if can_stand(aside): return aside
 	var best:=player_position
 	var choices:=[Vector3(next.x,0,clampf(next.z,-.89,.89)),Vector3(player_position.x,0,next.z)]
 	for center in [POLE_HOME,POLE_INDUSTRY]: choices.append(center+(next-center).limit_length(WALK_RADIUS-.001))
@@ -711,12 +709,21 @@ func advance_body(dt:float):
 		airborne=false
 		landing=.045
 
-const BUZZER:=Vector3(0.,0.,-.85) # Pied du Big Bang : on le contourne.
+const BUZZER:=Vector3(0.,0.,-.63) # Pied du Big Bang : posé à 4 cm de la paroi, on le contourne.
 const BUZZER_RADIUS:=.56
+
+## Distance au pied du Big Bang, prolongé jusqu'à la paroi.
+func buzzer_gap(point:Vector3)->float:
+	return Vector2(point.x-BUZZER.x,maxf(0.,point.z-BUZZER.z)).length()
 
 func can_stand(point:Vector3)->bool:
 	# S'il apparaît sur le joueur, celui-ci peut toujours s'en éloigner.
-	if machines.has(3) and machines[3].base.visible and point.distance_to(BUZZER)<minf(BUZZER_RADIUS,player_position.distance_to(BUZZER)): return false
+	if machines.has(3) and machines[3].base.visible and buzzer_gap(point)<minf(BUZZER_RADIUS,buzzer_gap(player_position)): return false
+	# Le pupitre de la Fonderie avance dans la pièce : on le contourne.
+	if machines.has(5) and machines[5].base.visible:
+		var desk:Vector3=machines[5].base.position+machines[5].base.basis*Vector3(0,0,.72)
+		desk.y=0.
+		if point.distance_to(desk)<minf(DESK_RADIUS,player_position.distance_to(desk)): return false
 	if point.distance_to(POLE_HOME)<=WALK_RADIUS: return true
 	if industry_open and point.distance_to(POLE_INDUSTRY)<=WALK_RADIUS: return true
 	return absf(point.z)<=.89 and point.x>=-POLE_OFFSET and point.x<=(POLE_OFFSET if industry_open else .34)
@@ -731,7 +738,7 @@ func travel_to(id:int):
 	var destination:Vector3=center
 	if id!=3:
 		destination=center+(machines[id].base.position-center).normalized()*(1.05 if id==6 else .10 if id==5 else .50)
-	else: destination=Vector3(0,0,.65)
+	else: destination=Vector3(0,0,.80)
 	stand_up()
 	transit.clear()
 	var current_center:=POLE_HOME if player_position.x<0 else POLE_INDUSTRY
@@ -869,6 +876,9 @@ func hit(point:Vector2) -> int:
 				best_id=i
 	if best_id<0 and threats!=null and threats.breach_hit(camera.position,ray)>=0: return BREACH
 	if best_id<0 and lever_hit(camera.position,ray): return LEVER
+	if best_id<0:
+		var kind:int=shell.badge_hit(camera.position,ray)
+		if kind>=0: return BADGE+kind
 	if best_id<0 and not seated:
 		var at:=seat_hit(camera.position,ray)
 		if at!=Vector3.INF and at.distance_to(camera.position)<3.8 and bench_angle(at,.30)!=INF and (at.x<0. or industry_open): return BENCH
@@ -910,6 +920,7 @@ func _process(dt):
 	tremor=maxf(0.,tremor-dt*.09)
 	jolt*=exp(-dt*4.2)
 	animate_levers(dt)
+	lean_step(dt)
 	advance_transit(dt)
 	advance_body(dt)
 	advance_station_animations(dt)
@@ -918,7 +929,8 @@ func _process(dt):
 	var field_of_view := 51.5 if fabrication_in_view else 66.
 	if pace>WALK_SPEED+.1 and not fabrication_in_view: field_of_view=66.+5.*(pace-WALK_SPEED)/(SPRINT_SPEED-WALK_SPEED)
 	if loupe>1.: field_of_view=rad_to_deg(2.*atan(tan(deg_to_rad(field_of_view*.5))/loupe))
-	if not observing: camera.fov=lerpf(camera.fov,field_of_view,1.-exp(-dt*(5. if loupe<=1. else 9.)))
+	if desk_blend>0.: field_of_view=lerpf(field_of_view,DESK_FOV,smoothstep(0.,1.,desk_blend))
+	if not observing: camera.fov=DESK_FOV if desk_blend>=1. else lerpf(camera.fov,field_of_view,1.-exp(-dt*(5. if loupe<=1. else 9.)))
 	if target!=null:
 		var diff := wrapf(float(target)-yaw,-180.,180.)
 		var factor := 1.-exp(-dt*9.)
@@ -938,13 +950,6 @@ func _process(dt):
 			lab_lamp.light_energy=.34 if lab_lamp_on else 0.
 			lab_switch.material_override=material(GLOW if lab_lamp_on else STEEL)
 			lab_glass.material_override=material("#ffffff" if focus==61 else "#d9dbd3")
-			if study_load>0.:
-				study_sheet.rotation.y=sin(clock*.9)*.38
-				study_sheet.position.y=-.10+.012*sin(clock*1.7)
-				study_beam.position.y=-.10+.105*sin(clock*2.3)
-			for paper_index in lab_papers.size():
-				var selected:bool=focus==(6 if paper_index==0 else 60)
-				lab_papers[paper_index].scale=lab_papers[paper_index].scale.lerp(Vector3.ONE*(1.025 if selected else 1.),minf(1.,dt*8.))
 			continue
 		var energy := 1. if m.active else .21
 		if i in [0,5]:

@@ -5,6 +5,7 @@ extends Node
 const LAYER:=1<<18 # Couche vue seulement par ces caméras.
 var frames:=0
 var props:=Node3D.new()
+var launcher:Node3D
 
 func build(game):
 	var space=game.space
@@ -24,8 +25,44 @@ func build(game):
 	var damage:Node3D=game.threats.sample()
 	damage.position=Vector3(x-10.,40.,0.)
 	props.add_child(damage)
+	var glow:Node3D=game.duties.sample()
+	glow.position=Vector3(x-9.,40.,0.)
+	props.add_child(glow)
+	# Le sillage d'un tir, dont le ruban n'existe qu'en vol.
+	var ribbon:=PlaneMesh.new()
+	var tones:=ribbon.get_mesh_arrays()
+	var pale:=PackedColorArray()
+	pale.resize(tones[Mesh.ARRAY_VERTEX].size())
+	pale.fill(Color(1,1,1,.5))
+	tones[Mesh.ARRAY_COLOR]=pale
+	var strip:=ArrayMesh.new()
+	strip.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,tones)
+	var trail:=MeshInstance3D.new()
+	trail.mesh=strip
+	trail.material_override=space.rocks.trail_material
+	trail.position=Vector3(0.,44.,0.)
+	trail.rotation.x=PI*.5
+	props.add_child(trail)
 	for item in props.find_children("*","GeometryInstance3D",true,false): item.layers=LAYER
 	if props.get_child_count()>0: look(space,Vector3(0,40,22),0.,LAYER,95.)
+	# Le canon déployé, son éclair et sa lueur ; puis la carte, dans son propre monde.
+	launcher=space.launcher
+	launcher.rehearse(true,LAYER)
+	look(space,launcher.MUZZLE+Vector3(0,.5,7.),0.,LAYER,80.)
+	var map:=preload("universe_map.gd").new()
+	add_child(map)
+	map.hide()
+	map.rehearse(space.rocks)
+	# Le livre ouvert : ses pages imprimées, une gravure, une photo et une feuille en vol.
+	var reader:=preload("reader.gd").new()
+	add_child(reader)
+	reader.hide()
+	reader.build(game)
+	reader.rehearse()
+	# La vignette du trou noir, la plus lourde, est prise dès maintenant.
+	game.portraits.image(13)
+	# Les feuilles du bureau, posées avant le premier regard.
+	game.sync_desk()
 	# Le tour de chaque pôle, puis le corridor.
 	for home in [space.POLE_HOME,space.POLE_INDUSTRY]:
 		for yaw in [0.,90.,180.,270.]: look(space,home,yaw,(1<<20)-1-LAYER,95.)
@@ -50,5 +87,6 @@ func look(space:Node3D,from:Vector3,yaw:float,mask:int,fov:float):
 func _process(_dt):
 	frames+=1
 	if frames>3:
+		if is_instance_valid(launcher): launcher.rehearse(false,1)
 		props.queue_free()
 		queue_free()

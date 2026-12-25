@@ -1,4 +1,4 @@
-# Architecture technique (0.25)
+# Architecture technique (0.29)
 
 ## Exécution et responsabilités
 
@@ -13,7 +13,7 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `experiments.gd`, `experiment_view.gd` | Données et validation des 64 expériences à manipuler ; plan de travail interactif et schémas |
 | `hull.gd`, `glass.gdshader` | Coque des deux pôles, corridor, jonctions, porte industrielle et vitres bombées |
 | `machines.gd` | Corps des machines, pupitres, récipients, vitrines ; affichage du rang, de l'activité et de la matière à partir de l'état du jeu |
-| `finish.gdshader` | Matériaux des machines et du mobilier (blanc lisse, métal satiné, chêne, cuivre du bain, laiton de l'Atlas, sol à anneau de chêne) et reflets de la cabine |
+| `finish.gdshader` | Matériaux des machines et du mobilier (grès blanc à éclats, blanc lisse, métal satiné, chêne, cuivre du bain, laiton de l'Atlas, allège vert-gris, traits sombres, plafond, sol à anneau de chêne) et reflets de la cabine |
 | `leaf.gdshader` | Feuillage des jardinières |
 | `vessel`, `grains`, `gauge`, `specimens`, `pool` (`.gdshader`) | Verre et matière, microbilles, segments de rang, miniatures des 18 familles, bain de la Fonderie |
 | `space.gd` | Arche, caméra, décor procédural, stations, déplacements, interactions, animations et accès rapide |
@@ -30,10 +30,13 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `keepout.gd` | Enveloppe de la coque : distance (`gap`), écartement (`push`), distance minimale des petits corps (`berth`) |
 | `threats.gd`, `alert.gd`, `breach.gdshader`, `leak.gdshader` | Rencontres dangereuses : approche, esquive, tir, fissures, réparation ; bandeau, viseurs et aiguille |
 | `genesis.gd` | Cinématique du Big Bang (hérite de `finale.gd`) et répartition obligatoire des points |
-| `missions.gd` | Défis du moment : choix, suivi, récompense, rappel en haut à droite |
+| `missions.gd` | Défis du moment : choix, suivi, récompense ; bandeau en haut à droite, qui montre l'action la plus utile (`now`) et y conduit au clic |
+| `duties.gd` | Tâches de bord : cinq activités courtes dans l'Arche, leur rythme et leur récompense |
 | `challenges.gd` | Défis au long cours, paliers, insignes, avantages permanents (`comfort.feats`, lus par `economy.perk`) |
 | `logbook.gd` | Écran du carnet de défis |
-| `study_room.gd` | Chambres d'étude du laboratoire ; la chambre du bureau est dans `space.build_study_case` |
+| `paperwork.gd`, `memo.gd`, `paper.gdshader`, `paper_shadow.gdshader` | Bureau du laboratoire, dans l'Arche : une feuille de papier par étude possible (survol, déplacement, prise en main, tas, étalement) et les cadres où elles s'étudient. `memo.gd` compose la feuille, imprimée une à la fois |
+| `desk.gd` | Gestes et boutons quand le joueur est penché. La caméra est dans `space.lean_over` et `space.desk_camera` ; le contenu vient de `main.sync_desk` |
+| `study_room.gd`, `lab_schematic.gd` | Ancien écran du laboratoire, plus utilisé depuis la 0.29 |
 | `badge.gdshader` | Médaillons des familles étudiées, posés un à un au-dessus de la baie (`hull.show_collection`) |
 | `warmup.gd` | Premier rendu de toutes les matières au chargement |
 | `credits.gd` | Crédits et licences affichés dans le jeu |
@@ -47,15 +50,24 @@ Godot 4.5.1 standard, GDScript et shaders natifs, GL Compatibility. Le point d'e
 | `close_observation.gd` | Aperçu 3D de la Fonderie. `system_observation.gd` n'est plus utilisé |
 | `galaxy_view.gd`, `galactic.gdshader`, `galaxy_particles.gdshader` | Galaxies et amas, particules instanciées |
 | `black_hole_*.gdshader*`, `accretion_disk.gdshader`, `photon_ring.gdshader` | Modèles et effets des trous noirs |
+| `map_cosmos.gd`, `map_dust.gdshader` | Structures de la carte : bras spiraux et toile cosmique, calculées à part au chargement, révélées selon les envois |
 | `universe_map.gd`, `map_points`, `map_haze`, `map_disc` (`.gdshader`) | Carte en relief : un point par astre, 150 vrais visages au plus, brume et nappes d'échelle. Rayon = logarithme de la distance, étiré là où il y a foule (`spread`) ; l'ordre des distances est toujours respecté |
 | `launch_ledger.gd` | Registre des quantités |
-| `atlas_data.gd`, `atlas_art.gd`, `landmarks.gd` | Catalogue illustré de découvertes en cinq chapitres (`Atlas.chapter`), noms historiques |
+| `atlas_data.gd`, `landmarks.gd` | Catalogue illustré de découvertes en cinq chapitres après la Chronique (`Atlas.chapter`), noms historiques |
+| `plates.gd`, `plates_machines.gd`, `brush.gd` | Planches des avancées physiques, des 35 collecteurs, des machines et des expériences, dessinées par le code au trait et au lavis. `Plates.scene_for(clé)` donne la planche d'une étude : l'Atlas et le laboratoire partagent les mêmes |
+| `atlas_portraits/`, `photo.gdshader` | Portraits des astres pris sur les modèles du jeu (`tests/portraits.gd` les refait), montrés sans filtre ; `photo.gdshader` ne fait que fondre au noir le bord des photos |
+| `chronicle.gd`, `woodcuts.gd` | Les 26 pages de l'histoire du monde, leur condition de retour, et leurs gravures dessinées par le code |
+| `folio.gd`, `printer.gd` | Mise en page d'une page ancienne, impression en texture |
+| `atlas_art.gd`, `engraving.gdshader` | Anciennes illustrations et filtre de gravure, plus utilisés depuis la 0.29 |
+| `tome.gd`, `page.gdshaderinc`, `parchment.gdshader`, `parchment_read.gdshader`, `vellum.gdshader`, `leather.gdshader`, `tranche.gdshader` | Le livre en relief : cuir, laiton, feuilles, pages en vol. Partagé par l'Arche et la lecture. Une feuille posée occupe exactement les pixels de la page au repos (`lift` la rapproche de l'œil sans la déplacer à l'écran) |
+| `reader.gd` | Lecture de l'Atlas : le même livre sous une lampe, onglets, molette, flèches, bruit de feuille |
 | `frame.gd` | Zone d'interface de 1440 × 880 centrée dans l'écran. `Frame.side` : marge de chaque côté ; `Frame.cover()` : fond qui couvre tout ; `Frame.ray()` : rayon sous un point de l'interface. Ne jamais appeler `camera.project_ray_normal` avec une position d'interface |
 | `interface.gd`, `frost.gdshader`, `glass_plain.gdshader` | Palette et composants communs à tous les écrans : verre dépoli, boutons en pilule, icônes rondes |
 | `dock.gd` | Barre du bas : une icône par machine (sauf l'Atlas), nom au survol, tiroirs de petites actions, recherche |
 | `tally.gd` | Compteurs du haut, feuille suivie et fil des envois manuels |
 | `signs.gd` | Repères sur la vue : nouveaux astres, famille recherchée, loupe |
 | `portraits.gd`, `medallion.gdshader` | Portraits des 18 familles et anneaux d'avancement |
+| `drifter.gd` | Astronaute du menu, modelé et animé par le code |
 | `launch_menu.gd`, `lab_schematic.gd`, `temporal_loom.gd` | Menu, schémas de recherche, animation de l'écran du Big Bang |
 
 ## Contrats de l'économie

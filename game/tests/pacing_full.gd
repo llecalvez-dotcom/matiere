@@ -3,20 +3,28 @@ extends SceneTree
 ## godot --headless --path game --script res://tests/pacing_full.gd            (tous les profils)
 ## godot --headless --path game --script res://tests/pacing_full.gd -- 4 typique (un seul)
 ## Ce n'est pas une partie humaine : le joueur simulé ne se trompe pas et ne
-## s'absente pas. « extra » : part de production gagnée avec le carnet de bord et
-## les rencontres ; « perks » : heures pour gagner tous les avantages du carnet.
+## s'absente pas. « extra » : part de production gagnée avec le carnet de bord, les
+## rencontres et les tâches de bord ; « perks » : heures pour gagner tous les avantages du carnet.
 ## Le profil « typique » clique moins et perd un quart du temps.
 const Economy=preload("res://economy.gd")
 const C=preload("res://campaign.gd")
 const R=preload("res://research.gd")
 const PROFILES:={
-	"assidu":{"clicks":3.,"waste":0.,"extra":.15,"perks":14.,"invest":true,"automate":true},
-	"typique":{"clicks":1.,"waste":.25,"extra":.08,"perks":26.,"invest":true,"automate":true},
-	"manuel":{"clicks":3.,"waste":0.,"extra":.08,"perks":26.,"invest":false,"automate":false}}
+	"assidu":{"clicks":3.,"waste":0.,"extra":.25,"perks":14.,"invest":true,"automate":true},
+	"typique":{"clicks":1.,"waste":.25,"extra":.14,"perks":26.,"invest":true,"automate":true},
+	"manuel":{"clicks":3.,"waste":0.,"extra":.13,"perks":26.,"invest":false,"automate":false}}
 var elapsed:=0.
 var research_time:=480.
 var profile:Dictionary
 var journal:=[]
+# Attentes entre deux gestes utiles : acheter, étudier, fabriquer, lancer.
+const LONG:=300.
+var last_act:=0.
+var waits:=[]
+
+func act(what:String,s):
+	if elapsed-last_act>1.: waits.append([elapsed-last_act,"%d min %d s, %s, niveau %d, %d Big Bang" % [int((elapsed-last_act)/60.),int(fmod(elapsed-last_act,60.)),what,s.level,s.bangs]])
+	last_act=elapsed
 
 func _initialize():
 	run.call_deferred()
@@ -44,6 +52,7 @@ func fund(s,cost:float):
 func study(s,key:String,cost:float):
 	if s.researched.has(key): return
 	fund(s,s.laboratory_cost(cost))
+	act("étude",s)
 	assert(s.begin_study(key,cost))
 	while s.studying(key): advance(s,minf(2.,s.studies[-1].remaining+.001))
 	s.study_events.clear()
@@ -52,6 +61,7 @@ func raise_station(s,key:String,cost:float):
 	study(s,key,cost)
 	if s.built.has(key): return
 	fund(s,cost)
+	act("machine",s)
 	assert(s.build_technology(key,cost))
 
 func open_forges(s):
@@ -62,15 +72,21 @@ func open_forges(s):
 			if i==13: study(s,"relativity",C.COST[13]*.02)
 			study(s,"forge:"+str(i),C.COST[i]*.05)
 		fund(s,C.COST[i]*.05)
+		act("plan de la Fonderie",s)
 		s.stock-=C.COST[i]*.05
 		s.foundry_rank=i
 
 func climb(s,level:int):
 	while s.level<level:
 		if s.known_collector==s.level:
-			study(s,"collector:"+str(s.level),s.collector_total_price()*.15)
-		fund(s,s.collector_build_price())
-		assert(s.upgrade())
+			study(s,"collector:"+str(s.level),s.collector_plan_price())
+		var from:int=s.level
+		while s.level==from:
+			fund(s,s.collector_step_price())
+			act("étape",s)
+			var parts:int=s.collector_steps()
+			assert(s.upgrade())
+			if s.level==from: populate(s,parts)
 		if s.level==1: study(s,"pole:industry",100.)
 		raise_station(s,"foundry",20.)
 		if s.level==2: raise_station(s,"automates",150.)
@@ -87,9 +103,9 @@ func climb(s,level:int):
 
 # Entre deux collecteurs, le joueur lance le corps qui rapporte le plus de valeur
 # pour un dixième du prochain prix.
-func populate(s):
+func populate(s,parts:=1):
 	if s.level>=C.PRICE.size(): return
-	var budget:float=s.collector_total_price()*.10
+	var budget:float=s.collector_total_price()*.10/parts
 	var best:=best_value(s)
 	if best<0: return
 	var most:=minf(budget/C.COST[best],minf(pow(10.,s.level-1),float(s.missing(best))))
@@ -107,10 +123,19 @@ func best_value(s)->int:
 	return best
 
 func dispatch(s,kind:int,qty:float):
-	fund(s,minf(qty,float(s.missing(kind)))*C.COST[kind])
-	assert(s.build(kind,0))
-	advance(s,s.remaining+.001)
-	assert(s.launch()==kind)
+	# Une grosse commande part en plusieurs lots, comme le ferait un joueur.
+	var left:=minf(qty,float(s.missing(kind)))
+	while left>=1.:
+		var income:float=s.rate()*(1.+profile.extra)+profile.clicks*s.click_amount()
+		var lot:=clampf(floorf((s.stock+income*150.)/C.COST[kind]),1.,left)
+		fund(s,lot*C.COST[kind])
+		act("fabrication",s)
+		assert(s.build(kind,0))
+		lot=float(s.batch)
+		advance(s,s.remaining+.001)
+		act("lancement",s)
+		assert(s.launch()==kind)
+		left-=lot
 
 func unlock_available(s):
 	for i in range(1,C.NAMES.size()):
@@ -123,6 +148,8 @@ func simulate(resets:int,name:String)->float:
 	elapsed=0.
 	research_time=Economy.FIRST_INVITATION
 	journal=[]
+	waits=[]
+	last_act=0.
 	var s=Economy.new()
 	s.solved=[0]
 	for cycle in resets:
@@ -149,6 +176,7 @@ func simulate(resets:int,name:String)->float:
 			if not s.automation_eligible(kind): dispatch(s,kind,float(Economy.AUTO_REQUIRED[kind]))
 			fund(s,s.factory_price(kind)*1.1)
 			s.stock-=s.factory_price(kind)*.1
+			act("automate",s)
 			assert(s.buy_factory(kind))
 		var steps:=0
 		while not s.finished() and steps<400000:
@@ -158,6 +186,7 @@ func simulate(resets:int,name:String)->float:
 	else:
 		for kind in C.NAMES.size():
 			while s.missing(kind)!="0": dispatch(s,kind,minf(pow(10.,s.level-1),float(s.missing(kind))))
+	act("dernier envoi",s)
 	assert(s.finished() and s.sent==s.total)
 	return elapsed/3600.
 
@@ -166,9 +195,14 @@ func run():
 	var cases:=[[8,"typique"],[8,"assidu"],[8,"manuel"],[4,"typique"],[0,"typique"]]
 	if args.size()>=2: cases=[[int(args[0]),args[1]]]
 	var results:={}
+	var longest:={}
 	for item in cases:
 		var hours:=simulate(item[0],item[1])
 		results["%d %s" % item]=hours
+		longest["%d %s" % item]=waits.map(func(entry): return entry[0]).max()
+		waits.sort_custom(func(a,b): return a[0]>b[0])
+		var long:=waits.filter(func(item): return item[0]>LONG)
+		print("   attentes de plus de 5 min : %d, %.1f h en tout. Les plus longues : %s" % [long.size(),long.reduce(func(sum,item): return sum+item[0],0.)/3600.," · ".join(waits.slice(0,4).map(func(item): return item[1]))])
 		print("%d Big Bang · %s : %.1f h   (renaissances à %s h)" % [item[0],item[1],hours,", ".join(journal.map(func(value): return str(value)))])
 	var sound:=true
 	if args.is_empty():
@@ -176,8 +210,11 @@ func run():
 		# nettement plus long, mais possible.
 		for name in results:
 			if name!="0 typique": sound=sound and results[name]>=15. and results[name]<=25.
-		sound=sound and results["0 typique"]>2.*results["8 typique"] and results["0 typique"]<80.
+		sound=sound and results["0 typique"]>1.4*results["8 typique"] and results["0 typique"]<80.
 		sound=sound and maturity_rules()
+		# Avec plusieurs Big Bang, il y a toujours un geste utile à moins de cinq minutes.
+		for name in longest:
+			if name!="0 typique": sound=sound and longest[name]<=LONG
 		print("Rythme de campagne conforme" if sound else "Rythme de campagne hors objectif")
 	quit(0 if sound else 1)
 

@@ -57,6 +57,44 @@ func run():
 		var visible_tanks:=0
 		for tank in works.reservoirs: visible_tanks+=int(tank.visible)
 		assert(visible_tanks==expected)
+	# Un grand palier se paie en étapes, ici trois : chacune produit aussitôt.
+	state.level=12
+	state.known_collector=13
+	state.collector_step=0
+	state.collector_parts=3
+	state.stock=state.collector_step_price()*.5
+	assert(state.collector_steps()==3 and not state.upgrade())
+	var flat:float=state.rate()
+	var whole:float=state.collector_build_price()
+	for step in 3:
+		var price:float=state.collector_step_price()
+		state.stock=price*1.001
+		assert(is_equal_approx(price*3.,whole) and state.upgrade())
+		assert(state.stock<price*.01)
+		if step==2: break
+		assert(state.level==12 and state.collector_step==step+1)
+		assert(is_equal_approx(state.rate(),flat*(1.+.15*(step+1))))
+		state.stock=0.
+		settle(game)
+		assert(absf(works.matter.column.fill-(step+1)/3.)<.01)
+	assert(state.level==13 and state.collector_step==0)
+	# Assez de matière pour tout : le palier se construit d'un coup, au même prix.
+	state.known_collector=14
+	state.stock=state.collector_build_price()
+	assert(state.upgrade() and state.level==14 and state.collector_step==0)
+	# Une étape survit à la sauvegarde et s'efface avec le cycle.
+	state.known_collector=15
+	assert(state.collector_parts>=3)
+	state.collector_parts=7
+	state.stock=state.collector_step_price()
+	assert(state.upgrade() and state.collector_step==1)
+	game.save(true)
+	var copy=load("res://economy.gd").new()
+	copy.load_game(SAVE)
+	assert(copy.level==14 and copy.collector_step==1 and copy.collector_steps()==7)
+	state.collector_step=0
+	state.known_collector=1
+	state.level=34
 	state.stock=state.collector_build_price()*2.
 	settle(game)
 	assert(shown(works,1,"ready")==1. and works.matter.column.fill>.99)
@@ -128,7 +166,7 @@ func run():
 		if pieces[i]!=space.machines[4].lit: assert(pieces[i].material_override==before[i])
 	# Au laboratoire, le panneau, la lampe et le microscope touchent le plan de travail.
 	var desk:Node3D=space.machines[6].base
-	for spot in [Vector3(0,0,-.10),Vector3(-.65,0,.29),Vector3(.43,0,.24)]:
+	for spot in [Vector3(0,0,-.13),Vector3(-.65,0,.03),Vector3(.622,0,.008)]:
 		var lowest:=9.
 		for piece in desk.find_children("*","MeshInstance3D",true,false):
 			var box:AABB=desk.global_transform.affine_inverse()*piece.global_transform*piece.get_aabb()

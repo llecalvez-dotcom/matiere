@@ -22,6 +22,7 @@ func run():
 	game.enter_ship()
 	var entries:Array=game.archive_entries()
 	assert(entries.size()==18+35+82+2+12+3)
+	var total:int=entries.size()+27 # La page de titre et les 26 pages de la Chronique.
 	var i:=-2
 	var seen:=0
 	game.archive_chapter=0
@@ -35,13 +36,13 @@ func run():
 		await process_frame
 		await process_frame
 		await RenderingServer.frame_post_draw
-		if not folder.is_empty() and i in [0,18,20,22,24,26,28,30,32,120]:
+		if not folder.is_empty() and i in [0,4,10,18,26,28,46,58,70,150]:
 			await create_timer(.25).timeout
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(folder[0].path_join("atlas-page-%d.png" % i))
 		assert(game.dialog=="atlas")
-	assert(seen==entries.size())
+	assert(seen==total)
 	game.close_dialog()
 	DirAccess.remove_absolute(SAVE)
-	print("OK : %d pages, toutes les illustrations et les photos" % entries.size())
+	print("OK : %d pages, toutes les illustrations et les photos" % total)
 	quit()

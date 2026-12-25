@@ -273,7 +273,13 @@ func aim_at(point:Vector2):
 		if not companion.is_empty():
 			if game!=null: game.play(660)
 			approach(companion,{},stage.departure(companion))
-		elif stage.arrived(): stage.share_goal=stage.share_framed
+		elif stage.arrived():
+			var next:=neighbour()
+			# Loin du cadrage d'arrivée, un clic y ramène ; sinon il passe à la suite du système.
+			if next.is_empty() or absf(log(stage.share_goal/stage.share_framed))>.2: stage.share_goal=stage.share_framed
+			else:
+				if game!=null: game.play(660)
+				approach(next,{},stage.departure(next))
 		return
 	# Pendant le retour, l'astre qui s'éloigne se rattrape d'un clic.
 	if is_instance_valid(stage) and point.distance_to(MIDDLE)<maxf(40.,stage.share*stage.span*440.):
@@ -283,6 +289,20 @@ func aim_at(point:Vector2):
 	if choice[0].is_empty() and choice[1].is_empty(): return
 	if game!=null: game.play(660)
 	approach(choice[0],choice[1])
+
+## Sans instruments, le curseur reste au centre, sur l'astre lui-même : chaque clic
+## mène au corps suivant du système, puis revient à l'étoile.
+func neighbour()->Dictionary:
+	if not bare or selected.is_empty(): return {}
+	if not stage.companions.is_empty(): return stage.companions[0].entry
+	# Une planète, puis ses lunes, puis la planète suivante : tout le système y passe.
+	var body:Dictionary=selected
+	while body.get("orbit",false):
+		var family:Array=space.rocks.orbit_children(body.orbit_parent,false).slice(0,stage.COMPANIONS)
+		for i in family.size():
+			if is_same(family[i],body) and i+1<family.size(): return family[i+1]
+		body=body.orbit_parent
+	return {} if is_same(body,selected) else body
 
 func resume():
 	stage.resume()

@@ -1,7 +1,6 @@
 extends "res://interface.gd"
 
-var astronaut:TextureRect
-var clock:=0.
+const Drifter=preload("drifter.gd")
 
 func build(resume:bool,start:Callable,quit_game:Callable):
 	var sky:=ColorRect.new()
@@ -11,12 +10,7 @@ func build(resume:bool,start:Callable,quit_game:Callable):
 	put(self,sky,0,0,1440,880)
 	sky.resized.connect(func(): material.set_shader_parameter("aspect",sky.size.x/880.))
 	Frame.cover(sky)
-	astronaut=TextureRect.new()
-	astronaut.texture=load("res://astronaut.png")
-	astronaut.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	astronaut.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	astronaut.modulate=Color("d8e0dac8")
-	put(self,astronaut,515,72,360,360)
+	put(self,Drifter.new(),490,30,400,400)
 	var pale:=WHITE
 	var muted:=MUTED
 	label(self,"A R C H E    /    0 1",87,66,620,43,20,muted,true)
@@ -30,9 +24,3 @@ func build(resume:bool,start:Callable,quit_game:Callable):
 	label(card,"Entrée pour "+("reprendre" if resume else "commencer"),36,328,380,28,14,muted,false,1)
 	label(self,"Ce jeu contient des éclairs lumineux. Tu peux les adoucir dans les réglages.",744,804,600,39,15,muted,false,2)
 	label(self,"Version "+str(ProjectSettings.get_setting("application/config/version")).trim_suffix(".0"),90,804,600,39,15,muted)
-
-func _process(dt):
-	if is_instance_valid(astronaut):
-		clock+=dt
-		astronaut.position.y=72.+8.*sin(clock*.65)
-		astronaut.rotation=.035*sin(clock*.42)

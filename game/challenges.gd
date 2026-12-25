@@ -25,6 +25,7 @@ const LIST:={
 	"pause":[3,"seat","Contempler","%s minutes sur la banquette",[1,10,30]],
 	"marche":[3,"walk","Les cent pas","%s mètres dans l’Arche",[200,1000,4000]],
 	"saut":[3,"dodge","Pieds légers","%s sauts",[10,60,200]],
+	"taches":[3,"wrench","Bon équipage","%s tâches de bord réussies",[5,30,100]],
 	"moment":[3,"ledger","Assidu","%s défis du moment validés",[5,20,60,100]],
 	"esquive":[4,"dodge","Pilote","%s esquives réussies",[1,3,6]],
 	"tir":[4,"aim","Fine gâchette","%s dangers détruits au canon",[1,3,6]],
@@ -45,7 +46,7 @@ const PERKS:={
 	"radar":["bell","Radar","Rencontres 15 % plus fréquentes",[4,9]],
 	"filtre":["filter","Grand filtre","Filtre vidé : +5 s de production",[2,4,7]],
 	"poche":["layers","Établi de poche","Lots de 10 depuis la barre du bas",[5]],
-	"paillasse":["plus","Nouvelle chambre","Une chambre d’étude de plus",[6]],
+	"paillasse":["plus","Nouveau cadre","Un cadre d’étude de plus sur le bureau",[6]],
 	"blindage":["shield","Blindage","Les fissures coûtent moins cher",[3,8]]}
 var game
 var ready:Dictionary={} # Défis dont le palier est atteint, à valider.
@@ -229,6 +230,6 @@ func effect(id:String,ranks:int)->String:
 		"radar": return "−%d %% d’attente" % roundi((1.-pow(.85,ranks))*100.)
 		"filtre": return "%d s de production" % (5+ranks*5)
 		"poche": return "lots de 1, 3 et 10"
-		"paillasse": return "%d chambres" % (2+ranks)
+		"paillasse": return "%d cadres" % (2+ranks)
 		"blindage": return "−%d %% par fissure" % [12,8,5][mini(2,ranks)]
 	return ""

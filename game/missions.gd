@@ -38,7 +38,7 @@ func build(owner_game):
 	strip_name=label(strip,"",50,0,236,42,14,WHITE)
 	strip_name.clip_text=true
 	strip_gauge=gauge(strip,50,36,226,2.)
-	cover=tile(strip,0,0,306,44,func(): game.open_log(),false,22)
+	cover=tile(strip,0,0,306,44,press,false,22)
 	dress(cover,CLEAR,Color(1,1,1,.07),CLEAR,WHITE,22)
 	strip.hide()
 	restore()
@@ -111,7 +111,7 @@ func draft(type:String)->Dictionary:
 			for kind in buildable():
 				if s.bodies[kind]=="0" and soon(s.COSTS[kind],420.): return {"kind":kind,"goal":"1"}
 		"palier":
-			if s.level<C.PRICE.size() and s.known_collector>s.level and s.solved.has(0) and soon(s.collector_build_price(),480.): return {"kind":0,"goal":"1"}
+			if s.level<C.PRICE.size() and s.known_collector>s.level and s.solved.has(0) and soon(s.collector_step_price(),480.): return {"kind":0,"goal":"1"}
 		"automate":
 			if s.built.has("automates"):
 				for kind in 18:
@@ -165,7 +165,7 @@ func turn(shelf:int):
 
 func remember():
 	var s=game.state
-	memory={"manual":s.manual_sent.duplicate(),"level":s.level,"ranks":s.factory_ranks.duplicate(),"laws":s.researched.size()}
+	memory={"manual":s.manual_sent.duplicate(),"level":s.level*100+s.collector_step,"ranks":s.factory_ranks.duplicate(),"laws":s.researched.size()}
 
 func add(page:Dictionary,quantity:String):
 	if page.get("won",false): return
@@ -208,7 +208,7 @@ func step(dt:float):
 			"canon","premier":
 				var sent:String=C.plus(s.manual_sent[page.kind],memory.manual[page.kind],-1)
 				if sent!="0": add(page,sent)
-			"palier": if s.level>memory.level: add(page,"1")
+			"palier": if s.level*100+s.collector_step>memory.level: add(page,"1")
 			"loi": if s.researched.size()>memory.laws: add(page,"1")
 			"automate":
 				for i in 18:
@@ -298,26 +298,59 @@ func paint(holder:Control,glyph:String,color:Color):
 	for child in holder.get_children(): child.queue_free()
 	icon(holder,glyph,11,14,color,.92)
 
+## Ce qu'il y a de plus utile à faire maintenant : {text, note, glyph, share, go}.
+## Une tâche de bord d'abord, puis ce qui est prêt et payable, puis un défi du moment.
+func now()->Dictionary:
+	var s=game.state
+	if is_instance_valid(game.duties) and not game.duties.current.is_empty():
+		var duties=game.duties
+		return {"text":duties.title(),"note":duties.LIST[duties.current.type][1],"glyph":duties.glyph(),"share":duties.share(),"go":duties.go}
+	var visit:=func(id:int): return func(): game.space.travel_to(id)
+	if s.construction>=0 and s.remaining<=0.: return {"text":"À lancer : "+C.NAMES[s.construction].to_lower(),"note":"À la Fonderie","glyph":"launch","share":0.,"go":visit.call(5)}
+	if s.solved.has(0) and s.known_collector>s.level and s.level<C.PRICE.size() and s.stock>=s.collector_step_price():
+		var parts:int=s.collector_steps()
+		return {"text":"Construis le Collecteur" if parts==1 else "Collecteur : étape %d sur %d" % [s.collector_step+1,parts],"note":"La matière est prête","glyph":"collector","share":0.,"go":visit.call(1)}
+	if s.known_click_rank>s.click_rank and s.stock>=s.click_upgrade_price(s.click_rank)*.5: return {"text":"Installe l’amplificateur","note":"Au Collecteur","glyph":"collector","share":0.,"go":visit.call(1)}
+	if game.forge_plan_cost()>0. and s.built.has("foundry") and s.stock>=game.forge_plan_cost(): return {"text":"Pose un nouveau plan","note":"À la Fonderie","glyph":"foundry","share":0.,"go":visit.call(5)}
+	if s.studies.size()<s.study_bays():
+		for option in game.laboratory_options():
+			if s.stock>=s.laboratory_cost(option[2]): return {"text":"Une étude est à ta portée","note":"Au laboratoire","glyph":"lab","share":0.,"go":visit.call(6)}
+	if s.built.has("archives") and game.returned_pages()>0: return {"text":"Une page de l’Atlas est revenue","note":"Son encre vient de reparaître","glyph":"atlas","share":0.,"go":visit.call(4)}
+	return {}
+
+func press():
+	if strip_goal.has("go"): strip_goal.go.call()
+	else: game.open_log()
+
+var strip_goal:Dictionary={}
 func refresh():
 	if strip==null: return
 	var page:=headline()
 	var waiting:int=ready_count()+game.feats.ready.size()
-	strip.visible=active() and (not page.is_empty() or waiting>0 or not toast.is_empty())
+	var goal:=now() if active() else {}
+	# Une tâche en cours passe avant les défis à valider ; le reste attend après eux.
+	if waiting>0 and game.duties.current.is_empty(): goal={}
+	strip_goal=goal if toast.is_empty() else {}
+	strip.visible=active() and (not page.is_empty() or waiting>0 or not goal.is_empty() or not toast.is_empty())
 	if not strip.visible: return
-	var win:=waiting>0 or not toast.is_empty()
-	var glyph:String="check" if win else TYPES[page.type][2]
+	var win:=not toast.is_empty() or (goal.is_empty() and waiting>0)
+	var glyph:String="check" if win else goal.glyph if not goal.is_empty() else TYPES[page.type][2]
 	if glyph!=shown_glyph:
 		shown_glyph=glyph
 		paint(strip_icon,glyph,SAGE)
-	strip_gauge.visible=not win and share(page)>0.
+	var part:float=0. if win else goal.share if not goal.is_empty() else share(page)
+	strip_gauge.visible=part>0.
+	strip_gauge.set_value(part)
 	if win:
 		write(strip_name,toast.text if not toast.is_empty() else ("1 défi à valider" if waiting==1 else "%d défis à valider" % waiting),236.)
 		cover.tooltip_text="Carnet de défis   ·   C"
+	elif not goal.is_empty():
+		write(strip_name,goal.text,236.)
+		cover.tooltip_text=goal.note+"   ·   Clique pour y aller"
 	else:
 		var text:=words(page)
 		write(strip_name,text[0],236.)
 		cover.tooltip_text=(count(page)+"   ·   " if count(page)!="" else "")+text[1]
-		strip_gauge.set_value(share(page))
 
 ## Hauteur où peuvent s'afficher les annonces sans cacher le carnet.
 func bottom()->float:

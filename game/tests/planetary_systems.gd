@@ -98,6 +98,22 @@ func run():
 	assert(scope.stage.companions.size()==1 and scope.stage.companions[0].entry.render_id==moon.render_id)
 	game.observatory.select_parent()
 	assert(scope.selected.render_id==sun.render_id and scope.stage.companions.size()==3)
+	# Sans instruments, le curseur est au centre : cliquer fait le tour du système,
+	# planètes et lunes comprises, puis ramène à l'étoile.
+	assert(scope.bare)
+	var visited:Array=[]
+	for turn in 8:
+		for i in 60: scope._process(.05)
+		scope.aim_at(Vector2(720.,440.))
+		visited.append(scope.selected.render_id)
+		if scope.selected.render_id==sun.render_id: break
+	assert(visited.size()==5 and visited.has(moon.render_id) and visited[-1]==sun.render_id)
+	for planet in planets: assert(visited.count(planet.render_id)==1)
+	# De près, un clic recule d'abord au cadrage.
+	for i in 60: scope._process(.05)
+	scope.zoom_by(1.8)
+	scope.aim_at(Vector2(720.,440.))
+	assert(scope.selected.render_id==sun.render_id and is_equal_approx(scope.stage.share_goal,scope.stage.share_framed))
 	game.close_dialog()
 	assert(rocks.visible)
 	game.save(true)

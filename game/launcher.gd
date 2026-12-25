@@ -205,6 +205,18 @@ func fire_salvo(entries:Array,enabled:bool):
 		shots.append(entry)
 		total_quantity=C.plus(total_quantity,entry.get("quantity","1"))
 
+## Le tir tel qu'il sera vu, montré aux seules caméras de `warmup.gd`. Sa lueur est
+## réelle : dès qu'elle s'allume, toute la cabine change de matière éclairée.
+func rehearse(on:bool,layer:int):
+	if not shots.is_empty(): return
+	for item in [flash,sparks]+mechanism.find_children("*","GeometryInstance3D",true,false): item.layers=layer if on else 1
+	mechanism.visible=on
+	flash.visible=on
+	spark_mesh.visible_instance_count=1 if on else 0
+	glow_light.light_energy=.002 if on else 0.
+	mechanism.position=MOUNT
+	barrel.position.y=0.
+
 func stop_fire():
 	current={}
 	shots.clear()

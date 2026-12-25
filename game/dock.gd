@@ -123,7 +123,7 @@ func refresh():
 	for id in slots:
 		var status:=status_of(id)
 		var slot:Dictionary=slots[id]
-		slot.lamp.visible=status[2]
+		slot.lamp.visible=status[2] or not game.duties.current.is_empty() and game.duties.place()==id
 		slot.gauge.visible=status[1]>=0.
 		slot.gauge.set_value(maxf(0.,status[1]),SAGE)
 	name_it()
@@ -165,7 +165,7 @@ func status_of(id:int)->Array:
 			if s.level>=C.MODULE.size(): return ["Niveau max",1.,false]
 			if s.known_click_rank>s.click_rank: return ["Amplificateur",-1.,true]
 			if s.known_collector<=s.level: return ["Plan requis",-1.,false]
-			var cost:float=s.collector_build_price()
+			var cost:float=s.collector_step_price()
 			return ["À construire" if s.stock>=cost else (delay(wait_for(cost)) if s.rate()>0. else game.number(cost)+" matière"),s.stock/cost,s.stock>=cost]
 		5:
 			if s.construction>=0:
@@ -275,11 +275,12 @@ func collector_drawer(center:float):
 			note.text="Production au maximum"
 			return
 		title.text="Suivant : "+C.MODULE[s.level]
-		var cost:float=s.collector_build_price()
+		var step:="étape %d sur %d" % [s.collector_step+1,s.collector_steps()] if s.collector_steps()>1 else ""
+		var cost:float=s.collector_step_price()
 		line.set_value(s.stock/cost,SAGE)
 		if s.known_collector<=s.level: note.text="Le plan reste à étudier au laboratoire"
-		elif s.stock>=cost: note.text="Assez de matière : va le construire"
-		else: note.text="%s / %s%s" % [game.number(s.stock),game.number(cost),eta(cost)])
+		elif s.stock>=cost: note.text="Assez de matière : va le construire" if step=="" or s.stock>=s.collector_build_price() else "Prêt : "+step
+		else: note.text=(step.capitalize().replace(" Sur "," sur ")+"   ·   " if step!="" else "")+"%s / %s%s" % [game.number(s.stock),game.number(cost),eta(cost)])
 	var purge:=action(drawer,"",14,156,422,60,game.purge_filter,true,18)
 	icon(purge,"filter",18,16,INK)
 	live.append(func():

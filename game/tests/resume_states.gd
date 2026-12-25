@@ -81,6 +81,21 @@ func run():
 	await quit_game(game)
 	game=await start()
 	check(game.threats.breaches.size()==1 and float(game.state.comfort.danger_in)>1000.,"Un choc encaissé ne se rejoue pas")
+	# Une énigme commencée se retrouve telle qu'on l'a laissée.
+	var open:=-1
+	for i in range(1,82):
+		if not game.blank_draft(i).is_empty() and typeof(game.blank_draft(i)[0])==TYPE_INT:
+			open=i
+			break
+	var answer:Array=game.blank_draft(open)
+	answer[0]=1
+	game.drafts[open]=answer
+	await quit_game(game)
+	game=await start()
+	check(game.drafts.get(open,[])==answer,"La réponse commencée est gardée")
+	game.state.solved.append(open)
+	game.save(true)
+	check(not game.state.comfort.has("drafts"),"Une énigme résolue ne laisse pas de brouillon")
 	# Quitter pendant une écriture en arrière-plan.
 	game.background_save=true
 	game.state.stock=777.

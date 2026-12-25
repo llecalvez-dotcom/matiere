@@ -1,4 +1,4 @@
-# Données de campagne 0.25 — référence de lecture
+# Données de campagne 0.29 — référence de lecture
 
 Tableaux extraits des constantes GDScript. Après toute modification d'équilibrage, le code demeure la référence. Les quotas sont des objectifs du jeu et des extrapolations cosmologiques ; ils ne constituent pas un recensement scientifique exact. Repères et sources : [sources.md](sources.md).
 
@@ -137,14 +137,17 @@ Le niveau minimal n'est qu'une condition d'éligibilité. La première énigme e
 | Fissure | −12 % de production, trois au plus ; quatre clics pour la réparer, 15 s de production gagnées | `hull` (`economy.gd`), `MENDS`, `REWARDS` |
 | Défi du moment validé | 6 à 40 s de production, 20 au minimum ; 45 s avant le suivant | `TYPES`, `PAUSE` (`missions.gd`) |
 | Récolte au clic | Valeur de base des expériences, plus 0,75 % d'une seconde de production (+1 % par matière gagnée aux expériences) ; branche « Clics » et « Main sûre » multiplient le tout | `HAND`, `click_amount` (`economy.gd`) |
+| Grands paliers du Collecteur | À partir du niveau 9, prix du tableau `PRICES` × 2. Construction en étapes de même prix, dont le nombre (3 à 30) est fixé au début du palier pour qu'une étape représente environ 150 s de production ; il est sauvegardé. Avant le niveau 9, un palier trop cher est découpé de la même façon. Toutes les étapes d'un palier donnent ensemble +45 % de production environ. Tout payer d'un coup coûte pareil. L'étude du plan ne coûte jamais plus qu'une étape. Les étapes s'effacent au Big Bang | `STEPS_FROM`, `STEP_TIME`, `STEPS_MAX`, `LEVEL_GAIN`, `plan_collector`, `collector_plan_price` (`economy.gd`) |
+| Assemblage à la main | 180 s au plus, quel que soit l'objet | `MANUAL_MAX` (`economy.gd`) |
+| Tâche de bord | 12 s de production, 30 au minimum ; la suivante 50 à 95 s après la fin de la précédente ; s'efface après 200 s sans un geste | `REWARD`, `WAIT`, `PATIENCE` (`duties.gd`) |
 | Stock hors ligne | 5 % de la production, quatre heures au plus, à partir de cinq minutes d'absence ; un meilleur stock remplace celui qui attendait | `OFFLINE_FROM`, `load_game` (`economy.gd`) |
 | Rythme général | Production × 12, durées de fabrication × 0,25 ; 5 s au moins à la main | `YIELD`, `WORK`, `SHOW_TIME` (`economy.gd`) |
-| Étude au laboratoire | 6 à 57 s pour le Collecteur, 10 à 61 s pour la Fonderie, 8 à 46 s pour un automate, 8 à 70 s pour le reste ; deux chambres | `study_time`, `LAW_TIME`, `STUDY_BAYS` (`economy.gd`) |
+| Étude au laboratoire | 6 à 57 s pour le Collecteur, 10 à 61 s pour la Fonderie, 8 à 46 s pour un automate, 8 à 70 s pour le reste ; deux cadres | `study_time`, `LAW_TIME`, `STUDY_BAYS` (`economy.gd`) |
 | Première fin de vie de chaque sorte | 20 s de production et une page d'Atlas | `reveal` (`main.gd`) |
 
 ## Carnet de défis
 
-28 défis au long cours, un à quatre paliers chacun. Le palier 1 donne 1 insigne, le palier 2 en donne 2, et ainsi de suite ; la victoire en donne 5. Seuils et chapitres : `LIST` dans `challenges.gd`.
+29 défis au long cours, un à quatre paliers chacun. Le palier 1 donne 1 insigne, le palier 2 en donne 2, et ainsi de suite ; la victoire en donne 5. Seuils et chapitres : `LIST` dans `challenges.gd`.
 
 | Avantage | Effet par rang | Coût des rangs |
 |---|---|---|
@@ -156,19 +159,21 @@ Le niveau minimal n'est qu'une condition d'éligibilité. La première énigme e
 | Radar | Rencontres 15 % plus fréquentes | 4, 9 |
 | Grand filtre | Filtre vidé : +5 s de production | 2, 4, 7 |
 | Établi de poche | Lots de 10 depuis la barre | 5 |
-| Nouvelle chambre | Une chambre d'étude de plus | 6 |
+| Nouveau cadre | Un cadre d'étude de plus | 6 |
 | Blindage | Fissure à −8 %, puis −5 % | 3, 8 |
 
 Les avantages survivent au Big Bang.
 
 ## Durées simulées
 
-| Big Bang | Profil | Durée |
-|---:|---|---:|
-| 8 | Typique (1 clic/s, un quart du temps perdu) | 19,4 h |
-| 8 | Assidu (3 clics/s) | 15,2 h |
-| 8 | Manuel, sans automates ni améliorations de clic | 23,0 h |
-| 4 | Typique | 19,8 h |
-| 0 | Typique | 47,1 h |
+| Big Bang | Profil | Durée | Plus longue attente entre deux actions payables |
+|---:|---|---:|---:|
+| 8 | Typique (1 clic/s, un quart du temps perdu) | 19,4 h | 3 min 45 |
+| 8 | Assidu (3 clics/s) | 15,1 h | 3 min |
+| 8 | Manuel, sans automates ni améliorations de clic | 23,0 h | 3 min |
+| 4 | Typique | 20,0 h | 3 min 45 |
+| 0 | Typique | 34,6 h | 7 min (13 attentes de plus de 5 min) |
 
-Chaque Big Bang repart de zéro, plans compris. Obtenues avec `tests/pacing_full.gd`, qui compte 8 % de production en plus pour le carnet et les rencontres (15 % pour le profil assidu). Les avantages du carnet arrivent peu à peu (14 h pour tous les avoir en jouant assidûment, 26 h sinon). Les dangers ne sont pas simulés. Le joueur simulé ne se trompe pas : une vraie partie sera plus longue.
+Chaque Big Bang repart de zéro, plans compris. Obtenues avec `tests/pacing_full.gd`, qui compte 14 % de production en plus pour le carnet, les rencontres et les tâches de bord (25 % pour le profil assidu, 13 % pour le manuel). Les avantages du carnet arrivent peu à peu (14 h pour tous les avoir en jouant assidûment, 26 h sinon). Les dangers ne sont pas simulés. Le joueur simulé ne se trompe pas : une vraie partie sera plus longue.
+
+Avant la 0.27, le profil typique à huit Big Bang passait 9,8 h sur 19,5 h dans 88 attentes de plus de cinq minutes. Ces attentes ne comptent que les actions payables : dans l'Arche, une tâche de bord ou une rencontre se présente en 95 s au plus (`tests/duties.gd`, trois heures simulées sans rien toucher).

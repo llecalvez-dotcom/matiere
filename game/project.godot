@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Matiere"
-config/version="0.25.0"
+config/version="0.29.0"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Matiere-Arche-05"
 run/main_scene="res://main.tscn"

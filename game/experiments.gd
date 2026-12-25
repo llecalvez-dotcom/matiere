@@ -3,7 +3,8 @@ extends RefCounted
 ## (numéros 18 à 81) : ne jamais changer l'ordre de cette liste.
 ##
 ## Sept façons de jouer :
-##  choix    une réponse parmi plusieurs           → [indice]
+##  choix    une réponse, puis ce qu’elle implique → [indice, indice] : la seconde
+##           question empêche de trouver en essayant tout
 ##  ordre    une suite à reconstituer              → indices dans l'ordre
 ##  lier     relier deux colonnes                  → indice de droite pour chaque ligne
 ##  lot      composer un ensemble sous contrainte  → quantité de chaque élément
@@ -40,7 +41,7 @@ const LIST:=[
 	"note":"Trier avant de recycler évite de mélanger des matériaux difficiles à séparer ensuite. Sur un astéroïde, l’eau, les métaux et la roche ont chacun un usage différent."},
 {"code":"E14","level":6,"title":"Crêtes et courants","kind":"choix","art":1,"figure":"detecteurs",
 	"task":"Trois échantillons, trois détecteurs. Lequel contient du fer et du silicium, mais pas de carbone ?",
-	"options":["Échantillon A","Échantillon B","Échantillon C"],"signals":[[1,1,0],[0,1,1],[1,0,0]],"solution":[0],
+	"options":["Échantillon A","Échantillon B","Échantillon C"],"signals":[[1,1,0],[0,1,1],[1,0,0]],"ask":"Lequel contient du carbone ?","proofs":["Échantillon A","Échantillon B","Échantillon C"],"solution":[0,1],
 	"hint":"Cherche les deux premières crêtes hautes et la troisième à plat.",
 	"note":"Chaque élément réagit à des énergies qui lui sont propres. En lisant les pics d’un détecteur, on identifie les éléments d’une roche sans la toucher."},
 {"code":"E15","level":7,"title":"Le transport minéral","kind":"reseau","art":3,
@@ -55,12 +56,12 @@ const LIST:=[
 	"note":"Prendre d’abord le meilleur site ne donne pas toujours le meilleur ensemble. Ce problème, dit du sac à dos, se pose aussi pour choisir les instruments d’une sonde."},
 {"code":"E17","level":8,"title":"La plus dense","kind":"choix","art":4,"figure":"densite",
 	"task":"Trois planètes homogènes. Laquelle est la plus dense ?",
-	"options":["Planète A","Planète B","Planète C"],"mass":[4,9,12],"volume":[2,3,6],"solution":[1],
+	"options":["Planète A","Planète B","Planète C"],"mass":[4,9,12],"volume":[2,3,6],"ask":"Combien vaut sa densité ?","proofs":["2","3","6","9"],"solution":[1,1],
 	"hint":"Divise la masse par le volume. La plus lourde n’est pas forcément la plus dense.",
-	"note":"La Terre est la planète la plus dense du Système solaire. Saturne, bien plus massive, a une densité moyenne plus faible que celle de l’eau."},
+	"note":"La Terre est la planète la plus dense du Système solaire. Saturne, bien plus massive, a une densité moyenne plus faible que celle de l’eau. Ici : 9 pour un volume de 3, donc 3."},
 {"code":"E18","level":8,"title":"Une lune en mouvement","kind":"choix","art":3,"figure":"ellipse",
 	"task":"Cette lune suit une orbite elliptique. À quel point va-t-elle le plus vite ?",
-	"options":["1  ·  Au plus près","2  ·  Sur le côté","3  ·  Au plus loin","4  ·  De l’autre côté"],"solution":[0],
+	"options":["1  ·  Au plus près","2  ·  Sur le côté","3  ·  Au plus loin","4  ·  De l’autre côté"],"ask":"Pourquoi ?","proofs":["La planète la repousse","Son orbite y est plus large","En tombant, elle a pris de l’élan"],"solution":[0,2],
 	"hint":"Regarde la lune tourner : l’écart entre deux images grandit quand elle accélère.",
 	"note":"Au plus près de la planète, le point s’appelle le périastre. La lune y échange de la hauteur contre de la vitesse, comme une balançoire en bas de sa course."},
 {"code":"E19","level":9,"title":"Loi du carré inverse","kind":"reglage","art":9,"figure":"flux",
@@ -70,9 +71,9 @@ const LIST:=[
 	"note":"En s’éloignant, la lumière se répartit sur une sphère de plus en plus grande. Deux fois plus loin, on en reçoit quatre fois moins ; cinq fois plus loin, vingt-cinq fois moins."},
 {"code":"E20","level":9,"title":"Le bon équilibre orbital","kind":"choix","art":3,"figure":"vitesse",
 	"task":"À quelle vitesse faut-il lancer ce satellite pour que son orbite soit un cercle ? Essaie : la trajectoire se dessine.",
-	"options":["Vitesse 1","Vitesse 2","Vitesse 3","Vitesse 4"],"solution":[1],
+	"options":["Vitesse 1","Vitesse 2","Vitesse 3","Vitesse 4"],"ask":"Et sur un cercle plus éloigné ?","proofs":["Il faudrait aller plus vite","La même vitesse suffirait","Il faudrait aller moins vite"],"solution":[1,2],
 	"hint":"Trop lent, il tombe. Trop rapide, il s’échappe.",
-	"note":"Un satellite en orbite tombe en permanence, mais il avance assez vite pour manquer la planète. Sur un cercle, v² = G M / r : ici 16 / 4, donc une vitesse de 2."},
+	"note":"Un satellite en orbite tombe en permanence, mais il avance assez vite pour manquer la planète. Sur un cercle, v² = G M / r : ici 16 / 4, donc une vitesse de 2. Plus loin, la gravité faiblit : il faut aller moins vite."},
 {"code":"E21","level":9,"title":"Le satellite et la Lune","kind":"reglage","art":3,"figure":"periodes",
 	"task":"Un satellite de télévision fait le tour de la Terre en 1 jour, la Lune en 27. Le carré de la période suit le cube de la distance. Combien de fois la Lune est-elle plus loin ?",
 	"dials":[{"name":"Distance de la Lune","min":2,"max":14,"step":1,"unit":" fois"}],"solution":[9],
@@ -80,9 +81,9 @@ const LIST:=[
 	"note":"À 42 000 km du centre de la Terre, un satellite tourne au même rythme qu’elle : il semble fixe dans le ciel. La Lune, à 384 000 km, est neuf fois plus loin."},
 {"code":"E22","level":10,"title":"Transit d’une planète","kind":"choix","art":6,"figure":"transit",
 	"task":"Une planète passe devant une étoile de rayon 10. La lumière baisse de 4 %. Quel est le rayon de la planète ?",
-	"options":["Rayon 1","Rayon 2","Rayon 3","Rayon 4"],"solution":[1],
+	"options":["Rayon 1","Rayon 2","Rayon 3","Rayon 4"],"ask":"Et si la planète était deux fois plus grande ?","proofs":["Baisse de 6 %","Baisse de 8 %","Baisse de 16 %"],"solution":[1,2],
 	"hint":"La part de lumière cachée est le rapport des surfaces : (r / 10)².",
-	"note":"La majorité des exoplanètes connues ont été trouvées ainsi, en guettant une petite baisse de lumière régulière. La profondeur du creux donne la taille de la planète."},
+	"note":"La majorité des exoplanètes connues ont été trouvées ainsi, en guettant une petite baisse de lumière régulière. La profondeur du creux donne la taille de la planète. Deux fois plus grande, elle cache quatre fois plus de lumière."},
 {"code":"E23","level":11,"title":"Système stable de démonstration","kind":"lier","art":15,
 	"task":"Trois planètes tournent en cercle autour de la même étoile (G M = 1). Relie chaque rayon à sa vitesse.",
 	"left":["Rayon 1","Rayon 4","Rayon 9"],"right":["Vitesse 1/3","Vitesse 1","Vitesse 1/2"],"solution":[1,2,0],
@@ -100,12 +101,12 @@ const LIST:=[
 	"note":"La couleur d’une étoile est un thermomètre. Les rouges sont les plus froides en surface, les bleues les plus chaudes : l’inverse de nos robinets."},
 {"code":"E26","level":12,"title":"Fusion du Soleil","kind":"choix","art":9,"figure":"fusion",
 	"task":"Au cœur du Soleil, quatre noyaux d’hydrogène finissent par en former un seul. Lequel ?",
-	"options":["Hydrogène 1","Hélium 4","Carbone 12"],"solution":[1],
+	"options":["Hydrogène 1","Hélium 4","Carbone 12"],"ask":"D’où vient l’énergie libérée ?","proofs":["D’une combustion","D’un peu de masse perdue","De la lumière absorbée"],"solution":[1,1],
 	"hint":"Compte les nucléons : quatre au départ, quatre à l’arrivée.",
 	"note":"La réaction passe par plusieurs étapes et libère aussi deux positons, deux neutrinos et de la lumière. L’hélium formé est un peu plus léger que les quatre noyaux de départ : la différence devient de l’énergie."},
 {"code":"E27","level":13,"title":"L’empreinte d’un gaz","kind":"choix","art":9,"figure":"spectres",
 	"task":"Voici la lumière d’un gaz inconnu, puis trois empreintes de référence. Lequel est-ce ?",
-	"options":["Hydrogène","Hélium","Carbone"],"observed":[434,486,656],"library":[[434,486,656],[447,588,668],[427,515,658]],"span":[390,675],"solution":[0],
+	"options":["Hydrogène","Hélium","Carbone"],"observed":[434,486,656],"library":[[434,486,656],[447,588,668],[427,515,658]],"span":[390,675],"ask":"Qu’est-ce qui l’identifie ?","proofs":["Le nombre de raies","L’éclat des raies","La place exacte des raies"],"solution":[0,2],
 	"hint":"Les trois raies doivent tomber exactement aux mêmes endroits.",
 	"note":"Chaque élément émet des couleurs bien précises. C’est ainsi qu’on a découvert l’hélium dans la lumière du Soleil, en 1868, avant de le trouver sur Terre."},
 {"code":"E28","level":13,"title":"Le réseau des panneaux","kind":"bacs","art":9,
@@ -115,7 +116,7 @@ const LIST:=[
 	"note":"Les panneaux solaires transforment la lumière en électricité. Sur la Station spatiale internationale, des batteries prennent le relais à chaque passage dans l’ombre de la Terre."},
 {"code":"E29","level":13,"title":"En équilibre","kind":"choix","art":9,"figure":"equilibre",
 	"task":"La gravité serre cette étoile avec une force de 12. Quelle pression la garde stable ?",
-	"options":["Pression 6","Pression 9","Pression 12","Pression 15"],"solution":[2],
+	"options":["Pression 6","Pression 9","Pression 12","Pression 15"],"ask":"Et si son cœur se refroidit ?","proofs":["Elle gonfle","Elle se contracte","Rien ne change"],"solution":[2,1],
 	"hint":"Une étoile stable ne gonfle pas et ne s’écrase pas.",
 	"note":"Une étoile est un équilibre : la gravité l’écrase, la pression du gaz chaud la soutient. Si le cœur se refroidit, elle se contracte, se réchauffe et retrouve son équilibre."},
 {"code":"E30","level":14,"title":"Cycle du Soleil","kind":"lier","art":9,
@@ -135,14 +136,14 @@ const LIST:=[
 	"note":"Les sondes lointaines ont peu d’énergie. Voyager 1 a éteint ses instruments un par un pour garder les plus utiles en marche."},
 {"code":"E33","level":16,"title":"Après le Soleil","kind":"choix","art":11,"portraits":[8,11,12,13],
 	"task":"Que restera-t-il du Soleil, une fois ses couches externes dispersées ?",
-	"options":["Une étoile orangée","Une naine blanche","Une étoile à neutrons","Un trou noir"],"solution":[1],
+	"options":["Une étoile orangée","Une naine blanche","Une étoile à neutrons","Un trou noir"],"ask":"D’où vient alors sa lumière ?","proofs":["De sa chaleur restante","De la fusion de l’hydrogène","Des étoiles voisines"],"solution":[1,0],
 	"hint":"Les deux derniers demandent une étoile bien plus massive.",
 	"note":"Une naine blanche a la taille de la Terre et à peu près la moitié de la masse du Soleil. Elle ne fusionne plus rien : elle se refroidit pendant des milliards d’années."},
 {"code":"E34","level":16,"title":"Une impulsion régulière","kind":"choix","art":12,"figure":"pulsar","pulses":[2,6,10,14],
 	"task":"Un signal bat à 2, 6, 10 et 14 secondes. Quand viendra le prochain battement ?",
-	"options":["16 s","18 s","20 s","22 s"],"times":[16,18,20,22],"solution":[1],
+	"options":["16 s","18 s","20 s","22 s"],"times":[16,18,20,22],"ask":"Combien de battements en une minute ?","proofs":["4","12","15","30"],"solution":[1,2],
 	"hint":"Mesure l’écart entre deux battements.",
-	"note":"En 1967, Jocelyn Bell Burnell a remarqué un signal radio d’une régularité parfaite. C’était le premier pulsar : une étoile à neutrons qui balaie l’espace comme un phare."},
+	"note":"En 1967, Jocelyn Bell Burnell a remarqué un signal radio d’une régularité parfaite. C’était le premier pulsar : une étoile à neutrons qui balaie l’espace comme un phare. Ici, un battement toutes les 4 secondes, soit 15 par minute."},
 {"code":"E35","level":17,"title":"Résidus d’étoiles","kind":"lier","art":13,"right_art":["famille-13","famille-11","famille-12"],
 	"task":"Relie la masse du cœur d’une étoile en fin de vie au résidu qu’il laisse. Le Soleil vaut 1.",
 	"left":["Cœur de 0,8","Cœur de 1,8","Cœur de 6"],"right":["Trou noir","Naine blanche","Étoile à neutrons"],"solution":[1,2,0],
@@ -180,7 +181,7 @@ const LIST:=[
 	"note":"Les étoiles naissent dans les nuages les plus froids. La chaleur du gaz s’oppose à la gravité : c’est en se refroidissant que le nuage peut s’effondrer."},
 {"code":"E42","level":20,"title":"Absorption ou émission","kind":"choix","art":14,"figure":"trois-spectres",
 	"task":"Lequel de ces spectres vient d’un gaz chaud et dilué, comme celui d’une nébuleuse ?",
-	"options":["Spectre A","Spectre B","Spectre C"],"solution":[2],
+	"options":["Spectre A","Spectre B","Spectre C"],"ask":"Et lequel a traversé un gaz froid ?","proofs":["Spectre A","Spectre B","Spectre C"],"solution":[2,1],
 	"hint":"Un gaz dilué ne brille que dans quelques couleurs, sur un fond sombre.",
 	"note":"Un corps dense et chaud émet toutes les couleurs. Un gaz froid devant lui y creuse des raies sombres. Le même gaz, chaud et seul, n’émet que ces raies-là."},
 {"code":"E43","level":21,"title":"Réservoirs de gaz","kind":"lot","art":14,
@@ -225,9 +226,9 @@ const LIST:=[
 	"note":"Les spirales fabriquent encore des étoiles dans leurs bras. Les elliptiques, plus vieilles, n’en forment presque plus. Les irrégulières ont souvent été déformées par une voisine."},
 {"code":"E51","level":25,"title":"Luminosité apparente","kind":"choix","art":16,"figure":"deux-sources","sources":[[16,4],[9,3]],
 	"task":"La source A émet 16 et se trouve à 4 unités. La source B émet 9 et se trouve à 3. Laquelle paraît la plus brillante ?",
-	"options":["La source A","Les deux à égalité","La source B"],"solution":[1],
+	"options":["La source A","Les deux à égalité","La source B"],"ask":"Si A s’éloigne deux fois plus loin, elle paraît…","proofs":["Deux fois plus pâle","Quatre fois plus pâle","Tout aussi brillante"],"solution":[1,1],
 	"hint":"Divise chaque luminosité par le carré de la distance.",
-	"note":"Une étoile brillante dans le ciel peut être proche ou très puissante. Sans connaître la distance, l’œil ne peut pas trancher."},
+	"note":"Une étoile brillante dans le ciel peut être proche ou très puissante. Sans connaître la distance, l’œil ne peut pas trancher. Deux fois plus loin, une source paraît quatre fois plus pâle."},
 {"code":"E52","level":25,"title":"L’atelier à quatre branches","kind":"bacs","art":16,
 	"task":"Répartis les quatre apports pour satisfaire exactement les trois nœuds.",
 	"items":["Apport","Apport","Apport","Apport"],"size":[2,3,5,7],"tint":[3,3,3,3],"bins":["Nœud 7","Nœud 5","Nœud 5"],"need":[7,5,5],
@@ -255,9 +256,9 @@ const LIST:=[
 	"note":"Une galaxie change d’aspect selon la lumière choisie : les étoiles jeunes en ultraviolet, la poussière en infrarouge, le gaz très chaud en rayons X."},
 {"code":"E57","level":28,"title":"Les masses du groupe","kind":"choix","art":17,"figure":"attraction","masses":[3,6],"gap":3,
 	"task":"Deux galaxies de masses 3 et 6 sont à 3 unités l’une de l’autre. Combien vaut leur attraction, avec G = 1 ?",
-	"options":["1","2","3","6"],"solution":[1],
+	"options":["1","2","3","6"],"ask":"Et à la distance 6 ?","proofs":["0,5","1","4"],"solution":[1,0],
 	"hint":"Multiplie les masses, puis divise par le carré de la distance.",
-	"note":"La gravité agit entre toutes les galaxies d’un groupe. Elle les a rassemblées petit à petit, depuis de minuscules différences de densité dans l’univers jeune."},
+	"note":"La gravité agit entre toutes les galaxies d’un groupe. Elle les a rassemblées petit à petit, depuis de minuscules différences de densité dans l’univers jeune. À distance double, l’attraction est quatre fois plus faible."},
 {"code":"E58","level":28,"title":"Les voisins les plus visibles","kind":"ordre","art":16,"first":"La plus brillante","last":"la plus pâle",
 	"task":"Classe ces galaxies de la plus brillante à la plus pâle, vues d’ici. Deux sont à égalité.",
 	"items":["Émet 4, distance 2","Émet 16, distance 4","Émet 9, distance 1"],"rank":[1,1,0],
@@ -364,7 +365,8 @@ static func dial_values(dial:Dictionary)->Array:
 static func blank(item:Dictionary)->Array:
 	var out:=[]
 	match item.kind:
-		"choix","ordre": return out
+		"choix": return [-1,-1]
+		"ordre": return out
 		"lier":
 			out.resize(item.left.size())
 			out.fill(-1)
@@ -383,7 +385,7 @@ static func blank(item:Dictionary)->Array:
 
 static func ready(item:Dictionary,answer:Array)->bool:
 	match item.kind:
-		"choix": return answer.size()==1
+		"choix": return not answer.has(-1)
 		"ordre": return answer.size()==item.items.size()
 		"lier": return not answer.has(-1)
 		"lot","reseau": return answer.any(func(v): return v>0)
@@ -553,7 +555,9 @@ static func solve(item:Dictionary)->Array:
 # Pourquoi ce n'est pas encore bon, sans donner la réponse.
 static func advice(item:Dictionary,answer:Array)->String:
 	if not ready(item,answer):
-		return {"choix":"Choisis d’abord une réponse.","ordre":"Place toutes les étapes.","lier":"Relie chaque ligne.","bacs":"Tous les blocs doivent être placés." if item.has("need") else "Place au moins un bloc."}.get(item.kind,"Fais d’abord un choix.")
+		return {"choix":"Réponds aux deux questions.","ordre":"Place toutes les étapes.","lier":"Relie chaque ligne.","bacs":"Tous les blocs doivent être placés." if item.has("need") else "Place au moins un bloc."}.get(item.kind,"Fais d’abord un choix.")
+	# Sans dire laquelle : sinon, il suffirait d’essayer l’une puis l’autre.
+	if item.kind=="choix": return "Au moins une des deux réponses ne va pas."
 	if item.kind in ["lot","bacs","reseau"]:
 		if score(item,answer)>-INF: return "Cette solution marche, mais il en existe une meilleure."
 		if item.kind=="lot":

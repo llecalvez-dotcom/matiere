@@ -50,7 +50,9 @@ func bench()->Control:
 func play(item:Dictionary,view:Control,goal:Array):
 	var spot:=func(action,index)->Vector2: return view.global_position+view.spot_center(action,index)
 	match item.kind:
-		"choix": click(spot.call("choix",goal[0]))
+		"choix":
+			click(spot.call("choix",goal[0]))
+			click(spot.call("preuve",goal[1]))
 		"ordre":
 			for index in goal: click(spot.call("placer",index))
 		"lier":
@@ -95,6 +97,14 @@ func run():
 		kinds[item.kind]=int(kinds.get(item.kind,0))+1
 		assert(not Lab.valid(item,Lab.blank(item)) and Lab.advice(item,Lab.blank(item))!="")
 		if EXPECTED.has(item.code): assert(is_equal_approx(Lab.best(item),EXPECTED[item.code]))
+		if item.kind=="choix":
+			# Neuf combinaisons au moins, et aucune erreur ne dit laquelle des deux réponses est fausse.
+			assert(item.options.size()*item.proofs.size()>=9 and item.solution[1]<item.proofs.size())
+			var said:={}
+			for a in item.options.size(): for b in item.proofs.size():
+				if Lab.valid(item,[a,b]): assert([a,b]==item.solution)
+				else: said[Lab.advice(item,[a,b])]=true
+			assert(said.size()==1)
 		if item.kind=="reglage":
 			for i in item.dials.size(): assert(Lab.dial_values(item.dials[i]).any(func(v): return absf(float(v)-float(item.solution[i]))<.0006))
 		if item.kind=="lier":
@@ -156,7 +166,7 @@ func run():
 		await process_frame
 		var view:=bench()
 		assert(view!=null and game.dialog=="lab")
-		for spot in view.spots: assert(Rect2(-1,-1,942,492).encloses(spot[0]))
+		for spot in view.spots: assert(Rect2(-1,-1,942,554 if item.kind=="choix" else 492).encloses(spot[0]))
 		for node in view.get_parent().find_children("*","Label",true,false):
 			if node.autowrap_mode!=TextServer.AUTOWRAP_OFF: assert(game.text_height(node.text,node.size.x,19)<=node.size.y+9.)
 		game.validate_puzzle()

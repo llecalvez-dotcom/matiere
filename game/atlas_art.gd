@@ -25,6 +25,7 @@ func _ready():
 		var picture:=AtlasTexture.new()
 		picture.atlas=load(entry.photo)
 		picture.region=Rect2(Vector2(3,3),picture.atlas.get_size()-Vector2(6,6))
+		if entry.kind==9: picture.region=picture.region.grow(-picture.atlas.get_width()*.030) # La date du satellite.
 		rect.texture=picture
 		rect.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		rect.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -118,7 +119,7 @@ func ring(center:Vector2,r:float,color:=LINE):
 	draw_arc(center,r,0.,TAU,100,color,1.3,true)
 
 func text_at(p:Vector2,value:String,color:=PALE):
-	draw_string(ThemeDB.fallback_font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,18,color)
+	draw_string(preload("folio.gd").slanted if preload("folio.gd").slanted!=null else ThemeDB.fallback_font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,23,color)
 
 func atom_at(center:Vector2,nuclei:int,electrons:int,r:float):
 	for j in 3:

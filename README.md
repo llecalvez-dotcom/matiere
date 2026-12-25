@@ -2,7 +2,7 @@
 
 Jeu vidéo incrémental scientifique en 3D dans lequel le joueur recrée les populations de l'univers observable depuis l'Arche, un vaisseau-laboratoire. Objectif commercial : Steam, sur macOS et Windows. Langue actuelle : français.
 
-**Version jouable de référence : 0.25.0 (Godot 4.5.1).** Elle apporte la refonte visuelle complète, la barre du bas, 82 énigmes, les fins de vie des étoiles, le grand final, les rencontres dangereuses et la cinématique du Big Bang, puis une Arche et des écrans simplifiés, en blanc et verre dépoli. Le dépôt contient les sources, les données, les tests et les réglages d'export.
+**Version jouable de référence : 0.29.0 (Godot 4.5.1).** Elle apporte la refonte visuelle complète, la barre du bas, 82 énigmes, les fins de vie des étoiles, le grand final, les rencontres dangereuses et la cinématique du Big Bang, puis une Arche et des écrans simplifiés, en blanc et verre dépoli. Le dépôt contient les sources, les données, les tests et les réglages d'export.
 
 ## Démarrer
 

@@ -2,7 +2,7 @@
 
 ## Point de référence
 
-Version 0.25.0, branche `refonte-visuelle`, poussée sur GitHub le 23 décembre 2026 à la demande du créateur. Dépôt GitHub (public) : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `86a4257`).
+Version 0.29.0, branche `refonte-visuelle`. Les versions 0.26 à 0.29 ont été poussées ensemble sur GitHub le 25 décembre 2026, à la demande du créateur ; la précédente était la 0.25 (commit `c033660`). Dépôt GitHub (public) : https://github.com/llecalvez-dotcom/matiere. La branche `main` contient encore la 0.19.0 (commit `86a4257`).
 
 La 0.20 a été exportée pour macOS (application universelle, signature locale) et lancée sans erreur dans un dossier utilisateur isolé. L'export Windows est configuré, mais aucun fichier `.exe` n'a été produit : le modèle d'export Windows de Godot 4.5.1 n'est pas installé sur le Mac du créateur.
 
@@ -196,14 +196,68 @@ Chaque agent a travaillé sur sa propre copie. Les différences ont été relues
 
 Vérifié le 23 décembre 2026 sur l'ensemble réuni : 35 tests sans fenêtre, `telescope_light.gd` avec fenêtre, planches de tous les écrans, de l'Atlas, des machines, de la carte et des lancements. Copie de 83 286 positions, Apple M5 : 60 images/s en marchant, au télescope, sur la carte et pendant les tirs ; 1 % des images les plus lentes à 22 ms au plus. Un tir de 50 et la première ouverture de la carte gardent une image longue (0,1 et 0,2 s). Ciel de fin comparé en images à la 0.24 : identique. Application `dist/Matiere-0.25.app` exportée, lancée neuve et avec une copie de partie, sans erreur. Images Steam refaites, sauf les deux rencontres et les films. **Non vérifié :** vraie souris et pavé tactile, écoute des sons, Windows, Mac moins puissant.
 
-**Laissé en l'état, à décider avec le créateur.** Treize énigmes à choix se trouvent en trois ou quatre essais, sans pénalité. Vingt attentes de 20 à 35 min entre certains paliers du collecteur. « Vitesse de test ×30 » encore visible dans les réglages. Sans interface, le télescope ne permet pas de viser les planètes de l'étoile fixée. Le brouillon d'une énigme ouverte n'est pas sauvegardé.
+Les points laissés en l'état dans la 0.25 sont traités dans la 0.26.
+
+## Version 0.26 : petits réglages (23 décembre 2026)
+
+Demande du créateur : poursuivre le plan et faire les petits réglages listés dans le point d'étape de la 0.25.
+
+- **Grands paliers du Collecteur.** À partir du niveau 9, un palier se construit en trois étapes (`economy.collector_step`). Chaque étape donne +15 % de production jusqu'au palier. Leur prix total augmente de 13 % (facteur 2 au lieu de 1,77) pour garder la même durée de jeu. Avec huit Big Bang, la plus longue attente simulée passe de 42 à 9 min. Sans aucun Big Bang, elle atteint encore 76 min. La colonne, le pupitre, la barre et le carnet comptent les étapes.
+- **Énigmes.** Les treize énigmes à choix demandent une réponse et sa conséquence ou sa preuve (`ask`, `proofs`, `solution` à deux valeurs dans `experiments.gd`) : neuf combinaisons au moins, et un message unique qui ne dit pas laquelle des deux est fausse.
+- **Brouillons.** Une énigme commencée est gardée dans la sauvegarde (`comfort.drafts`), jusqu'à sa résolution.
+- **Vitesse ×30.** Réservée aux sources (`OS.is_debug_build()`), dans les réglages comme dans `economy.speed()`.
+- **Astronaute du menu.** `drifter.gd` le modèle en 3D. `astronaut.png` n'est plus utilisé et les deux préréglages d'export l'excluent.
+- **Télescope sans instruments.** Un clic sur l'astre cadré mène au suivant du système, lunes comprises, puis ramène à l'étoile (`observatory.neighbour`).
+- **À-coups.** `warmup.gd` prépare aussi le canon déployé, son éclair, sa lueur et une carte miniature (`rehearse` dans `launcher.gd` et `universe_map.gd`).
+- **Carte évolutive.** Demande du créateur : plus on avance, plus la carte doit ressembler à l'univers. Elle passe du nuage de poussière au système planétaire, à la galaxie spirale, puis à la toile cosmique ; l'étape est écrite sous le nombre d'astres (`stage_text`). La maturité d'une région (`mature`) est la moyenne, en ordres de grandeur, de ce que le joueur a envoyé dans ses familles. `map_cosmos.gd` dessine 68 000 grains de poussière et range étoiles et galaxies dans les bras et la toile : leur direction change sur la carte, jamais leur distance. Un grain n'est pas un astre et ne se clique pas. Chaque région reçoit sa place sur le disque (`divide`, `ROOM`), sans changer l'ordre des distances.
+- **Détails.** « Segoe UI » dans la police de la cabine pour Windows. On contourne le pupitre de la Fonderie au lieu de le traverser (`DESK_RADIUS`). Les captures Steam des rencontres sont recadrées et refaites.
+
+Vérifié le 23 décembre 2026 : 35 tests sans fenêtre, dont de nouveaux contrôles pour les étapes, les brouillons et le tour d'un système ; `telescope_light.gd` avec fenêtre ; images du menu, du pupitre, de la barre, des énigmes et de la carte à six moments de la partie, dont deux prises depuis l'application exportée. Copie de 83 286 positions, Apple M5 : 60 images/s ; premier tir de 50 à 24 ms au pire (0,1 s avant), ouverture de la carte à 63 ms (0,2 s avant). Durées simulées dans [donnees-actuelles.md](donnees-actuelles.md). Application `dist/Matiere-0.26.app` exportée, lancée neuve et avec une copie de partie, sans erreur ; le réglage ×30 et l'ancienne image en sont absents. **Non vérifié :** partie complète jouée par une personne, vraie souris et pavé tactile, écoute des sons, Windows, Mac moins puissant.
+
+## Version 0.27 : pierre, couleur, médaillons et activité constante (24 décembre 2026)
+
+Demande du créateur : rendre plus claire la rangée de médaillons du plafond, remettre la pierre blanche à éclats sur les machines, donner du corps à une Arche « juste blanc et blanc », et garantir que le joueur n'a jamais plus de cinq minutes sans rien à faire.
+
+- **Pierre.** Le motif 7 de `finish.gdshader` est le grès émaillé des versions 0.20 à 0.22, repris à l'identique (`@gres`). L'arche de l'Atlas n'a pas changé.
+- **Arche.** Allège vert-gris (`@allege`), contours de baies et soufflets sombres (`@trait`), plafond feutré (`@voute`), sol sable à éclats (`@sol`). Aucun objet ajouté.
+- **Médaillons.** `hull.show_collection()` montre les 18 places dès la première rencontre étudiée, sous le titre « ASTRES RENCONTRÉS · n / 18 ». Les viser affiche leur nom et leur état (`main.encounter_text`), un clic relit les faits (`main.show_encounter`). Identifiants de visée : `space.BADGE` + famille.
+- **Étapes adaptées.** `economy.plan_collector()` fixe le nombre d'étapes d'un palier selon la production. Les étapes déjà payées en 0.26 sont conservées (trois étapes).
+- **Tâches de bord.** `duties.gd` : gouttes à attraper en marchant et en sautant, éclats à désintégrer derrière la vitre, anneau du Collecteur à arrêter dans la bande verte, suite de vitrines à refaire aux Automates, comparaison de tailles à l'Atlas. Une seule à la fois, jamais pendant un danger, un tir ou une rencontre. Rien n'est sauvegardé, sauf le compteur du défi « Bon équipage ».
+- **Bandeau.** `missions.now()` choisit l'action la plus utile : tâche en cours, défis à valider, puis construction, plan ou étude payable. Un clic y conduit.
+
+Vérifié le 24 décembre 2026 : 36 tests sans fenêtre, dont `duties.gd` (nouveau) ; images de l'Arche, des machines, des cinq tâches et des médaillons ; copie de 83 286 positions, Apple M5 : 60 images/s en cabine et pendant les éclats. Le départ des gouttes garde une image de 50 ms. Non vérifié : l'agrément et la difficulté des tâches avec une vraie souris, leurs sons, Windows, un Mac modeste.
+
+## Version 0.28 : l'Atlas, livre ancien, et objets bien posés (24 décembre 2026)
+
+Demande du créateur : un vrai livre ancien réaliste, qui contient toute l'histoire du monde, et de l'attention aux détails (pied du Big Bang dans le mur, arche plus large que la table de l'Atlas).
+
+- **Livre.** Modelé dans `tome.gd`, d'après des photos de la Chronique de Nuremberg (1493) : cuir, nerfs, coins et fermoirs de laiton, tranche, signet. Aucun modèle téléchargé. Ses formes sont partagées entre l'Arche et la lecture (`mold`).
+- **Récit.** Le livre vient de l'Ancien Monde. Dans la faille, son encre a pâli ; chaque page de `chronicle.gd` revient quand le joueur recrée ce qu'elle décrit (`need`). La dernière, « Le Nouveau Monde », donne les chiffres de sa partie, face à une page à écrire. Les anciennes fiches forment les chapitres suivants ; leurs identifiants n'ont pas changé.
+- **Lecture.** `reader.gd` ; `main.page_spec()` décrit chaque page à l'imprimeur. La double page suivante est imprimée d'avance. `state.comfort["chronicle"]` retient les pages déjà vues : une page revenue est annoncée dans le bandeau, et le livre s'ouvre dessus.
+- **Objets bien posés.** Big Bang avancé de 22 cm, table de l'Atlas élargie. Corrigés aussi : les bras des pupitres qui s'arrêtaient dans le vide, l'étrier de la sphère de Matière, le ciel de l'Atlas sans attache, l'écran des Automates plus large que son socle. `placements.gd` contrôle le tout ; il a été vérifié sur une copie où ces défauts étaient remis.
+- **Polices.** Hoefler Text sur Mac ; Palatino Linotype ou Georgia ailleurs. L'aspect des pages sous Windows n'a pas été vu.
+
+Vérifié le 24 décembre 2026 : 38 tests sans fenêtre, `atlas_preview.gd` avec fenêtre (179 pages), images de la lecture et de toutes les machines sous plusieurs angles. Apple M5 : lecture à plus de 110 images/s sans limite, ouverture du livre et pages tournées sous 40 ms. Non vérifié : le bruit de feuille à l'oreille, Windows, un Mac modeste. Les images Steam montrent encore l'ancien Atlas.
+
+## Version 0.29 : images de l'Atlas et bureau du laboratoire (24 décembre 2026)
+
+Demande du créateur : astres en haute qualité et sans filtre, transition parfaite entre les pages, refonte totale des dessins de physique et de collecteurs, aucune page vide une fois tout découvert ; au laboratoire, les mêmes dessins, et des feuilles de papier sur le bureau à la place d'une interface, avec une vue qui se penche.
+
+- **Astres.** 49 portraits pris sur les modèles du jeu (`atlas_portraits/`), affichés avec leurs couleurs exactes : la page éclaire le papier, jamais l'image. Seule l'ombre de la feuille qui passe les assombrit.
+- **Dessins.** Toutes les planches des lois, des collecteurs, des machines et des expériences sont refaites (`plates.gd`), au trait et au lavis, une par découverte.
+- **Pages.** Plusieurs feuilles peuvent voler à la fois, un changement de chapitre en tourne jusqu'à cinq, et une feuille peut revenir sur ses pas. La page qui se pose ne bouge plus d'un pixel. Une double page d'avance est imprimée de chaque côté.
+- **Pages sans contenu.** Les chapitres impairs finissent sur une page de conclusion au lieu d'une page à écrire.
+- **Bureau.** `space.lean_over()` penche la caméra. Les feuilles sont des objets de l'Arche (`paperwork.gd`) : elles restent où le joueur les laisse tant que le jeu est ouvert, sans être sauvegardées. Clic : prendre en main ; glisser : déplacer ; lâcher sur un cadre : étudier ; molette ou flèches : feuille suivante ; Échap : reposer, puis se redresser. La première fois, le tas s'étale tout seul. Bureau au repos et joueur ailleurs, il ne calcule rien.
+- **À-coup supprimé.** La vignette du trou noir figeait l'image 90 ms peu après l'arrivée ; elle est prise au chargement.
+
+Vérifié le 24 décembre 2026 : 38 tests sans fenêtre, `atlas_pages.gd` (210 pages) et `atlas_preview.gd` avec fenêtre, feuilletage très rapide filmé image par image, bureau photographié avec 1 à 23 feuilles et en écran large. Apple M5 : aucune image au-dessus de 13 ms au bureau, 47 ms au pire au changement de chapitre. Non vérifié : une vraie souris, les sons à l'oreille, Windows, un Mac modeste. Les images Steam montrent encore l'ancien Atlas et l'ancien laboratoire.
 
 ## État fonctionnel
 
 | Domaine | Présent dans le prototype | Reste à confirmer ou améliorer |
 |---|---|---|
 | Intro | Menu, destruction, faille, premier atome | Mise en scène, audio, immersion, rythme et tutoriel |
-| Vie à bord | Rencontres, dangers et réparations, carnet de défis et avantages, frise de 18 familles | Fréquence et difficulté des dangers, à juger en jouant |
+| Vie à bord | Rencontres, dangers et réparations, cinq tâches de bord, carnet de défis et avantages, collection de 18 familles | Fréquence et difficulté des dangers et des tâches, à juger en jouant |
 | Arche | Deux pôles, corridor, baie panoramique, bureaux et machines, accès progressif | Finitions, cohérence visuelle de tous les angles, collisions et lisibilité des stations |
 | Économie | 35 technologies, 18 quotas, fabrication par lots, prestige en cinq branches, automatisation | Durée réelle avec des joueurs ; seule la simulation est conforme |
 | Énigmes | 82 expériences en sept façons de jouer, par invitations ; réserve hors ligne chronométrée | Difficulté et clarté réelles, à observer avec des joueurs |
@@ -211,7 +265,8 @@ Vérifié le 23 décembre 2026 sur l'ensemble réuni : 35 tests sans fenêtre, `
 | Univers | Positions sphériques, rendu multi-échelle, carte en relief, télescope sans interface, approche continue, galaxies et trous noirs procéduraux | Occultations, diversité des systèmes spontanés |
 | Gravitation | Inertie, gravité à résolution variable, octree, orbites liées ou libres, perturbations, anciennes orbites restaurées | Captures spontanées observables, validation sur des conditions physiques réalistes et performance à grande population |
 | Évolution stellaire | Géantes, nébuleuses, supernovae, résidus, récompenses et fiches | Avis du créateur |
-| Atlas et patrimoine | Pages illustrées, découvertes nommées, carte et registre | Origine de `astronaut.png` à confirmer |
+| Laboratoire | Feuilles de papier sur le bureau, vue penchée, cadres d'étude | Avis du créateur |
+| Atlas et patrimoine | Livre ancien en relief, 26 pages d'histoire du monde, portraits sans filtre, planches redessinées, découvertes nommées, carte | Avis du créateur |
 | Final | Film de sept tableaux, bilan, retour à l'observatoire | Avis du créateur, musique comprise |
 | Sauvegarde | Reprise versions antérieures, snapshot compact, écriture atomique, copie de secours, formats 0.5 à 0.18 testés | Formats antérieurs à la 0.5 |
 | Livraison | Application macOS exportée, préréglage Windows, crédits | Fichier Windows, signature Apple, compte Steam, tests matériels |
@@ -220,10 +275,10 @@ Il n'existe pas d'audit complet donnant un pourcentage fiable d'achèvement comm
 
 ## Priorités de reprise
 
-1. **Retours du créateur** sur la 0.25 (regard à la souris, télescope, carte), la 0.24 (graphismes légers, écrans larges, textes et images Steam), la 0.23 (simplification de l'Arche et des écrans), la 0.22 (études, carnet, rythme) et la 0.21 : dangers, cinématique et répartition du Big Bang, sons, puis énigmes, supernovae, final et musique.
+1. **Retours du créateur** sur la 0.29 (bureau du laboratoire, planches et portraits de l'Atlas, pages qui tournent), la 0.28 (récit du livre), la 0.27 (tâches de bord, couleurs de l'Arche), la 0.26 (étapes du Collecteur, énigmes à deux réponses, astronaute), la 0.25 (regard à la souris, télescope, carte), la 0.24 (graphismes légers, écrans larges, textes et images Steam), la 0.23 (simplification de l'Arche et des écrans), la 0.22 (études, carnet, rythme) et la 0.21 : dangers, cinématique et répartition du Big Bang, sons, puis énigmes, supernovae, final et musique.
 2. **Windows.** Télécharger le modèle d'export de Godot 4.5.1 (archive officielle de 1,3 Go, accord du créateur nécessaire), produire le `.exe`, jouer sur un vrai PC, dont un modèle modeste.
 3. **Partie complète.** Faire jouer une ou plusieurs personnes du début à la fin et comparer aux durées simulées.
-4. **Sortie Steam.** Suivre [steam.md](steam.md) : comptes, signature, astronaute du menu, déclaration IA.
+4. **Sortie Steam.** Suivre [steam.md](steam.md) : comptes, signature, déclaration IA.
 
 Les priorités s'adaptent à la prochaine consigne du créateur. Ce document décrit le travail restant, sans présumer de nouvelles exigences.
 

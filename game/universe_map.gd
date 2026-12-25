@@ -2,11 +2,14 @@ extends "res://interface.gd"
 ## Carte de l'univers : un disque en relief autour de l'Arche. Plus un astre est loin,
 ## plus il est vers le bord, en échelle logarithmique. Chaque astre lancé est un point ;
 ## les plus remarquables ont leur vrai visage. On tourne, on plonge, on s'arrête où on veut.
+## Plus le joueur envoie, plus la carte ressemble à l'univers : poussière, système,
+## galaxie, puis toile cosmique (`map_cosmos.gd`).
 const C=preload("campaign.gd")
 const Astro=preload("astronomy.gd")
 const Stellar=preload("stellar.gd")
 const Atlas=preload("atlas_data.gd")
 const Landmarks=preload("landmarks.gd")
+const Cosmos=preload("map_cosmos.gd")
 const LENS:=42.
 const CORE:=3.            # Rayon de la zone laissée à l'Arche.
 const EDGE:=100.          # Rayon de la carte.
@@ -14,13 +17,14 @@ const FLAT:=.26           # Écrasement vertical : le nuage devient un disque li
 const FACES:=150          # Astres montrés avec leur vrai visage.
 const CHUNK:=4096
 const BUDGET:=2600        # Microsecondes par image pour préparer la carte.
-const HOME:=[.55,.50,250.]
+const HOME:=[.55,.62,250.]
 const BINS:=96
 const PUFFS:=240         # Nappes de brume.
 const WEIGHT:=[.55,.62,.80,.90,1.05,1.2,1.45,1.2,1.3,1.45,1.7,1.,1.05,2.0,2.7,2.7,4.4,5.0]
 const TINT:=[Color("8f8779"),Color("9b8c78"),Color("b9d3d6"),Color("c9c4ba"),Color("d98a5c"),Color("8fc4c0"),Color("dcb688"),Color.WHITE,Color.WHITE,Color.WHITE,Color.WHITE,Color("e6e9f2"),Color("bcd6f0"),Color("f0893a"),Color("e08a86"),Color("f2cf7a"),Color("cfc3e6"),Color("ecc79a")]
 const HAZE:=[Color(.62,.48,.34),Color(.30,.48,.50),Color(.80,.54,.36),Color(.52,.36,.74)]
-const REGIONS:=[["Petits corps",0,3],["Planètes",4,6],["Étoiles",7,13],["Nébuleuses et galaxies",14,17]]
+const REGIONS:=[["Petits corps",0,3],["Planètes",4,6],["Étoiles et nébuleuses",7,15],["Galaxies",16,17]]
+const ROOM:=[.24,.17,.33,.38] # Place de chaque région quand l'univers est complet.
 var rocks:Node3D
 var state
 var observe:Callable
@@ -46,18 +50,23 @@ var queue:Array=[]
 var job:Dictionary={}
 var opening:=0.
 var bulk:=1.              # Au début, les rares astres sont montrés plus gros.
-var zones:=Vector4(.25,.5,.75,1.)
+var zones:=Vector4(.25,.5,.75,1.) # Bord de chaque région, part du rayon de la carte.
+var ripe:=Vector4.ZERO            # Maturité de chaque région, de 0 à 1.
+var bloom:=Vector4.ZERO           # La même, telle qu'elle se voit.
+var bounds:=Vector4.ZERO          # Bord de chaque région, en logarithme de distance.
+var dust_skin:ShaderMaterial
+var age:Label
 var last_build:=-100000
 var last_size:=-1
 var last_count:=""
 var last_revision:=-1
 # Caméra
 var yaw:=.55
-var pitch:=.50
+var pitch:=.62
 var reach:=250.
 var pivot:=Vector3.ZERO
 var yaw_goal:=.55
-var pitch_goal:=.50
+var pitch_goal:=.62
 var reach_goal:=250.
 var pivot_goal:=Vector3.ZERO
 var still:=0.
@@ -130,11 +139,31 @@ func build(source:Node3D,economy,leave:Callable,watch:Callable):
 	put(strip,strip_tiles,56,5,788,44)
 	build_strip()
 	summary=label(desk,"",1040,84,374,22,14,MUTED,false,2)
+	age=label(desk,"",1040,106,374,24,15,SAND,true,2)
 	empty=label(self,"Tes lancements apparaîtront ici.",420,560,600,40,20,MUTED,false,1)
 	yaw=yaw_goal+.5
 	reach=420.
 	aim()
 	update()
+
+## Une carte miniature et invisible, pour `warmup.gd` : mêmes matières, même lumière.
+func rehearse(source:Node3D):
+	build_scene()
+	view.size=Vector2i(48,32)
+	job={"first":true,"layers":[],"mist":[[Vector3(9,0,4),0]]}
+	var arrays:=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO])
+	arrays[Mesh.ARRAY_COLOR]=PackedColorArray([Color.WHITE])
+	arrays[Mesh.ARRAY_TEX_UV]=PackedVector2Array([Vector2.ZERO])
+	add_layer(arrays,point_skin)
+	add_haze()
+	job={}
+	for kind in 18:
+		var node:Node3D=source.create_model(kind,false,false,0)
+		view.add_child(node)
+		node.position=Vector3((kind-8.5)*6.,3.,0.)
+	camera.look_at_from_position(Vector3(0,30,75),Vector3.ZERO)
 
 func build_scene():
 	view.own_world_3d=true
@@ -160,7 +189,7 @@ func build_scene():
 	view.add_child(sun)
 	var floor_mesh:=MeshInstance3D.new()
 	var plane:=PlaneMesh.new()
-	plane.size=Vector2.ONE*EDGE*2.12
+	plane.size=Vector2.ONE*EDGE*2.24
 	floor_mesh.mesh=plane
 	disc=ShaderMaterial.new()
 	disc.shader=preload("map_disc.gdshader")
@@ -170,6 +199,18 @@ func build_scene():
 	point_skin.shader=preload("map_points.gdshader")
 	haze_skin=ShaderMaterial.new()
 	haze_skin.shader=preload("map_haze.gdshader")
+	dust_skin=ShaderMaterial.new()
+	dust_skin.shader=preload("map_dust.gdshader")
+	dust_skin.set_shader_parameter("edge",EDGE)
+	disc.set_shader_parameter("phase",Cosmos.PHASE)
+	disc.set_shader_parameter("twist",Cosmos.TWIST)
+	var dust_mesh:=ArrayMesh.new()
+	dust_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS,Cosmos.surface())
+	var dust:=MeshInstance3D.new()
+	dust.mesh=dust_mesh
+	dust.material_override=dust_skin
+	dust.custom_aabb=AABB(-Vector3.ONE*EDGE*1.2,Vector3.ONE*EDGE*2.4)
+	view.add_child(dust)
 	ark=build_ark()
 	view.add_child(ark)
 	picture.texture=view.get_texture()
@@ -212,7 +253,7 @@ func fit():
 	if is_inside_tree(): window=get_window().size
 	if window.x<16 or window.y<16: window=Vector2i(1440,880)
 	if view.size!=window: view.size=window
-	point_skin.set_shader_parameter("grain",float(view.size.y)/880.)
+	for skin in [point_skin,dust_skin]: skin.set_shader_parameter("grain",float(view.size.y)/880.)
 
 # ---- Placement ----
 
@@ -225,7 +266,12 @@ func radius_of(metres:float)->float:
 
 func place_of(entry:Dictionary)->Vector3:
 	var way:Vector3=entry.direction
-	return Vector3(way.x,way.y*FLAT,way.z).normalized()*radius_of(entry.distance_m)*Vector3(1.,.85,1.)
+	var radius:=radius_of(entry.distance_m)
+	way=Vector3(way.x,way.y*FLAT,way.z).normalized()
+	# Les étoiles se rangent dans les bras, les galaxies dans la toile.
+	if entry.kind>=16: way=Cosmos.settle(way,entry.kind,(radius/EDGE-zones.z)/maxf(.01,1.-zones.z),smoothstep(0.,.8,bloom.w)).normalized()
+	elif entry.kind>=7: way=Cosmos.settle(way,entry.kind,(radius/EDGE-zones.x*.55)/maxf(.01,zones.z-zones.x*.55),smoothstep(0.,.8,bloom.z)).normalized()
+	return way*radius*Vector3(1.,.85,1.)
 
 ## Taille montrée : de loin, un visage reste assez grand pour être reconnu et cliqué.
 func shown_size(face:Dictionary)->float:
@@ -245,6 +291,7 @@ func update():
 	if rocks==null or disc==null: return
 	if strip_counts!=state.bodies: build_strip()
 	summary.text="%s astre%s" % [C.compact(state.cycle_count),"" if state.cycle_count=="1" else "s"] if state.cycle_count!="0" else ""
+	age.text=stage_text()
 	empty.visible=rocks.objects.is_empty()
 	var changed:bool=last_size!=rocks.objects.size() or last_count!=state.cycle_count or last_revision!=rocks.stellar_revision
 	if job.is_empty() and (last_size<0 or (changed and Time.get_ticks_msec()-last_build>2500) or Time.get_ticks_msec()-last_build>45000): start_job()
@@ -313,15 +360,80 @@ func spread():
 	# Une couronne extérieure offre plus de surface : on rend du rayon au centre.
 	for i in sums.size(): sums[i]=pow(sums[i]/total,.78)
 	ramp=sums
-	# Chaque nappe s'arrête là où finit l'essentiel de sa famille.
-	var last:=.10
+	# Les petits corps, innombrables, ne doivent pas brûler le centre.
+	job.crowd=clampf(sqrt(2600./maxf(1.,families[0].size()*skip)),.25,1.)*lerpf(1.,.6,ripe.z)
+	divide(families)
+	# Les structures se devinent dès les premiers envois, puis s'affirment.
+	bloom=Vector4(ripe.x,ripe.y,pow(ripe.z,.42),pow(ripe.w,.50))
+	for skin in [disc,dust_skin]:
+		skin.set_shader_parameter("reach",zones)
+		skin.set_shader_parameter("ripe",bloom)
+
+## Part du chemin parcouru par chaque région, en ordres de grandeur : les quantités
+## vont jusqu'à 10³⁴, une part simple resterait à zéro presque toute la partie.
+func mature()->Vector4:
+	var result:=Vector4.ZERO
+	for i in 4:
+		var share:=0.
+		for kind in range(REGIONS[i][1],REGIONS[i][2]+1):
+			share+=clampf(log(1.+float(state.bodies[kind]))/log(float(C.TARGETS[kind])),0.,1.)
+		result[i]=share/(REGIONS[i][2]-REGIONS[i][1]+1)
+	return result
+
+## Donne à chaque région sa place sur le disque. Une région grandit avec ce qu'elle
+## contient ; l'ordre des distances ne change jamais.
+func divide(families:Array):
+	ripe=mature()
+	var tops:=PackedFloat32Array()
+	var rooms:=PackedFloat32Array()
+	var total:=0.
 	for i in 4:
 		var known:PackedFloat32Array=families[i]
 		known.sort()
-		var edge:=radius_of(pow(10.,known[int(known.size()*.86)]))/EDGE if not known.is_empty() else last
-		last=clampf(maxf(last+.10,edge),0.,1.) if i<3 else 1.
-		zones[i]=last/1.06
-	disc.set_shader_parameter("zones",zones)
+		var room:float=ROOM[i]*(.4+.6*ripe[i]) if not known.is_empty() else 0.
+		rooms.append(room)
+		total+=room
+		tops.append(known[int(known.size()*.92)] if not known.is_empty() else low)
+	var before:=low
+	var filled:=0.
+	var old:=ramp.duplicate()
+	var marks:Array=[[0.,0.]] # [ancien rayon, nouveau rayon]
+	for i in 4:
+		filled+=rooms[i]
+		zones[i]=clampf(filled/maxf(.001,total),.02,1.)
+		# La frontière passe entre deux familles de distances, quand elles sont séparées.
+		var top:=high
+		for j in range(i+1,4):
+			if families[j].is_empty(): continue
+			var next:float=families[j][int(families[j].size()*.08)]
+			top=(tops[i]+next)*.5 if next>tops[i] else tops[i]
+			break
+		if families[i].is_empty(): top=before
+		before=clampf(maxf(before,top),low,high)
+		bounds[i]=before
+		marks.append([sample(old,(before-low)/(high-low)),zones[i]])
+	marks.append([1.,1.])
+	for n in ramp.size():
+		for m in range(1,marks.size()):
+			if old[n]>marks[m][0]+.00001 and m<marks.size()-1: continue
+			var span:float=marks[m][0]-marks[m-1][0]
+			ramp[n]=lerpf(marks[m-1][1],marks[m][1],clampf((old[n]-marks[m-1][0])/span,0.,1.) if span>.00001 else 1.)
+			break
+	for n in range(1,ramp.size()): ramp[n]=maxf(ramp[n],ramp[n-1])
+
+func sample(values:PackedFloat32Array,unit:float)->float:
+	var at:=clampf(unit,0.,1.)*(values.size()-1)
+	var i:=mini(int(at),values.size()-2)
+	return lerpf(values[i],values[i+1],at-i)
+
+## Ce que la carte montre, en quelques mots.
+func stage_text()->String:
+	if state.cycle_count=="0": return ""
+	if state.finished(): return "L’univers observable"
+	if has_region(3): return "La toile cosmique" if ripe.w>.35 else "Les premières galaxies"
+	if has_region(2): return "Une galaxie" if ripe.z>.45 else "Une galaxie se forme"
+	if has_region(1): return "Un système planétaire"
+	return "Un nuage de poussière"
 
 func plot():
 	var source:Array=job.source
@@ -334,8 +446,8 @@ func plot():
 		var entry:Dictionary=source[i]
 		if entry.get("merged",false): continue
 		positions.append(place_of(entry))
-		colors.append(Stellar.phase_color(entry.kind,entry.phase) if Stellar.is_star(entry.kind) else TINT[entry.kind])
-		marks.append(Vector2(entry.kind,clampf(entry.kind/17.*.7+log(1.+float(entry.quantity))*.012,0.,1.6)))
+		colors.append(Stellar.phase_color(entry.kind,entry.phase) if Stellar.is_star(entry.kind) else TINT[entry.kind]*(job.crowd if entry.kind<4 else 1.))
+		marks.append(Vector2(entry.kind,clampf(entry.kind/17.*.7+log(1.+float(entry.quantity))*(.003 if entry.kind<4 else .012),0.,1.6)))
 		job.order.append(entry)
 	job.at=end
 	for i in range(0,positions.size(),maxi(1,source.size()/PUFFS)): job.mist.append([positions[i],int(marks[i].x)])
@@ -388,7 +500,7 @@ func add_haze():
 		var size:=22.+place.length()*.86
 		puffs.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),place*Vector3(1.,.6,1.)))
 		# Près du centre les nappes se superposent davantage : chacune est plus pâle.
-		puffs.set_instance_color(i,HAZE[region_of(mist[i][1])]*dense*clampf(place.length()/60.,.34,1.15))
+		puffs.set_instance_color(i,HAZE[region_of(mist[i][1])]*dense*(.55 if mist[i][1]>=16 else 1.)*clampf(place.length()/60.,.34,1.15))
 		puffs.set_instance_custom_data(i,Color(mist[i][1],0.,0.,0.))
 	var node:=MultiMeshInstance3D.new()
 	node.multimesh=puffs
@@ -485,10 +597,11 @@ func _process(dt):
 	RenderingServer.global_shader_parameter_set("celestial_sun",camera.global_basis*Vector3(-.50,.50,.71).normalized())
 	RenderingServer.global_shader_parameter_set("celestial_sun_color",Vector3(1.,.97,.92))
 	var shown:=smoothstep(0.,1.,opening)
-	for skin in [point_skin,haze_skin]:
+	for skin in [point_skin,haze_skin,dust_skin]:
 		skin.set_shader_parameter("opening",shown)
 		skin.set_shader_parameter("focus",float(focus_kind))
-	disc.set_shader_parameter("opening",shown*(.45 if focus_kind>=0 else 1.))
+	disc.set_shader_parameter("opening",shown)
+	disc.set_shader_parameter("focus",float(focus_kind))
 	for id in faces:
 		var face:Dictionary=faces[id]
 		if not is_instance_valid(face.node): continue
@@ -509,7 +622,7 @@ func aim():
 	var facing:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
 	camera.transform=Transform3D(facing,pivot+facing.z*reach)
 	camera.near=clampf(reach*.02,.004,1.)
-	camera.v_offset=-reach*.028 # Le disque reste au-dessus du bandeau.
+	camera.v_offset=-reach*.040 # Le disque reste au-dessus du bandeau.
 	ark.scale=Vector3.ONE*clampf(reach*.011,.05,2.2)
 
 ## Projection dans le repère de l'interface.
@@ -603,7 +716,7 @@ func go_scale(index:int):
 	still=0.
 	release()
 	if index<0: home()
-	else: go_out(zones[index]*1.06*EDGE)
+	else: go_out(zones[index]*EDGE)
 
 func go_out(radius:float):
 	pivot_goal=Vector3.ZERO
@@ -752,7 +865,7 @@ func draw_ink():
 		toward=toward.normalized()
 		for i in 4:
 			# En éventail, pour que les quatre noms ne s'empilent pas.
-			var spot:=toward.rotated(Vector3.UP,(i-1.5)*.36)*zones[i]*1.06*EDGE
+			var spot:=toward.rotated(Vector3.UP,(i-1.5)*.36)*zones[i]*EDGE
 			if camera.is_position_behind(spot) or state.cycle_count=="0": continue
 			if job.is_empty() and not has_region(i): continue
 			write(busy,to_screen(spot)+Vector2(0.,16.),REGIONS[i][0],14,Color(SAND,.9),false)

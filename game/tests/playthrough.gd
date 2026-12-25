@@ -92,7 +92,7 @@ func run():
 		Pilot.reach(game,id)
 		if id==0: assert(game.space.hit(origin)==id)
 		else:
-			click_at(Pilot.aim(game,60))
+			click_at(Pilot.aim(game,6))
 			assert(game.dialog=="research")
 			game.close_dialog()
 	assert(not game.space.machines[1].base.visible and not game.space.machines[3].base.visible)
@@ -182,7 +182,7 @@ func run():
 	for i in range(1,8):
 		while s.level<Research.LEVELS[i]:
 			s.advance(ceil(s.collector_total_price()/s.rate()/s.speed())+1)
-			study("collector:"+str(s.level),s.collector_total_price()*.15)
+			study("collector:"+str(s.level),s.collector_plan_price())
 			game.upgrade()
 			game.space.advance_station_animations(4.)
 		game.open_puzzle(i)
@@ -238,7 +238,7 @@ func run():
 	game.space.rocks._process(0.)
 	assert(is_equal_approx(asteroid_entry.body.scale.x/asteroid_entry.render_depth/asteroid_entry.size_factor,asteroid_entry.diameter_m/asteroid_entry.distance_m))
 	s.advance(ceil(s.collector_total_price()/s.rate()/s.speed())+1)
-	study("collector:"+str(s.level),s.collector_total_price()*.15)
+	study("collector:"+str(s.level),s.collector_plan_price())
 	game.upgrade()
 	game.space.advance_station_animations(4.)
 	assert(s.level==4)
@@ -267,7 +267,7 @@ func run():
 	assert(s.gain()>=5)
 	while s.level<6:
 		s.advance(ceil(s.collector_total_price()/s.rate())+1)
-		study("collector:"+str(s.level),s.collector_total_price()*.15)
+		study("collector:"+str(s.level),s.collector_plan_price())
 		game.upgrade()
 		game.space.advance_station_animations(4.)
 	game.in_flight=0.
@@ -295,7 +295,7 @@ func run():
 	await snapshot("atlas-livre")
 	for key in s.C.NAMES+s.C.MODULE+Research.NAMES+["Particule initiale","Big Bang"]:
 		var entry = preload("res://atlas_data.gd").entry(key)
-		assert(entry.body.length()>35 and not entry.art.is_empty())
+		assert(entry.body.length()>35 and (entry.has("plate") or ResourceLoader.exists(entry.picture)))
 	game.settings()
 	game.close_dialog()
 	s.sealed = 800

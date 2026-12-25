@@ -169,12 +169,12 @@ func pole(parent:Node3D,side:float):
 	root.position.x=side*POLE_X
 	space.drum(root,-1.62,3.05,.22,"@sol")
 	space.drum(root,1.9,3.05,.18,"@voute")
-	band(root,side,WALL.slice(0,4),space.PAPER)
+	band(root,side,WALL.slice(0,4),"@allege")
 	band(root,side,WALL.slice(4),space.PAPER)
 	glazing(root,side)
 	# Feuillures rondes qui reçoivent la tranche des vitres.
-	rail(root,side,-1.10,3.215,.036,space.PAPER)
-	rail(root,side,1.17,3.215,.036,space.PAPER)
+	rail(root,side,-1.10,3.215,.036,"@trait")
+	rail(root,side,1.17,3.215,.036,"@trait")
 	# Une seule lumière indirecte, et un plafonnier rond.
 	rail(root,side,1.66,2.75,.024,space.GLOW)
 	rail(root,side,-1.50,2.965,.022,space.PAPER)
@@ -278,8 +278,12 @@ func planter(root:Node3D,angle:float,seed_value:int):
 # ---- Frise des rencontres ----
 
 # Au-dessus de la grande baie : un médaillon par famille, posé dès que le
-# joueur a étudié un astre de passage. Rien avant : le mur reste nu.
+# joueur a étudié un astre de passage. Rien avant la première étude ; ensuite
+# les places vides se voient, avec un titre et le compte.
 var badges:Array=[]
+var badge_title:Label3D
+const BADGE_RADIUS:=3.165
+const BADGE_Y:=1.385
 func show_collection(book:Dictionary,portraits:Node,fresh:bool):
 	if badges.is_empty():
 		var quad:=QuadMesh.new()
@@ -294,10 +298,15 @@ func show_collection(book:Dictionary,portraits:Node,fresh:bool):
 			node.material_override.shader=preload("badge.gdshader")
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(node)
-			node.position=Vector3(-POLE_X+sin(angle)*3.165,1.385,-cos(angle)*3.165)
+			node.position=Vector3(-POLE_X+sin(angle)*BADGE_RADIUS,BADGE_Y,-cos(angle)*BADGE_RADIUS)
 			node.rotation=Vector3(.20,-angle,0)
 			node.hide()
 			badges.append({"node":node,"lit":false})
+		badge_title=space.print_on(self,Vector3(-POLE_X,1.535,-2.985),"",.080,"3f4b44")
+		badge_title.rotation.x=.42
+		badge_title.layers=2
+	badge_title.text="ASTRES RENCONTRÉS   ·   %d / 18" % book.size() if not book.is_empty() else ""
+	if not book.is_empty(): for badge in badges: badge.node.show()
 	for kind in 18:
 		var badge:Dictionary=badges[kind]
 		if badge.lit or not book.has(str(kind)): continue
@@ -311,6 +320,14 @@ func show_collection(book:Dictionary,portraits:Node,fresh:bool):
 			tween.tween_method(func(v): skin.set_shader_parameter("lit",v),0.,1.,1.2)
 			tween.tween_method(func(v): skin.set_shader_parameter("shine",v),1.,0.,2.6)
 		else: skin.set_shader_parameter("lit",1.)
+
+## Famille du médaillon visé, ou -1.
+func badge_hit(eye:Vector3,ray:Vector3)->int:
+	if badges.is_empty() or not badges[0].node.visible or eye.x>0.: return -1
+	for kind in badges.size():
+		var toward:Vector3=badges[kind].node.position-eye
+		if ray.angle_to(toward)<.125/toward.length(): return kind
+	return -1
 
 # ---- Vitres bombées ----
 
@@ -376,7 +393,7 @@ func junction(parent:Node3D,side:float):
 			var at:Vector2=item[0]+item[1]*offset
 			row.append(Vector3(side*lerpf(LOCK_X-.01,wall_x(item[0].x,item[0].y,0.)+(.06 if item[1].x<-.99 else .01),w),at.x+.004*(1.-item[2]),at.y))
 		rows.append(row)
-	skin(rows,true,space.SHELL,parent)
+	skin(rows,true,"@trait",parent)
 
 func lock_ring(side:float):
 	tube_sweep(self,side,[Vector2(.075,RIGID_X-.03),Vector2(.085,RIGID_X),Vector2(-.028,RIGID_X-.02),Vector2(-.046,RIGID_X+.005),Vector2(-.052,RIGID_X+.03),Vector2(-.052,LOCK_X-.03),Vector2(-.044,LOCK_X-.008),Vector2(-.026,LOCK_X+.012),Vector2(.085,LOCK_X+.012),Vector2(.095,LOCK_X-.02),Vector2(.075,RIGID_X-.03)],space.PAPER)

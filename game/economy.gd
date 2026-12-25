@@ -45,6 +45,8 @@ var built:Dictionary={}
 var click_rank:=0
 var known_click_rank:=0
 var known_collector:=0
+var collector_step:=0 # Étapes déjà construites du niveau suivant.
+var collector_parts:=0 # Nombre d'étapes de ce niveau, fixé quand il commence.
 var foundry_rank:=-1
 var known_foundry:=-1
 var milestones:Array=[]
@@ -144,7 +146,8 @@ func hull()->float:
 	return 1.-[.12,.08,.05][mini(2,perk("blindage"))]*mini(3,comfort.get("breaches",[]).size())
 
 func speed() -> int:
-	return 30 if fast else 1
+	# Réservé aux essais lancés depuis les sources : l’application vendue l’ignore.
+	return 30 if fast and OS.is_debug_build() else 1
 
 func multiplier() -> float:
 	return pow(3, bangs)
@@ -166,7 +169,7 @@ func maturity()->float:
 	return maturity_now
 
 func rate() -> float:
-	var base: float = RATES[level] * multiplier() * maturity() * bonus() * YIELD * pow(1.04,click_rank) * pow(1.05,prestige_ranks[0]) * (1.+.05*milestones.size())
+	var base: float = RATES[level] * multiplier() * maturity() * bonus() * YIELD * pow(1.04,click_rank) * pow(1.05,prestige_ranks[0]) * (1.+.05*milestones.size()) * (1.+step_gain()*collector_step)
 	var income := 0.0
 	var yields := [2.,250.,1500.,1e5,2e7,1e8,2e8,0.,0.,0.,0.,0.,0.,0.,1e11,0.,0.,0.]
 	for i in bodies.size(): income += float(bodies[i])*yields[i]*power()
@@ -218,18 +221,59 @@ func click():
 	earn(amount)
 	clicks.append([Time.get_ticks_msec(),amount])
 
+## Les collecteurs se montent en étapes : assez pour que la prochaine ne soit jamais à
+## plus de quelques minutes, au rythme de production du moment. Chaque étape augmente
+## tout de suite la production ; avec assez de matière, tout ce qui reste se construit
+## d'un coup.
+const STEPS_FROM:=8     # Dès ce niveau, au moins trois étapes et un prix doublé.
+const PARTS_FROM:=4     # Avant, les collecteurs se construisent d'un seul coup.
+const STEP_TIME:=150.   # Secondes de production visées par étape.
+const STEPS_MAX:=30
+const LEVEL_GAIN:=.45   # Production gagnée par l'ensemble des étapes d'un niveau.
+
+func plan_collector():
+	collector_parts=1
+	if level<PARTS_FROM or level>=PRICES.size(): return
+	collector_parts=clampi(ceili(collector_total_price()*.85/maxf(1.,rate())/STEP_TIME),3 if level>=STEPS_FROM else 1,STEPS_MAX)
+
+func step_gain()->float:
+	return LEVEL_GAIN/maxi(3,collector_parts)
+
 func collector_total_price()->float:
-	return PRICES[level]*(1.77 if level>=8 else 1.)
+	return PRICES[level]*(2. if level>=STEPS_FROM else 1.)
+
+## Le plan du prochain niveau ne coûte jamais plus qu'une étape.
+func collector_plan_price()->float:
+	return collector_total_price()*minf(.15,1./collector_steps())
+
+func collector_steps()->int:
+	if collector_parts<1: plan_collector()
+	return collector_parts
 
 func collector_build_price()->float:
-	return collector_total_price()*(.85 if known_collector>level else 1.)
+	return collector_total_price()*(.85 if known_collector>level else 1.)*float(collector_steps()-collector_step)/collector_steps()
 
+func collector_step_price()->float:
+	return collector_total_price()*(.85 if known_collector>level else 1.)*1./collector_steps()
+
+## Ce que coûterait un clic maintenant : la prochaine étape, ou tout le reste.
+func collector_due()->float:
+	return collector_build_price() if stock>=collector_build_price() else collector_step_price()
+
+## Vrai si une étape ou le niveau entier vient d'être construit.
 func upgrade() -> bool:
-	if level >= MODULES.size() or stock < collector_build_price() or not solved.has(0):
-		return false
-	stock -= collector_build_price()
+	if level >= MODULES.size() or not solved.has(0): return false
+	var whole:=collector_build_price()
+	if stock>=whole:
+		stock-=whole
+		level+=1
+		collector_step=0
+		plan_collector()
+	elif known_collector>level and stock>=collector_step_price():
+		stock-=collector_step_price()
+		collector_step+=1
+	else: return false
 	factory_wallet=minf(factory_wallet,stock)
-	level += 1
 	return true
 
 func missing(i:int) -> String:
@@ -244,10 +288,12 @@ func construction_duration(i:int,quantity:String="1") -> float:
 	var parallel_delay:=minf(4.0,1.+.45*log(maxf(1.,float(quantity)))/log(10.))
 	return individual*parallel_delay*WORK/pow(1.10,prestige_ranks[2])/pow(1.08,perk("atelier"))
 
-## À la main, l'assemblage dure toujours assez pour être regardé.
+## À la main, l'assemblage dure toujours assez pour être regardé, jamais plus de trois
+## minutes : le canon ne reste pas longtemps occupé.
 const SHOW_TIME:=5.
+const MANUAL_MAX:=180.
 func manual_duration(i:int,quantity:String="1")->float:
-	return maxf(SHOW_TIME/pow(1.08,perk("atelier")),construction_duration(i,quantity))
+	return clampf(construction_duration(i,quantity),SHOW_TIME/pow(1.08,perk("atelier")),MANUAL_MAX)
 
 func reserved(i:int)->String:
 	var result:="0"
@@ -549,6 +595,8 @@ func reset_cycle() -> bool:
 	study_events.clear()
 	known_click_rank=0
 	known_collector=0
+	collector_step=0
+	collector_parts=1
 	known_foundry=-1
 	for list in [credited,manual_sent,automatic_sent,legacy_sent]: list.fill("0")
 	sent="0"
@@ -575,7 +623,7 @@ func finish_allocation()->bool:
 
 func snapshot_save()->Dictionary:
 	var state:={}
-	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet","prestige_ranks","prestige_earned","big_bang_discovered","researched","built","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry","milestones","milestone_events","comfort","studies","purge_wait"]:
+	for key in ["stock","produced","level","bodies","construction","remaining","construction_total","solved","atlas","bangs","points","refining","batch","credited","manual_sent","automatic_sent","legacy_sent","fast","sound","graphics_detail","sealed","challenge","arrived","puzzle_wait","offered","visual_layout","navigation_state","factory_ranks","factory_enabled","factory_orders","factory_share","factory_wallet","prestige_ranks","prestige_earned","big_bang_discovered","researched","built","click_rank","known_click_rank","known_collector","collector_step","collector_parts","foundry_rank","known_foundry","milestones","milestone_events","comfort","studies","purge_wait"]:
 		var value=get(key)
 		if key!="visual_layout" and (value is Array or value is Dictionary): value=value.duplicate(true)
 		state[key]=value
@@ -692,7 +740,7 @@ func load_game(path := PATH):
 	factory_share=float(state.get("factory_share",.4))
 	factory_wallet=float(state.get("factory_wallet",stock*factory_share))
 	for i in factory_ranks.size(): factory_ranks[i]=int(factory_ranks[i])
-	for key in ["prestige_earned","click_rank","known_click_rank","known_collector","foundry_rank","known_foundry"]:
+	for key in ["prestige_earned","click_rank","known_click_rank","known_collector","collector_step","collector_parts","foundry_rank","known_foundry"]:
 		if state.has(key): set(key,int(state[key]))
 	for key in ["prestige_ranks","big_bang_discovered","researched","built","milestones","milestone_events"]:
 		if state.has(key): set(key,state[key])
@@ -751,6 +799,9 @@ func load_game(path := PATH):
 		if missing(i)=="0" or complete.has(i): milestones.append(i)
 	milestone_events=milestone_events.map(func(i): return int(i)).filter(func(i): return i<bodies.size())
 	for i in prestige_ranks.size(): prestige_ranks[i]=int(prestige_ranks[i])
+	# Une partie de la 0.26 pouvait avoir payé une ou deux étapes sur trois.
+	if not state.has("collector_parts"): collector_parts=3 if collector_step>0 else 0
+	collector_step=clampi(collector_step,0,collector_steps()-1) if level<C.PRICE.size() else 0
 	update_progress()
 	var now := Time.get_unix_time_from_system()
 	# Une étude lancée se poursuit pendant l'absence du joueur.

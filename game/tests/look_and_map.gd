@@ -189,6 +189,39 @@ func smooth(scope,steps:int)->bool:
 		if absf(log(scope.stage.share/before))>.2: return false
 	return true
 
+## Plus on envoie, plus la carte ressemble à l'univers : poussière, système, galaxie, toile.
+func shapes(map):
+	var state=map.state
+	var kept:Array=state.bodies.duplicate()
+	var count:String=state.cycle_count
+	state.cycle_count="1"
+	for kind in 18: state.bodies[kind]="0"
+	var seen:Array=[]
+	var last:=Vector4(-1.,-1.,-1.,-1.)
+	for step in [[0,"30"],[4,"40"],[9,"5000"],[9,map.C.TARGETS[9]],[16,"3"]]:
+		state.bodies[step[0]]=step[1]
+		var now:Vector4=map.mature()
+		for i in 4: check(now[i]>=last[i],"Une région ne régresse jamais")
+		last=now
+		if not seen.has(map.stage_text()): seen.append(map.stage_text())
+	check(seen.size()==4 and seen[0]=="Un nuage de poussière","Chaque étape porte un nom : %s" % [seen])
+	for kind in 18: state.bodies[kind]=map.C.TARGETS[kind]
+	check(map.mature().is_equal_approx(Vector4.ONE),"Un univers complet est mûr partout")
+	for kind in 18: state.bodies[kind]=kept[kind]
+	state.cycle_count=count
+	# Les astres se rangent dans les bras et la toile sans changer de distance.
+	var spread:=[0.,0.]
+	for i in 200:
+		var way:=Vector3(sin(i*2.4),.3*sin(i*.7),cos(i*2.4))
+		for turn in 2:
+			var set_way:Vector3=map.Cosmos.settle(way,9,.5,float(turn))
+			spread[turn]+=absf(wrapf((atan2(set_way.z,set_way.x)-map.Cosmos.arm(.5))*2.,-PI,PI))/200.
+	check(spread[1]<spread[0]*.4,"Une galaxie mûre a des bras")
+	check(map.Cosmos.knots.size()==map.Cosmos.NODES and map.Cosmos.surface()[Mesh.ARRAY_VERTEX].size()==map.Cosmos.GALAXY+map.Cosmos.WEB,"La toile est prête")
+	for entry in map.order.slice(0,200):
+		var place:Vector3=map.place_of(entry)
+		check(is_finite(place.length()) and place.length()<=map.radius_of(entry.distance_m)+.01,"Chaque astre garde sa distance")
+
 func map():
 	press(KEY_M)
 	check(game.dialog=="map","M ouvre la carte")
@@ -208,6 +241,7 @@ func map():
 		var radius:float=map.radius_of(entry.distance_m)
 		check(radius+.0001>=last,"Un astre plus lointain est plus au bord")
 		last=radius
+	shapes(map)
 	var galaxy:Dictionary={}
 	for id in map.faces: if map.faces[id].entry.kind==16: galaxy=map.faces[id].entry
 	check(not galaxy.is_empty(),"Une galaxie montre son visage")

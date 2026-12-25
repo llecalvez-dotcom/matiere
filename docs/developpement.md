@@ -12,7 +12,7 @@ godot --editor --path game
 
 Utiliser le nom ou le chemin complet de l'exécutable Godot selon le système. Sur Mac, le chemin dans l'application est généralement `Godot.app/Contents/MacOS/Godot`. Dans le workspace Codex d'origine, il se trouvait dans `../engine/Godot.app/Contents/MacOS/Godot` relativement à la racine du dépôt. Le projet reste autonome sans ce dossier. F5 ou `godot --path game` lance le jeu.
 
-Commandes en jeu : ZQSD/WASD pour marcher, Maj pour courir, Espace pour sauter, souris pour regarder (sans clic ; Alt rend le curseur), molette pour grossir, flèches pour tourner, Tab pour machine suivante, 1 à 6 pour les petites actions (deux fois : rejoindre la machine), R pour le levier ou la réparation, B pour baie, O pour télescope, M pour carte, L pour registre, C pour carnet, Échap pour les réglages/fermer. Au télescope : clic pour s'approcher, molette pour le zoom, clic droit ou Échap pour revenir au ciel, Espace pour les instruments, Tab pour l'astre suivant, V pour la visite guidée. Le mode accéléré ×30 dans les réglages sert aux essais.
+Commandes en jeu : ZQSD/WASD pour marcher, Maj pour courir, Espace pour sauter, souris pour regarder (sans clic ; Alt rend le curseur), molette pour grossir, flèches pour tourner, Tab pour machine suivante, 1 à 6 pour les petites actions (deux fois : rejoindre la machine), R pour le levier ou la réparation, B pour baie, O pour télescope, M pour carte, L pour registre, C pour carnet, Échap pour les réglages/fermer. Au télescope : clic pour s'approcher, molette pour le zoom, clic droit ou Échap pour revenir au ciel, Espace pour les instruments, Tab pour l'astre suivant, V pour la visite guidée. Sans instruments, un clic sur l'astre cadré passe au suivant du système. « Vitesse de test ×30 » n'apparaît dans les réglages qu'en lançant le jeu depuis les sources ; une application exportée l'ignore, même si la sauvegarde l'avait activée.
 
 ## Batterie de vérification
 
@@ -36,7 +36,7 @@ Vérifier le texte final, les assertions et les erreurs GDScript du journal, pas
 | `finished_sky.gd` | Fond du ciel : croissance pendant la partie, ciel achevé inchangé après le film, reprise, recherche, aucun objet compté |
 | `encounters.gd` | Rencontres (trajectoires hors de la coque, récompense unique), défis du moment, clic sur les galaxies, buses et vrais modèles |
 | `accounts.gd` | Matière et quotas exacts pendant des milliers de gestes au hasard, reprises comprises ; familles complètes, stock hors ligne, grands nombres, plan de la Fonderie non payé |
-| `studies.gd` | Études : durée, chambres, laboratoire jamais fermé, remboursement, absence du joueur, Big Bang |
+| `studies.gd` | Études : durée, cadres, remboursement, absence du joueur, Big Bang ; bureau : éparpiller, déplacer, prendre, ranger, Échap, une planche et un texte à la bonne taille pour chaque feuille |
 | `challenges.gd` | Carnet : paliers, validation unique, insignes, avantages, sauvegarde et Big Bang |
 | `clearance.gd` | Rien ne traverse la coque : vols, livraisons, astres voisins, rencontres, essaims et queues ; réglage « Buses » |
 | `threats.gd` | Dangers : délai, esquive depuis chaque baie, tir, impact, production, réparation et sauvegarde |
@@ -61,6 +61,10 @@ Vérifier le texte final, les assertions et les erreurs GDScript du journal, pas
 | `planetary_systems.gd` | Relations, orbites hiérarchiques, stabilité et restauration ; vérifier la compatibilité avec la décision 0.18 |
 | `pacing_full.gd` | Durée simulée selon le nombre de Big Bang et le profil de joueur ; échoue si l'objectif de 15 à 25 h n'est plus tenu |
 | `celestial_models.gd` | Dimensions, variété et stabilité des 18 familles, assemblage, tir, lumière et reprise |
+| `placements.gd` | Aucun objet ne flotte, ne traverse une paroi ou un voisin, ni ne dépasse de son support |
+| `chronicle.gd` | Textes du livre ancien, retour de l'encre, feuilletage rapide et demi-tour, ouverture à la page revenue |
+| `atlas_pages.gd` | Imprime les 210 pages du livre complet : aucune image vide ou blanche, un texte, une légende et une image propres à chacune. Avec fenêtre ; `-- <dossier> [définition]` enregistre les pages |
+| `portraits.gd` | Outil : refait les portraits de `atlas_portraits/` à partir des modèles du jeu |
 | `hull_joints.gd` | Coque sans fuite porte ouverte ou fermée, passage dégagé, verre seul devant les baies |
 | `movement.gd` | Marche, sprint, saut, glissement contre les bords, limites et position enregistrée |
 | `quick_bar.gd` | Barre du bas en icônes, silence des automates, limites des actions à distance, filtre, suivi, recherche d'une famille, envoi placé dans la vue, banquettes |
